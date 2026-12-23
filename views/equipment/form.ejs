@@ -167,40 +167,130 @@
     </div>
   </div>
 
-  <!-- Satın Alım ve Fiyat -->
+  <!-- Edinme ve TKYS Kaydı -->
+  <%
+    const _f = (demirbase && demirbase.fiyat) || {};
+    const _k = (demirbase && demirbase.tkys) || {};
+    const _d = v => v ? new Date(v).toISOString().substring(0,10) : '';
+    const _acq = ['satin_alma','bagis_yardim','devir_alma','sayim_fazlasi','envanter','uretim'];
+  %>
   <div class="card shadow-sm mb-3">
     <div class="card-header fw-semibold"><%= t.equip_section_purchase %></div>
     <div class="card-body row g-3">
 
-      <div class="col-md-3">
+      <div class="col-md-4">
+        <label class="form-label"><%= t.equip_tkys_acquisition %></label>
+        <select name="tkys[edinmeSekli]" class="form-select">
+          <option value=""><%= t.equip_tkys_acquisition_none %></option>
+          <% _acq.forEach(a => { %>
+            <option value="<%= a %>" <%- _k.edinmeSekli === a ? 'selected' : '' %>><%= t['equip_tkys_acq_' + a] %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="col-md-4">
         <label class="form-label"><%= t.equip_field_purchase_date %></label>
-        <input type="date" name="satinaAlimTarihi" class="form-control"
-          value="<%= demirbase && demirbase.satinaAlimTarihi ? demirbase.satinaAlimTarihi.toISOString().substring(0,10) : '' %>">
+        <input type="date" name="satinaAlimTarihi" class="form-control" value="<%= _d(demirbase && demirbase.satinaAlimTarihi) %>">
       </div>
-
-      <div class="col-md-3">
+      <div class="col-md-4">
         <label class="form-label"><%= t.equip_field_warranty %></label>
-        <input type="date" name="garantiBitis" class="form-control"
-          value="<%= demirbase && demirbase.garantiBitis ? demirbase.garantiBitis.toISOString().substring(0,10) : '' %>">
+        <input type="date" name="garantiBitis" class="form-control" value="<%= _d(demirbase && demirbase.garantiBitis) %>">
       </div>
 
-      <div class="col-md-3">
+      <div class="col-md-4">
         <label class="form-label"><%= t.equip_field_price %></label>
         <div class="input-group">
-          <input type="number" name="fiyat[tutar]" class="form-control" step="0.01" min="0"
-            value="<%= demirbase && demirbase.fiyat ? demirbase.fiyat.tutar : '' %>">
+          <input type="number" name="fiyat[tutar]" class="form-control" step="0.01" min="0" value="<%= _f.tutar != null ? _f.tutar : '' %>">
           <select name="fiyat[birim]" class="form-select" style="max-width:80px">
             <% ['TRY','EUR','USD'].forEach(b => { %>
-              <option value="<%= b %>" <%- demirbase && demirbase.fiyat && demirbase.fiyat.birim === b ? 'selected' : b === 'TRY' ? 'selected' : '' %>><%= b %></option>
+              <option value="<%= b %>" <%- (_f.birim || 'TRY') === b ? 'selected' : '' %>><%= b %></option>
             <% }) %>
           </select>
         </div>
       </div>
-
+      <div class="col-md-2">
+        <label class="form-label"><%= t.equip_field_vat %></label>
+        <input type="number" name="fiyat[kdvOrani]" class="form-control" step="0.01" min="0" value="<%= _f.kdvOrani != null ? _f.kdvOrani : '' %>">
+      </div>
       <div class="col-md-3">
         <label class="form-label"><%= t.equip_field_invoice_no %></label>
-        <input type="text" name="fiyat[faturaNo]" class="form-control"
-          value="<%= demirbase && demirbase.fiyat ? demirbase.fiyat.faturaNo : '' %>">
+        <input type="text" name="fiyat[faturaNo]" class="form-control" value="<%= _f.faturaNo || '' %>">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label"><%= t.equip_field_invoice_date %></label>
+        <input type="date" name="fiyat[faturaTarih]" class="form-control" value="<%= _d(_f.faturaTarih) %>">
+      </div>
+
+      <div class="col-md-4">
+        <label class="form-label"><%= t.equip_tkys_firm %></label>
+        <input type="text" name="tkys[firma]" class="form-control" value="<%= _k.firma || '' %>">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label"><%= t.equip_tkys_transferor %></label>
+        <input type="text" name="tkys[devredenKurum]" class="form-control" value="<%= _k.devredenKurum || '' %>">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label"><%= t.equip_tkys_basis_no %></label>
+        <input type="text" name="tkys[dayanakBelgeNo]" class="form-control" value="<%= _k.dayanakBelgeNo || '' %>" title="<%= t.equip_tkys_basis_hint %>">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label"><%= t.equip_tkys_basis_date %></label>
+        <input type="date" name="tkys[dayanakBelgeTarih]" class="form-control" value="<%= _d(_k.dayanakBelgeTarih) %>">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label"><%= t.equip_tkys_inspection_no %></label>
+        <input type="text" name="tkys[muayeneKabulNo]" class="form-control" value="<%= _k.muayeneKabulNo || '' %>">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label"><%= t.equip_tkys_inspection_date %></label>
+        <input type="date" name="tkys[muayeneKabulTarih]" class="form-control" value="<%= _d(_k.muayeneKabulTarih) %>">
+      </div>
+
+      <div class="col-12"><hr class="my-1"><h6 class="mb-0"><i class="fas fa-file-invoice me-1"></i><%= t.equip_tkys_group_title %></h6>
+        <div class="form-text"><%= t.equip_tkys_hint %></div></div>
+
+      <div class="col-md-3">
+        <label class="form-label"><%= t.equip_tkys_tif_no %></label>
+        <input type="text" name="tkys[tifNo]" class="form-control" value="<%= _k.tifNo || '' %>">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label"><%= t.equip_tkys_tif_date %></label>
+        <input type="date" name="tkys[tifTarih]" class="form-control" value="<%= _d(_k.tifTarih) %>">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label"><%= t.equip_tkys_sicil_no %></label>
+        <input type="text" name="tkys[sicilNo]" class="form-control" value="<%= _k.sicilNo || '' %>">
+        <div class="form-text"><%= t.equip_tkys_sicil_hint %></div>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label"><%= t.equip_tkys_code %></label>
+        <input type="text" name="tkys[tasinirKodu]" class="form-control" value="<%= _k.tasinirKodu || '' %>" placeholder="253 03 03">
+        <div class="form-text"><%= t.equip_tkys_code_hint %></div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label"><%= t.equip_tkys_warehouse %></label>
+        <input type="text" name="tkys[ambar]" class="form-control" value="<%= _k.ambar || '' %>">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label"><%= t.equip_tkys_deliverer %></label>
+        <input type="text" name="tkys[teslimEden]" class="form-control" value="<%= _k.teslimEden || '' %>">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label"><%= t.equip_tkys_receiver %></label>
+        <input type="text" name="tkys[teslimAlan]" class="form-control" value="<%= _k.teslimAlan || '' %>">
+      </div>
+
+      <div class="col-12"><hr class="my-1"><h6 class="mb-0"><i class="fas fa-handshake me-1"></i><%= t.equip_tkys_assign_group %></h6></div>
+      <div class="col-md-5">
+        <label class="form-label"><%= t.equip_tkys_assign_person %></label>
+        <input type="text" name="tkys[zimmetKisi]" class="form-control" value="<%= _k.zimmetKisi || '' %>">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label"><%= t.equip_tkys_assign_doc_no %></label>
+        <input type="text" name="tkys[zimmetBelgeNo]" class="form-control" value="<%= _k.zimmetBelgeNo || '' %>">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label"><%= t.equip_tkys_assign_date %></label>
+        <input type="date" name="tkys[zimmetTarih]" class="form-control" value="<%= _d(_k.zimmetTarih) %>">
       </div>
 
     </div>

@@ -6,13 +6,14 @@ const Demirbase    = require('../models/Demirbase');
 
 router.get('/', async (req, res) => {
   try {
-    const [orgSayisi, demirbasSayisi] = await Promise.all([
+    const [orgSayisi, demirbasSayisi, tkysYok] = await Promise.all([
       Organization.countDocuments({ aktif: true }),
       Demirbase.countDocuments(),
+      Demirbase.countDocuments(Demirbase.TKYS_YOK_FILTRE),
     ]);
-    res.render('dashboard/index', { orgSayisi, demirbasSayisi });
+    res.render('dashboard/index', { orgSayisi, demirbasSayisi, tkysYok });
   } catch (e) {
-    res.render('dashboard/index', { orgSayisi: 0, demirbasSayisi: 0 });
+    res.render('dashboard/index', { orgSayisi: 0, demirbasSayisi: 0, tkysYok: 0 });
   }
 });
 

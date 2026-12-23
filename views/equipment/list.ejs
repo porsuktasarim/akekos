@@ -40,6 +40,13 @@
     </select>
   </div>
   <div class="col-auto">
+    <select name="tkys" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="">— <%= t.equip_list_tkys_filter %>: <%= t.equip_list_tkys_all %> —</option>
+      <option value="yok" <%- filtre.tkys === 'yok' ? 'selected' : '' %>><%= t.equip_list_tkys_missing %></option>
+      <option value="var" <%- filtre.tkys === 'var' ? 'selected' : '' %>><%= t.equip_list_tkys_present %></option>
+    </select>
+  </div>
+  <div class="col-auto">
     <a href="/equipment" class="btn btn-outline-secondary btn-sm"><i class="fas fa-times"></i></a>
   </div>
 </form>
@@ -54,12 +61,13 @@
       <th><%= t.equip_field_brand_model %></th>
       <th><%= t.equip_field_status %></th>
       <th><%= t.org_title %></th>
+      <th><%= t.equip_list_tkys_col %></th>
       <th></th>
     </tr>
   </thead>
   <tbody>
   <% if (!demirbaslar.length) { %>
-    <tr><td colspan="7" class="text-muted text-center py-4"><%= t.no_record %></td></tr>
+    <tr><td colspan="8" class="text-muted text-center py-4"><%= t.no_record %></td></tr>
   <% } %>
   <% demirbaslar.forEach(d => { %>
     <tr>
@@ -89,6 +97,13 @@
         </span>
       </td>
       <td class="small"><%= d.orgId ? d.orgId.ad : '—' %></td>
+      <td>
+        <% if (d.tkys && d.tkys.tifNo && String(d.tkys.tifNo).trim()) { %>
+          <span class="badge bg-success-subtle text-success" title="<%= t.equip_tkys_registered %>"><i class="fas fa-check me-1"></i><%= d.tkys.tifNo %></span>
+        <% } else { %>
+          <span class="badge bg-danger-subtle text-danger"><i class="fas fa-triangle-exclamation me-1"></i><%= t.equip_tkys_not_registered %></span>
+        <% } %>
+      </td>
       <td class="text-end">
         <a href="/equipment/<%= d._id %>" class="btn btn-sm btn-outline-secondary"><i class="fas fa-eye"></i></a>
         <a href="/equipment/<%= d._id %>/edit" class="btn btn-sm btn-outline-primary ms-1"><%= t.edit %></a>
@@ -105,7 +120,7 @@
   <ul class="pagination pagination-sm">
     <% for (let i = 1; i <= toplamSayfa; i++) { %>
       <li class="page-item <%- i === sayfa ? 'active' : '' %>">
-        <a class="page-link" href="?sayfa=<%= i %>&org=<%= filtre.org||'' %>&tip=<%= filtre.tip||'' %>&durum=<%= filtre.durum||'' %>">
+        <a class="page-link" href="?sayfa=<%= i %>&org=<%= filtre.org||'' %>&tip=<%= filtre.tip||'' %>&durum=<%= filtre.durum||'' %>&tkys=<%= filtre.tkys||'' %>">
           <%= i %>
         </a>
       </li>
@@ -113,6 +128,6 @@
   </ul>
 </nav>
 <% } %>
-<p class="text-muted small">Toplam: <%= toplam %> kayıt</p>
+<p class="text-muted small"><%= t.equip_list_total(toplam) %></p>
 
 <%- include('../partials/footer') %>

@@ -93,10 +93,10 @@
             <%= demirbase.konumTip === 'depo' ? t.equip_location_depo : t.equip_location_grup %>
           </dd>
 
-          <dt class="col-sm-4">MEL</dt>
+          <dt class="col-sm-4"><%= t.equip_field_insarag_list %></dt>
           <dd class="col-sm-8">
-            <% if (demirbase.melUygun) { %>
-              <span class="badge bg-success-subtle text-success"><i class="fas fa-check me-1"></i><%= t.equip_field_mel_label %></span>
+            <% if (demirbase.insaragList) { %>
+              <span class="badge bg-success-subtle text-success"><i class="fas fa-check me-1"></i><%= t.equip_field_insarag_list_label %></span>
             <% } else { %>
               <span class="text-muted">—</span>
             <% } %>
@@ -133,31 +133,54 @@
   <!-- Sağ sütun: satın alım ve bakım -->
   <div class="col-lg-4">
 
-    <!-- Satın Alım -->
+    <!-- Edinme ve TKYS -->
+    <%
+      const k = demirbase.tkys || {};
+      const f = demirbase.fiyat || {};
+      const tkysOk = !!(k.tifNo && String(k.tifNo).trim());
+      const dt = v => new Date(v).toLocaleDateString('tr-TR');
+      const rows = [
+        [t.equip_tkys_acquisition, k.edinmeSekli ? t['equip_tkys_acq_' + k.edinmeSekli] : ''],
+        [t.equip_field_purchase_date, demirbase.satinaAlimTarihi ? dt(demirbase.satinaAlimTarihi) : ''],
+        [t.equip_field_warranty, demirbase.garantiBitis ? dt(demirbase.garantiBitis) : ''],
+        [t.equip_field_price, f.tutar ? f.tutar.toLocaleString('tr-TR') + ' ' + (f.birim || 'TRY') + (f.tutarTL && f.birim !== 'TRY' ? ' (≈ ' + f.tutarTL.toLocaleString('tr-TR') + ' ₺)' : '') : ''],
+        [t.equip_field_vat, f.kdvOrani != null ? '%' + f.kdvOrani : ''],
+        [t.equip_field_invoice_no, f.faturaNo],
+        [t.equip_field_invoice_date, f.faturaTarih ? dt(f.faturaTarih) : ''],
+        [t.equip_tkys_firm, k.firma],
+        [t.equip_tkys_transferor, k.devredenKurum],
+        [t.equip_tkys_basis_no, [k.dayanakBelgeNo, k.dayanakBelgeTarih ? dt(k.dayanakBelgeTarih) : ''].filter(Boolean).join(' · ')],
+        [t.equip_tkys_inspection_no, [k.muayeneKabulNo, k.muayeneKabulTarih ? dt(k.muayeneKabulTarih) : ''].filter(Boolean).join(' · ')],
+      ];
+      const tkysRows = [
+        [t.equip_tkys_tif_no, k.tifNo],
+        [t.equip_tkys_tif_date, k.tifTarih ? dt(k.tifTarih) : ''],
+        [t.equip_tkys_sicil_no, k.sicilNo],
+        [t.equip_tkys_code, k.tasinirKodu],
+        [t.equip_tkys_warehouse, k.ambar],
+        [t.equip_tkys_deliverer, k.teslimEden],
+        [t.equip_tkys_receiver, k.teslimAlan],
+        [t.equip_tkys_assign_person, k.zimmetKisi],
+        [t.equip_tkys_assign_doc_no, [k.zimmetBelgeNo, k.zimmetTarih ? dt(k.zimmetTarih) : ''].filter(Boolean).join(' · ')],
+      ];
+    %>
     <div class="card shadow-sm mb-3">
-      <div class="card-header fw-semibold"><%= t.equip_section_purchase %></div>
+      <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+        <span><%= t.equip_section_purchase %></span>
+        <% if (tkysOk) { %>
+          <span class="badge bg-success-subtle text-success"><i class="fas fa-check me-1"></i><%= t.equip_tkys_registered %></span>
+        <% } else { %>
+          <span class="badge bg-danger-subtle text-danger"><i class="fas fa-triangle-exclamation me-1"></i><%= t.equip_tkys_not_registered %></span>
+        <% } %>
+      </div>
       <div class="card-body">
         <dl class="row mb-0">
-          <% if (demirbase.satinaAlimTarihi) { %>
-          <dt class="col-6 text-muted small"><%= t.equip_field_purchase_date %></dt>
-          <dd class="col-6 small"><%= new Date(demirbase.satinaAlimTarihi).toLocaleDateString('tr-TR') %></dd>
-          <% } %>
-          <% if (demirbase.garantiBitis) { %>
-          <dt class="col-6 text-muted small"><%= t.equip_field_warranty %></dt>
-          <dd class="col-6 small"><%= new Date(demirbase.garantiBitis).toLocaleDateString('tr-TR') %></dd>
-          <% } %>
-          <% if (demirbase.fiyat && demirbase.fiyat.tutar) { %>
-          <dt class="col-6 text-muted small"><%= t.equip_field_price %></dt>
-          <dd class="col-6 small">
-            <%= demirbase.fiyat.tutar.toLocaleString('tr-TR') %> <%= demirbase.fiyat.birim %>
-            <% if (demirbase.fiyat.tutarTL && demirbase.fiyat.birim !== 'TRY') { %>
-              <br><small class="text-muted">≈ <%= demirbase.fiyat.tutarTL.toLocaleString('tr-TR') %> ₺</small>
-            <% } %>
-          </dd>
-          <% } %>
-          <% if (demirbase.fiyat && demirbase.fiyat.faturaNo) { %>
-          <dt class="col-6 text-muted small"><%= t.equip_field_invoice_no %></dt>
-          <dd class="col-6 small"><%= demirbase.fiyat.faturaNo %></dd>
+          <% rows.concat(tkysRows).forEach(r => { if (r[1]) { %>
+          <dt class="col-6 text-muted small"><%= r[0] %></dt>
+          <dd class="col-6 small"><%= r[1] %></dd>
+          <% } }) %>
+          <% if (!tkysOk) { %>
+          <dd class="col-12 small text-danger mb-0 mt-2"><%= t.equip_tkys_hint %></dd>
           <% } %>
         </dl>
       </div>
@@ -180,11 +203,11 @@
             %>
             <%= new Date(demirbase.sonraBakimTarihi).toLocaleDateString('tr-TR') %>
             <% if (bakimKalan < 0) { %>
-              <span class="badge bg-danger-subtle text-danger ms-1"><%= Math.abs(bakimKalan) %> gün geçti</span>
+              <span class="badge bg-danger-subtle text-danger ms-1"><%= t.equip_maint_days_over(Math.abs(bakimKalan)) %></span>
             <% } else if (bakimKalan <= 30) { %>
-              <span class="badge bg-warning-subtle text-warning ms-1"><%= bakimKalan %> gün kaldı</span>
+              <span class="badge bg-warning-subtle text-warning ms-1"><%= t.equip_maint_days_left(bakimKalan) %></span>
             <% } else { %>
-              <span class="badge bg-success-subtle text-success ms-1"><%= bakimKalan %> gün</span>
+              <span class="badge bg-success-subtle text-success ms-1"><%= t.equip_maint_days(bakimKalan) %></span>
             <% } %>
           </dd>
           <% } %>
@@ -196,9 +219,9 @@
     <div class="card shadow-sm mb-3">
       <div class="card-body">
         <dl class="row mb-0">
-          <dt class="col-6 text-muted small">Oluşturulma</dt>
+          <dt class="col-6 text-muted small"><%= t.equip_created_at %></dt>
           <dd class="col-6 small"><%= new Date(demirbase.createdAt).toLocaleDateString('tr-TR') %></dd>
-          <dt class="col-6 text-muted small">Güncelleme</dt>
+          <dt class="col-6 text-muted small"><%= t.equip_updated_at %></dt>
           <dd class="col-6 small"><%= new Date(demirbase.updatedAt).toLocaleDateString('tr-TR') %></dd>
         </dl>
       </div>

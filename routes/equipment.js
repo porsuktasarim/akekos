@@ -182,14 +182,39 @@ router.get('/api/barcode', (req, res) => {
 //  DEMİRBAŞ
 // ══════════════════════════════════════════════════════════════════════════════
 
+// Form gövdesinden fiyat ve TKYS alt belgelerini üretir
+const TKYS_METIN = ['tifNo', 'sicilNo', 'tasinirKodu', 'dayanakBelgeNo', 'muayeneKabulNo', 'firma',
+  'devredenKurum', 'ambar', 'teslimEden', 'teslimAlan', 'zimmetKisi', 'zimmetBelgeNo'];
+const TKYS_TARIH = ['tifTarih', 'dayanakBelgeTarih', 'muayeneKabulTarih', 'zimmetTarih'];
+
+function fiyatFromBody(body) {
+  const fo = body.fiyat || {};
+  const fiyat = {};
+  if (fo.tutar) { fiyat.tutar = parseFloat(fo.tutar); fiyat.birim = fo.birim || 'TRY'; }
+  if (fo.kdvOrani !== undefined && fo.kdvOrani !== '') fiyat.kdvOrani = parseFloat(fo.kdvOrani);
+  if (fo.faturaNo) fiyat.faturaNo = fo.faturaNo.trim();
+  if (fo.faturaTarih) fiyat.faturaTarih = new Date(fo.faturaTarih);
+  return fiyat;
+}
+
+function tkysFromBody(body) {
+  const to = body.tkys || {};
+  const tkys = { edinmeSekli: Demirbase.EDINME_SEKLI.includes(to.edinmeSekli) ? to.edinmeSekli : '' };
+  TKYS_METIN.forEach(k => { tkys[k] = (to[k] || '').trim(); });
+  TKYS_TARIH.forEach(k => { tkys[k] = to[k] ? new Date(to[k]) : null; });
+  return tkys;
+}
+
 // Liste
 router.get('/', async (req, res) => {
   try {
-    const { org, tip, durum, sayfa = 1 } = req.query;
+    const { org, tip, durum, tkys, sayfa = 1 } = req.query;
     const filtre = {};
     if (org)   filtre.orgId = org;
     if (tip)   filtre.ekipmanTipi = tip;
     if (durum) filtre.durum = durum;
+    if (tkys === 'yok') Object.assign(filtre, Demirbase.TKYS_YOK_FILTRE);
+    if (tkys === 'var') filtre['tkys.tifNo'] = { $nin: ['', null] };
 
     const limit = 25;
     const skip  = (parseInt(sayfa) - 1) * limit;
@@ -253,23 +278,18 @@ router.post('/', async (req, res) => {
       });
     }
 
-    const fiyat = {};
-    const fo = req.body.fiyat || {};
-    if (fo.tutar) {
-      fiyat.tutar  = parseFloat(fo.tutar);
-      fiyat.birim  = fo.birim || 'TRY';
-      if (fo.faturaNo) fiyat.faturaNo = fo.faturaNo;
-    }
+    const fiyat = fiyatFromBody(req.body);
+    const tkys  = tkysFromBody(req.body);
 
     await Demirbase.create({
       barkod: barkod.trim(), nfcId: nfcId||'', rfidEpc: rfidEpc||'',
       ekipmanTipi, seriNo: seriNo||'', marka: marka||'', model: model||'',
       durum: durum||'aktif', konumTip: konumTip||'depo', orgId,
-      insaragList: insaragList !== '0',
+      insaragList: insaragList === '1',
       notlar: notlar||'', ozellikler,
       garantiBitis:     garantiBitis     ? new Date(garantiBitis)     : null,
       satinaAlimTarihi: satinaAlimTarihi ? new Date(satinaAlimTarihi) : null,
-      fiyat,
+      fiyat, tkys,
     });
 
     req.flash('basarili', t.equip_flash_created(barkod));
@@ -333,23 +353,18 @@ router.put('/:id', async (req, res) => {
       });
     }
 
-    const fiyat = {};
-    const fo = req.body.fiyat || {};
-    if (fo.tutar) {
-      fiyat.tutar  = parseFloat(fo.tutar);
-      fiyat.birim  = fo.birim || 'TRY';
-      if (fo.faturaNo) fiyat.faturaNo = fo.faturaNo;
-    }
+    const fiyat = fiyatFromBody(req.body);
+    const tkys  = tkysFromBody(req.body);
 
     const d = await Demirbase.findByIdAndUpdate(req.params.id, {
       nfcId: nfcId||'', rfidEpc: rfidEpc||'',
       ekipmanTipi, seriNo: seriNo||'', marka: marka||'', model: model||'',
       durum: durum||'aktif', konumTip: konumTip||'depo', orgId,
-      insaragList: insaragList !== '0',
+      insaragList: insaragList === '1',
       notlar: notlar||'', ozellikler,
       garantiBitis:     garantiBitis     ? new Date(garantiBitis)     : null,
       satinaAlimTarihi: satinaAlimTarihi ? new Date(satinaAlimTarihi) : null,
-      fiyat,
+      fiyat, tkys,
     }, { new: true });
 
     req.flash('basarili', t.equip_flash_updated(d.barkod));
@@ -365,7 +380,7 @@ router.post('/:id/status', async (req, res) => {
   const t = res.locals.t;
   const { durum } = req.body;
   const izin = ['aktif', 'bakimda', 'hurda', 'kayip', 'gorevde'];
-  if (!izin.includes(durum)) { req.flash('hata', 'Geçersiz durum.'); return res.redirect('/equipment'); }
+  if (!izin.includes(durum)) { req.flash('hata', res.locals.t.equip_flash_invalid_status); return res.redirect('/equipment'); }
   await Demirbase.findByIdAndUpdate(req.params.id, { durum });
   req.flash('basarili', t.equip_flash_status_updated);
   res.redirect(`/equipment/${req.params.id}`);

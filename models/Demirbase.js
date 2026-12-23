@@ -13,6 +13,30 @@ const FiyatSchema = new mongoose.Schema({
   tcmbEURTL:  { type: Number },
   faturaNo:   { type: String, default: '' },
   faturaTarih:{ type: Date },
+  kdvOrani:   { type: Number },
+}, { _id: false });
+
+// Edinme ve TKYS (Taşınır Kayıt ve Yönetim Sistemi) kaydı.
+// tifNo boşsa ekipman TKYS'ye kayıtlı değil sayılır.
+const EDINME_SEKLI = ['satin_alma', 'bagis_yardim', 'devir_alma', 'sayim_fazlasi', 'envanter', 'uretim'];
+const TkysSchema = new mongoose.Schema({
+  tifNo:       { type: String, default: '', trim: true },
+  tifTarih:    { type: Date },
+  sicilNo:     { type: String, default: '', trim: true },
+  tasinirKodu: { type: String, default: '', trim: true },
+  edinmeSekli: { type: String, enum: [...EDINME_SEKLI, ''], default: '' },
+  dayanakBelgeNo:    { type: String, default: '', trim: true },
+  dayanakBelgeTarih: { type: Date },
+  muayeneKabulNo:    { type: String, default: '', trim: true },
+  muayeneKabulTarih: { type: Date },
+  firma:        { type: String, default: '', trim: true },
+  devredenKurum:{ type: String, default: '', trim: true },
+  ambar:        { type: String, default: '', trim: true },
+  teslimEden:   { type: String, default: '', trim: true },
+  teslimAlan:   { type: String, default: '', trim: true },
+  zimmetKisi:     { type: String, default: '', trim: true },
+  zimmetBelgeNo:  { type: String, default: '', trim: true },
+  zimmetTarih:    { type: Date },
 }, { _id: false });
 
 // Dinamik özellikler (tipten gelen şablona göre)
@@ -68,6 +92,9 @@ const DemirbaseSchema = new mongoose.Schema({
   // Fiyat
   fiyat: { type: FiyatSchema, default: () => ({}) },
 
+  // Edinme ve TKYS kaydı
+  tkys: { type: TkysSchema, default: () => ({}) },
+
   // Dosyalar
   fotograflar: [{
     tip:  { type: String, enum: ['genel', 'teslim_alan', 'teslim_veren', 'hasar'], default: 'genel' },
@@ -98,4 +125,12 @@ DemirbaseSchema.methods.bakimHesapla = async function () {
   }
 };
 
-module.exports = mongoose.model('Demirbase', DemirbaseSchema);
+// TKYS'ye kayıtlı mı: TİF numarası girilmişse evet
+DemirbaseSchema.virtual('tkysKayitli').get(function () {
+  return !!(this.tkys && this.tkys.tifNo && String(this.tkys.tifNo).trim());
+});
+DemirbaseSchema.statics.TKYS_YOK_FILTRE = { $or: [{ 'tkys.tifNo': { $exists: false } }, { 'tkys.tifNo': '' }, { 'tkys.tifNo': null }] };
+
+const Demirbase = mongoose.model('Demirbase', DemirbaseSchema);
+Demirbase.EDINME_SEKLI = EDINME_SEKLI;
+module.exports = Demirbase;
