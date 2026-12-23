@@ -148,6 +148,105 @@
     <% } %>
 
 
+    <!-- Bakım takibi -->
+    <%
+      const acikBakim = bakimlar.find(b => b.durum === 'acik');
+      const bugun = new Date().toISOString().slice(0, 10);
+      const gun = (x) => x ? new Date(x).toLocaleDateString('tr-TR') : '—';
+    %>
+    <div class="card shadow-sm mb-3">
+      <div class="card-header fw-semibold"><i class="fas fa-wrench me-1"></i><%= t.maint_title %></div>
+      <div class="card-body">
+        <% if (acikBakim) { %>
+        <div class="alert alert-warning py-2">
+          <div class="fw-semibold small mb-1"><i class="fas fa-screwdriver-wrench me-1"></i><%= t.maint_open_now %>: <%= t['maint_type_' + acikBakim.tur] %> · <%= gun(acikBakim.acilisTarihi) %><% if (acikBakim.yapan) { %> · <%= acikBakim.yapan %><% } %></div>
+          <% if (acikBakim.not) { %><div class="small text-muted mb-2" style="white-space:pre-line"><%= acikBakim.not %></div><% } %>
+          <form method="post" action="/equipment/<%= demirbase._id %>/maintenance/<%= acikBakim._id %>/close" enctype="multipart/form-data" class="row g-2 align-items-end">
+            <div class="col-md-3">
+              <label class="form-label small mb-0"><%= t.maint_closed_on %></label>
+              <input type="date" name="kapanisTarihi" value="<%= bugun %>" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-0"><%= t.maint_result %></label>
+              <select name="sonuc" class="form-select form-select-sm">
+                <% ['uygun','uygun_degil','parca_degisti'].forEach(x => { %><option value="<%= x %>"><%= t['maint_result_' + x] %></option><% }) %>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-0"><%= t.maint_by %></label>
+              <input type="text" name="yapan" maxlength="150" value="<%= acikBakim.yapan || '' %>" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-0"><%= t.maint_report %></label>
+              <input type="file" name="belge" class="form-control form-control-sm" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png">
+            </div>
+            <div class="col-md-9">
+              <label class="form-label small mb-0"><%= t.maint_note %></label>
+              <input type="text" name="not" maxlength="1000" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-3 d-flex gap-1">
+              <button class="btn btn-success btn-sm flex-grow-1"><i class="fas fa-check me-1"></i><%= t.maint_close_btn %></button>
+            </div>
+          </form>
+          <form method="post" action="/equipment/<%= demirbase._id %>/maintenance/<%= acikBakim._id %>/remove" class="mt-2" onsubmit="return confirm(<%- JSON.stringify(t.maint_cancel_confirm) %>)">
+            <button class="btn btn-link btn-sm text-danger p-0"><i class="fas fa-times me-1"></i><%= t.maint_cancel_btn %></button>
+          </form>
+        </div>
+        <% } else { %>
+        <form method="post" action="/equipment/<%= demirbase._id %>/maintenance" class="row g-2 align-items-end mb-2">
+          <div class="col-md-3">
+            <label class="form-label small mb-0"><%= t.maint_type %></label>
+            <select name="tur" class="form-select form-select-sm">
+              <% ['periyodik','kalibrasyon','onarim','kontrol'].forEach(x => { %><option value="<%= x %>"><%= t['maint_type_' + x] %></option><% }) %>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small mb-0"><%= t.maint_opened_on %></label>
+            <input type="date" name="acilisTarihi" value="<%= bugun %>" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small mb-0"><%= t.maint_by %></label>
+            <input type="text" name="yapan" maxlength="150" class="form-control form-control-sm" placeholder="<%= t.maint_by_hint %>">
+          </div>
+          <div class="col-md-3"><button class="btn btn-warning btn-sm w-100"><i class="fas fa-wrench me-1"></i><%= t.maint_open_btn %></button></div>
+          <div class="col-12">
+            <input type="text" name="not" maxlength="1000" class="form-control form-control-sm" placeholder="<%= t.maint_note %>">
+          </div>
+        </form>
+        <div class="form-text mb-2"><%= t.maint_open_hint %> <%= t.maint_scope_note %></div>
+        <% } %>
+
+        <h6 class="mt-3 mb-2 small text-muted"><%= t.maint_history %></h6>
+        <% const gecmis = bakimlar.filter(b => b.durum === 'kapali'); %>
+        <% if (!gecmis.length) { %>
+          <p class="text-muted small mb-0"><%= t.maint_none %></p>
+        <% } else { %>
+        <div class="table-responsive">
+        <table class="table table-sm align-middle small mb-0">
+          <thead class="table-light"><tr><th><%= t.maint_type %></th><th><%= t.maint_opened_on %></th><th><%= t.maint_closed_on %></th><th><%= t.maint_by %></th><th><%= t.maint_result %></th><th></th></tr></thead>
+          <tbody>
+          <% gecmis.forEach(b => { %>
+            <tr>
+              <td><%= t['maint_type_' + b.tur] %><% if (b.not) { %><div class="text-muted" style="white-space:pre-line"><%= b.not %></div><% } %></td>
+              <td><%= gun(b.acilisTarihi) %></td>
+              <td><%= gun(b.kapanisTarihi) %></td>
+              <td><%= b.yapan || '—' %></td>
+              <td><span class="badge bg-<%= b.sonuc === 'uygun_degil' ? 'danger' : 'success' %>-subtle text-<%= b.sonuc === 'uygun_degil' ? 'danger' : 'success' %>"><%= t['maint_result_' + b.sonuc] || '—' %></span></td>
+              <td class="text-end text-nowrap">
+                <% if (b.belge && b.belge.yol) { %><a href="/equipment/<%= demirbase._id %>/maintenance/<%= b._id %>/belge" target="_blank" title="<%= b.belge.ad %>"><i class="fas fa-paperclip"></i></a><% } %>
+                <form method="post" action="/equipment/<%= demirbase._id %>/maintenance/<%= b._id %>/remove" class="d-inline" onsubmit="return confirm(<%- JSON.stringify(t.maint_remove_confirm) %>)">
+                  <button class="btn btn-link btn-sm text-danger p-0 ms-1" title="<%= t.maint_remove_btn %>"><i class="fas fa-times"></i></button>
+                </form>
+              </td>
+            </tr>
+          <% }) %>
+          </tbody>
+        </table>
+        </div>
+        <% } %>
+      </div>
+    </div>
+
     <!-- Fotoğraflar -->
     <div class="card shadow-sm mb-3">
       <div class="card-header fw-semibold"><i class="fas fa-images me-1"></i><%= t.equip_photos_title %></div>

@@ -10,6 +10,8 @@
  */
 const ExcelJS      = require('exceljs');
 const Organization = require('../models/Organization');
+const BakimKaydi = require('../models/BakimKaydi');
+const { bakimTarihleriniYenile } = require('./bakim');
 const AnaKategori  = require('../models/AnaKategori');
 const EkipmanTipi  = require('../models/EkipmanTipi');
 const Demirbase    = require('../models/Demirbase');
@@ -22,6 +24,8 @@ const t = require('../lang/tr');
 
 const pairs = obj => Object.entries(obj);
 const KADEME_OPTS = () => Organization.KADEME.map(k => [k, Organization.KADEME_ETIKET[k]]);
+const BAKIM_TUR_OPTS = () => ['periyodik', 'kalibrasyon', 'onarim', 'kontrol'].map(k => [k, t['maint_type_' + k]]);
+const BAKIM_SONUC_OPTS = () => ['uygun', 'uygun_degil', 'parca_degisti'].map(k => [k, t['maint_result_' + k]]);
 const DURUM_OPTS  = () => ['aktif', 'bakimda', 'hurda', 'kayip', 'gorevde'].map(k => [k, t['equip_status_' + k]]);
 const KONUM_OPTS  = () => pairs(t.data_konum_opts);
 const PARA_OPTS   = () => pairs(t.data_para_opts);
@@ -67,6 +71,12 @@ const STRUCTURE = {
   ] },
 };
 
+STRUCTURE.maintenance = { sheet: 'bakimKayitlari', listUrl: '/equipment', fields: [
+  ['barkod', 'Y', 'text'], ['tur', 'Y', 'enum', BAKIM_TUR_OPTS], ['acilisTarihi', 'Y', 'date'], ['kapanisTarihi', 'Y', 'date'],
+  ['yapan', 'N', 'text'], ['sonuc', 'N', 'enum', BAKIM_SONUC_OPTS], ['not', 'N', 'text'],
+  ['tipAdi', 'X', 'text'], ['marka', 'X', 'text'], ['model', 'X', 'text'], ['belge', 'X', 'text'], ['olusturma', 'X', 'date'],
+] };
+
 const ENTITIES = {};
 for (const [id, st] of Object.entries(STRUCTURE)) {
   const txt = t.data_entities[id];
@@ -79,7 +89,7 @@ for (const [id, st] of Object.entries(STRUCTURE)) {
   };
 }
 
-const ORDER = ['organization', 'categories', 'types', 'equipment'];
+const ORDER = ['organization', 'categories', 'types', 'equipment', 'maintenance'];
 const REQ_LABEL = t.data_req_label;
 
 function optionsOf(f) {
@@ -535,7 +545,29 @@ async function processEquipment(vals, ctx, commit) {
   return { action, label: `${label} · ${doc.barkod}` };
 }
 
-const PROCESSORS = { organization: processOrganization, categories: processCategory, types: processType, equipment: processEquipment };
+// Bakım kaydı (yalnız kapanmış geçmiş kayıtlar). Eşleştirme: barkod + tür + açılış + kapanış tarihi.
+async function processMaintenance(vals, ctx, commit) {
+  if (!has(vals, 'barkod')) throw new Error(t.data_err.required('barkod'));
+  const d = await Demirbase.findOne({ barkod: vals.barkod }).select('_id');
+  if (!d && !(ctx.barkodlar && ctx.barkodlar.has(vals.barkod))) throw new Error(t.data_err.equip_none(vals.barkod));
+  for (const k of ['tur', 'acilisTarihi', 'kapanisTarihi']) if (!has(vals, k)) throw new Error(t.data_err.required(k));
+  if (vals.kapanisTarihi < vals.acilisTarihi) throw new Error(t.maint_flash_date_order);
+  const label = `${vals.barkod} · ${t['maint_type_' + vals.tur] || vals.tur} · ${fmtDate(vals.kapanisTarihi)}`;
+  if (!d) return { action: 'create', label };                      // aynı dosyada yeni eklenecek ekipman (önizleme)
+  const doc = await BakimKaydi.findOne({ demirbas: d._id, tur: vals.tur, acilisTarihi: vals.acilisTarihi, kapanisTarihi: vals.kapanisTarihi, aktif: true });
+  const action = doc ? 'update' : 'create';
+  if (!commit) return { action, label };
+  const k = doc || new BakimKaydi({ demirbas: d._id, tur: vals.tur, durum: 'kapali', acilisTarihi: vals.acilisTarihi, kapanisTarihi: vals.kapanisTarihi });
+  if (has(vals, 'yapan')) k.yapan = vals.yapan; else if (vals.yapan === CLEAR) k.yapan = '';
+  if (has(vals, 'sonuc')) k.sonuc = vals.sonuc; else if (vals.sonuc === CLEAR) k.sonuc = '';
+  if (has(vals, 'not')) k.not = vals.not; else if (vals.not === CLEAR) k.not = '';
+  if (!k.sonuc) k.sonuc = 'uygun';
+  await k.save();
+  await bakimTarihleriniYenile(d._id);
+  return { action, label };
+}
+
+const PROCESSORS = { organization: processOrganization, categories: processCategory, types: processType, equipment: processEquipment, maintenance: processMaintenance };
 
 /**
  * parsed: readFile çıktısı. commit=false önizleme yapar, veritabanına yazmaz.
@@ -622,6 +654,16 @@ async function loadRows(id) {
         tipAdi: d.ekipmanTipi ? d.ekipmanTipi.altKategori : '', birimAdi: d.orgId ? d.orgId.ad : '',
         sonraBakimTarihi: fmtDate(d.sonraBakimTarihi), olusturma: fmtDate(d.createdAt), guncelleme: fmtDate(d.updatedAt) };
     });
+  }
+  if (id === 'maintenance') {
+    const list = await BakimKaydi.find({ aktif: true, durum: 'kapali' })
+      .populate({ path: 'demirbas', select: 'barkod marka model ekipmanTipi', populate: { path: 'ekipmanTipi', select: 'altKategori' } })
+      .sort({ kapanisTarihi: 1 }).lean();
+    return list.filter(k => k.demirbas).map(k => ({
+      barkod: k.demirbas.barkod, tur: k.tur, acilisTarihi: fmtDate(k.acilisTarihi), kapanisTarihi: fmtDate(k.kapanisTarihi),
+      yapan: k.yapan || '', sonuc: k.sonuc || '', not: k.not || '',
+      tipAdi: k.demirbas.ekipmanTipi ? k.demirbas.ekipmanTipi.altKategori : '', marka: k.demirbas.marka || '', model: k.demirbas.model || '',
+      belge: k.belge && k.belge.ad ? k.belge.ad : '', olusturma: fmtDate(k.createdAt) }));
   }
   throw new Error(t.data_err.unknown_module);
 }

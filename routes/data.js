@@ -9,7 +9,7 @@
  *   POST /data/:entity/import          → dosyayı oku, önizle (veritabanına yazmaz)
  *   POST /data/:entity/import/commit   → önizlenen dosyayı yaz
  *   GET  /data/report.xlsx             → son içe aktarımın satır bazında sonucu
- * :entity = organization | categories | types | equipment | all
+ * :entity = organization | categories | types | equipment | maintenance | all
  */
 const express = require('express');
 const multer  = require('multer');

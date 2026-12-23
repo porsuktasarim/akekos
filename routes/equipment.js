@@ -9,6 +9,7 @@ const QRCode = require('qrcode');
 const multer = require('multer');
 const { saveImage, absPath } = require('../utils/photos');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024, files: 10 } });
+const BakimKaydi = require('../models/BakimKaydi');
 const { saveDoc, docPath, MIME } = require('../utils/docs');
 const uploadDoc = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 5 } });
 const BELGE_TIPLERI = ['kilavuz', 'yonerge', 'kitapcik', 'diger'];
@@ -220,12 +221,14 @@ function tkysFromBody(body) {
 // Liste
 router.get('/', async (req, res) => {
   try {
-    const { org, tip, durum, tkys, sayfa = 1 } = req.query;
+    const { org, tip, durum, tkys, bakim, sayfa = 1 } = req.query;
     const filtre = {};
     if (org)   filtre.orgId = org;
     if (tip)   filtre.ekipmanTipi = tip;
     if (durum) filtre.durum = durum;
     if (tkys === 'yok') Object.assign(filtre, Demirbase.TKYS_YOK_FILTRE);
+    if (bakim === 'gecikmis')  filtre.sonraBakimTarihi = { $lt: new Date() };
+    if (bakim === 'yaklasan')  filtre.sonraBakimTarihi = { $gte: new Date(), $lte: new Date(Date.now() + 30 * 86400000) };
     if (tkys === 'var') filtre['tkys.tifNo'] = { $nin: ['', null] };
 
     const limit = 25;
@@ -451,6 +454,93 @@ router.post('/:id/docs/:did/remove', async (req, res) => {
   res.redirect(`/equipment/${req.params.id}/edit`);
 });
 
+// ── Bakım takibi ───────────────────────────────────────────────────────────
+const tarihAl = (v) => { const d = v ? new Date(v) : null; return d && !isNaN(d) ? d : null; };
+const { bakimTarihleriniYenile } = require('../utils/bakim');
+
+// Bakım aç: ekipman "Bakımda" olur
+router.post('/:id/maintenance', async (req, res) => {
+  const t = res.locals.t, geri = `/equipment/${req.params.id}`;
+  try {
+    const d = await Demirbase.findById(req.params.id);
+    if (!d) { req.flash('hata', t.equip_flash_not_found); return res.redirect('/equipment'); }
+    if (['hurda', 'kayip'].includes(d.durum)) { req.flash('hata', t.maint_flash_status_block(t['equip_status_' + d.durum])); return res.redirect(geri); }
+    if (await BakimKaydi.exists({ demirbas: d._id, durum: 'acik', aktif: true })) { req.flash('hata', t.maint_flash_already_open); return res.redirect(geri); }
+    const tur = BakimKaydi.TURLER.includes(req.body.tur) ? req.body.tur : 'periyodik';
+    await BakimKaydi.create({
+      demirbas: d._id, tur, durum: 'acik',
+      acilisTarihi: tarihAl(req.body.acilisTarihi) || new Date(),
+      yapan: (req.body.yapan || '').trim().slice(0, 150),
+      not: (req.body.not || '').trim().slice(0, 1000),
+      oncekiDurum: d.durum === 'bakimda' ? 'aktif' : d.durum,
+    });
+    d.durum = 'bakimda';
+    await d.save();
+    req.flash('basarili', t.maint_flash_opened);
+  } catch (e) { req.flash('hata', t.maint_flash_err + e.message); }
+  res.redirect(geri);
+});
+
+// Bakım kapat: sonuç ve (varsa) rapor girilir; uygunsa ekipman önceki durumuna döner
+router.post('/:id/maintenance/:mid/close', uploadDoc.single('belge'), async (req, res) => {
+  const t = res.locals.t, geri = `/equipment/${req.params.id}`;
+  try {
+    const k = await BakimKaydi.findOne({ _id: req.params.mid, demirbas: req.params.id, durum: 'acik', aktif: true });
+    if (!k) { req.flash('hata', t.maint_flash_not_found); return res.redirect(geri); }
+    const sonuc = BakimKaydi.SONUCLAR.includes(req.body.sonuc) ? req.body.sonuc : 'uygun';
+    const kapanis = tarihAl(req.body.kapanisTarihi) || new Date();
+    if (kapanis < new Date(new Date(k.acilisTarihi).setHours(0, 0, 0, 0))) { req.flash('hata', t.maint_flash_date_order); return res.redirect(geri); }
+    if (req.file) {
+      try { const b = await saveDoc(req.params.id, req.file); k.belge = { ad: b.ad, yol: b.yol }; }
+      catch { req.flash('hata', t.equip_doc_flash_bad(1)); return res.redirect(geri); }
+    }
+    k.durum = 'kapali'; k.kapanisTarihi = kapanis; k.sonuc = sonuc;
+    if (req.body.yapan && req.body.yapan.trim()) k.yapan = req.body.yapan.trim().slice(0, 150);
+    if (req.body.not && req.body.not.trim()) k.not = (k.not ? k.not + '\n' : '') + req.body.not.trim().slice(0, 1000);
+    await k.save();
+    const d = await Demirbase.findById(req.params.id);
+    if (d && sonuc !== 'uygun_degil' && d.durum === 'bakimda') { d.durum = k.oncekiDurum || 'aktif'; await d.save(); }
+    await bakimTarihleriniYenile(req.params.id);
+    req.flash('basarili', sonuc === 'uygun_degil' ? t.maint_flash_closed_unfit : t.maint_flash_closed);
+  } catch (e) { req.flash('hata', t.maint_flash_err + e.message); }
+  res.redirect(geri);
+});
+
+// Yanlış açılan bakımı iptal et / kapalı kaydı kaldır (pasife alma)
+router.post('/:id/maintenance/:mid/remove', async (req, res) => {
+  const t = res.locals.t, geri = `/equipment/${req.params.id}`;
+  try {
+    const k = await BakimKaydi.findOne({ _id: req.params.mid, demirbas: req.params.id, aktif: true });
+    if (!k) { req.flash('hata', t.maint_flash_not_found); return res.redirect(geri); }
+    const acikti = k.durum === 'acik';
+    if (acikti) k.durum = 'iptal'; else k.aktif = false;
+    await k.save();
+    if (acikti) {
+      const d = await Demirbase.findById(req.params.id);
+      if (d && d.durum === 'bakimda') { d.durum = k.oncekiDurum || 'aktif'; await d.save(); }
+    }
+    await bakimTarihleriniYenile(req.params.id);
+    req.flash('basarili', acikti ? t.maint_flash_cancelled : t.maint_flash_removed);
+  } catch (e) { req.flash('hata', t.maint_flash_err + e.message); }
+  res.redirect(geri);
+});
+
+// Bakım raporu / sertifikası (kimlik doğrulamalı)
+router.get('/:id/maintenance/:mid/belge', async (req, res) => {
+  try {
+    const k = await BakimKaydi.findOne({ _id: req.params.mid, demirbas: req.params.id, aktif: true }).select('belge').lean();
+    if (!k || !k.belge || !k.belge.yol) return res.status(404).end();
+    const ext = require('path').extname(k.belge.yol).toLowerCase();
+    res.set('X-Content-Type-Options', 'nosniff');
+    if (MIME[ext] && ext !== '.txt') {
+      res.type(MIME[ext]);
+      res.set('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(k.belge.ad)}`);
+      return res.sendFile(docPath(k.belge.yol));
+    }
+    res.download(docPath(k.belge.yol), k.belge.ad);
+  } catch (e) { res.status(404).end(); }
+});
+
 // Detay
 router.get('/:id', async (req, res) => {
   try {
@@ -461,7 +551,8 @@ router.get('/:id', async (req, res) => {
     if (!d) { req.flash('hata', res.locals.t.equip_flash_not_found); return res.redirect('/equipment'); }
     d.fotograflar = (d.fotograflar || []).filter(f => f.aktif !== false);
     d.belgeler    = (d.belgeler || []).filter(f => f.aktif !== false);
-    res.render('equipment/detail', { demirbase: d, qr: await qrSvg(d.barkod) });
+    const bakimlar = await BakimKaydi.find({ demirbas: d._id, aktif: true, durum: { $ne: 'iptal' } }).sort({ acilisTarihi: -1, createdAt: -1 }).lean();
+    res.render('equipment/detail', { bakimlar, demirbase: d, qr: await qrSvg(d.barkod) });
   } catch (e) {
     req.flash('hata', e.message);
     res.redirect('/equipment');

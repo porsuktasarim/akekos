@@ -3,8 +3,9 @@
   <h4><i class="fas fa-boxes-stacked me-2"></i><%= t.equip_title %></h4>
   <div class="d-flex gap-2">
     <a href="/data/equipment/import" class="btn btn-outline-secondary btn-sm"><i class="fas fa-upload me-1"></i><%= t.data_import %></a>
+    <a href="/data/maintenance/import" class="btn btn-outline-secondary btn-sm"><i class="fas fa-wrench me-1"></i><%= t.maint_import_btn %></a>
     <a href="/data/equipment/export.xlsx" class="btn btn-outline-secondary btn-sm"><i class="fas fa-download me-1"></i><%= t.data_export %></a>
-    <a href="/equipment/labels?org=<%= filtre.org||'' %>&tip=<%= filtre.tip||'' %>&durum=<%= filtre.durum||'' %>&tkys=<%= filtre.tkys||'' %>" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="fas fa-print me-1"></i><%= t.equip_labels_print_all %></a>
+    <a href="/equipment/labels?org=<%= filtre.org||'' %>&tip=<%= filtre.tip||'' %>&durum=<%= filtre.durum||'' %>&tkys=<%= filtre.tkys||'' %>&bakim=<%= filtre.bakim||'' %>" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="fas fa-print me-1"></i><%= t.equip_labels_print_all %></a>
     <form method="post" action="/equipment/recalc-kur" class="d-inline"><button class="btn btn-outline-secondary btn-sm" title="<%= t.kur_recalc_title %>"><i class="fas fa-coins me-1"></i><%= t.kur_recalc_button %></button></form>
     <a href="/equipment/new" class="btn btn-primary btn-sm">
       <i class="fas fa-plus me-1"></i><%= t.new_record %>
@@ -46,6 +47,13 @@
       <option value="">— <%= t.equip_list_tkys_filter %>: <%= t.equip_list_tkys_all %> —</option>
       <option value="yok" <%- filtre.tkys === 'yok' ? 'selected' : '' %>><%= t.equip_list_tkys_missing %></option>
       <option value="var" <%- filtre.tkys === 'var' ? 'selected' : '' %>><%= t.equip_list_tkys_present %></option>
+    </select>
+  </div>
+  <div class="col-auto">
+    <select name="bakim" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="">— <%= t.equip_list_maint_filter %>: <%= t.equip_list_maint_all %> —</option>
+      <option value="gecikmis" <%- filtre.bakim === 'gecikmis' ? 'selected' : '' %>><%= t.equip_list_maint_over %></option>
+      <option value="yaklasan" <%- filtre.bakim === 'yaklasan' ? 'selected' : '' %>><%= t.equip_list_maint_soon %></option>
     </select>
   </div>
   <div class="col-auto">
@@ -97,6 +105,9 @@
         <span class="badge bg-<%= durumRenk[d.durum] || 'secondary' %>-subtle text-<%= durumRenk[d.durum] || 'secondary' %>">
           <%= t['equip_status_' + d.durum] || d.durum %>
         </span>
+        <% if (d.sonraBakimTarihi && new Date(d.sonraBakimTarihi) < new Date()) { %>
+          <span class="badge bg-danger-subtle text-danger ms-1" title="<%= t.equip_list_maint_over %>"><i class="fas fa-wrench"></i></span>
+        <% } %>
       </td>
       <td class="small"><%= d.orgId ? d.orgId.ad : '—' %></td>
       <td>
@@ -122,7 +133,7 @@
   <ul class="pagination pagination-sm">
     <% for (let i = 1; i <= toplamSayfa; i++) { %>
       <li class="page-item <%- i === sayfa ? 'active' : '' %>">
-        <a class="page-link" href="?sayfa=<%= i %>&org=<%= filtre.org||'' %>&tip=<%= filtre.tip||'' %>&durum=<%= filtre.durum||'' %>&tkys=<%= filtre.tkys||'' %>">
+        <a class="page-link" href="?sayfa=<%= i %>&org=<%= filtre.org||'' %>&tip=<%= filtre.tip||'' %>&durum=<%= filtre.durum||'' %>&tkys=<%= filtre.tkys||'' %>&bakim=<%= filtre.bakim||'' %>">
           <%= i %>
         </a>
       </li>
