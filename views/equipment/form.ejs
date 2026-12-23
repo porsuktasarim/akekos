@@ -207,10 +207,6 @@
           </select>
         </div>
       </div>
-      <div class="col-md-2">
-        <label class="form-label"><%= t.equip_field_vat %></label>
-        <input type="number" name="fiyat[kdvOrani]" class="form-control" step="0.01" min="0" value="<%= _f.kdvOrani != null ? _f.kdvOrani : '' %>">
-      </div>
       <div class="col-md-3">
         <label class="form-label"><%= t.equip_field_invoice_no %></label>
         <input type="text" name="fiyat[faturaNo]" class="form-control" value="<%= _f.faturaNo || '' %>">
@@ -218,31 +214,6 @@
       <div class="col-md-3">
         <label class="form-label"><%= t.equip_field_invoice_date %></label>
         <input type="date" name="fiyat[faturaTarih]" class="form-control" value="<%= _d(_f.faturaTarih) %>">
-      </div>
-
-      <div class="col-md-4">
-        <label class="form-label"><%= t.equip_tkys_firm %></label>
-        <input type="text" name="tkys[firma]" class="form-control" value="<%= _k.firma || '' %>">
-      </div>
-      <div class="col-md-4">
-        <label class="form-label"><%= t.equip_tkys_transferor %></label>
-        <input type="text" name="tkys[devredenKurum]" class="form-control" value="<%= _k.devredenKurum || '' %>">
-      </div>
-      <div class="col-md-2">
-        <label class="form-label"><%= t.equip_tkys_basis_no %></label>
-        <input type="text" name="tkys[dayanakBelgeNo]" class="form-control" value="<%= _k.dayanakBelgeNo || '' %>" title="<%= t.equip_tkys_basis_hint %>">
-      </div>
-      <div class="col-md-2">
-        <label class="form-label"><%= t.equip_tkys_basis_date %></label>
-        <input type="date" name="tkys[dayanakBelgeTarih]" class="form-control" value="<%= _d(_k.dayanakBelgeTarih) %>">
-      </div>
-      <div class="col-md-3">
-        <label class="form-label"><%= t.equip_tkys_inspection_no %></label>
-        <input type="text" name="tkys[muayeneKabulNo]" class="form-control" value="<%= _k.muayeneKabulNo || '' %>">
-      </div>
-      <div class="col-md-3">
-        <label class="form-label"><%= t.equip_tkys_inspection_date %></label>
-        <input type="date" name="tkys[muayeneKabulTarih]" class="form-control" value="<%= _d(_k.muayeneKabulTarih) %>">
       </div>
 
       <div class="col-12"><hr class="my-1"><h6 class="mb-0"><i class="fas fa-file-invoice me-1"></i><%= t.equip_tkys_group_title %></h6>
@@ -260,19 +231,6 @@
         <label class="form-label"><%= t.equip_tkys_sicil_no %></label>
         <input type="text" name="tkys[sicilNo]" class="form-control" value="<%= _k.sicilNo || '' %>">
         <div class="form-text"><%= t.equip_tkys_sicil_hint %></div>
-      </div>
-      <div class="col-md-3">
-        <label class="form-label"><%= t.equip_tkys_code %></label>
-        <input type="text" name="tkys[tasinirKodu]" class="form-control" value="<%= _k.tasinirKodu || '' %>" placeholder="253 03 03">
-        <div class="form-text"><%= t.equip_tkys_code_hint %></div>
-      </div>
-      <div class="col-md-4">
-        <label class="form-label"><%= t.equip_tkys_warehouse %></label>
-        <input type="text" name="tkys[ambar]" class="form-control" value="<%= _k.ambar || '' %>">
-      </div>
-      <div class="col-md-4">
-        <label class="form-label"><%= t.equip_tkys_deliverer %></label>
-        <input type="text" name="tkys[teslimEden]" class="form-control" value="<%= _k.teslimEden || '' %>">
       </div>
       <div class="col-md-4">
         <label class="form-label"><%= t.equip_tkys_receiver %></label>

@@ -183,15 +183,13 @@ router.get('/api/barcode', (req, res) => {
 // ══════════════════════════════════════════════════════════════════════════════
 
 // Form gövdesinden fiyat ve TKYS alt belgelerini üretir
-const TKYS_METIN = ['tifNo', 'sicilNo', 'tasinirKodu', 'dayanakBelgeNo', 'muayeneKabulNo', 'firma',
-  'devredenKurum', 'ambar', 'teslimEden', 'teslimAlan', 'zimmetKisi', 'zimmetBelgeNo'];
-const TKYS_TARIH = ['tifTarih', 'dayanakBelgeTarih', 'muayeneKabulTarih', 'zimmetTarih'];
+const TKYS_METIN = ['tifNo', 'sicilNo', 'teslimAlan', 'zimmetKisi', 'zimmetBelgeNo'];
+const TKYS_TARIH = ['tifTarih', 'zimmetTarih'];
 
 function fiyatFromBody(body) {
   const fo = body.fiyat || {};
   const fiyat = {};
   if (fo.tutar) { fiyat.tutar = parseFloat(fo.tutar); fiyat.birim = fo.birim || 'TRY'; }
-  if (fo.kdvOrani !== undefined && fo.kdvOrani !== '') fiyat.kdvOrani = parseFloat(fo.kdvOrani);
   if (fo.faturaNo) fiyat.faturaNo = fo.faturaNo.trim();
   if (fo.faturaTarih) fiyat.faturaTarih = new Date(fo.faturaTarih);
   return fiyat;

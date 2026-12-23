@@ -56,10 +56,8 @@ const STRUCTURE = {
     ['insaragList', 'N', 'bool', BOOL_OPTS], ['nfcId', 'N', 'text'], ['rfidEpc', 'N', 'text'],
     ['satinaAlimTarihi', 'N', 'date'], ['garantiBitis', 'N', 'date'], ['sonBakimTarihi', 'N', 'date'],
     ['fiyatTutar', 'N', 'number'], ['fiyatBirim', 'N', 'enum', PARA_OPTS], ['faturaNo', 'N', 'text'], ['faturaTarih', 'N', 'date'],
-    ['kdvOrani', 'N', 'number'], ['edinmeSekli', 'N', 'enum', EDINME_OPTS],
-    ['tifNo', 'N', 'text'], ['tifTarih', 'N', 'date'], ['sicilNo', 'N', 'text'], ['tasinirKodu', 'N', 'text'],
-    ['dayanakBelgeNo', 'N', 'text'], ['dayanakBelgeTarih', 'N', 'date'], ['muayeneKabulNo', 'N', 'text'], ['muayeneKabulTarih', 'N', 'date'],
-    ['firma', 'N', 'text'], ['devredenKurum', 'N', 'text'], ['ambar', 'N', 'text'], ['teslimEden', 'N', 'text'], ['teslimAlan', 'N', 'text'],
+    ['edinmeSekli', 'N', 'enum', EDINME_OPTS],
+    ['tifNo', 'N', 'text'], ['tifTarih', 'N', 'date'], ['sicilNo', 'N', 'text'], ['teslimAlan', 'N', 'text'],
     ['zimmetKisi', 'N', 'text'], ['zimmetBelgeNo', 'N', 'text'], ['zimmetTarih', 'N', 'date'],
     ['ozellikler', 'N', 'text'], ['notlar', 'N', 'text'], ['tkysDurum', 'X', 'text'],
     ['anaKategoriAdi', 'X', 'text'], ['tipAdi', 'X', 'text'], ['birimAdi', 'X', 'text'],
@@ -523,10 +521,8 @@ async function processEquipment(vals, ctx, commit) {
   setIf(doc, vals, 'fiyatBirim', 'fiyat.birim', 'TRY');
   setIf(doc, vals, 'faturaNo', 'fiyat.faturaNo');
   setIf(doc, vals, 'faturaTarih', 'fiyat.faturaTarih', undefined);
-  setIf(doc, vals, 'kdvOrani', 'fiyat.kdvOrani', undefined);
-  for (const k of ['tifNo', 'sicilNo', 'tasinirKodu', 'dayanakBelgeNo', 'muayeneKabulNo', 'firma', 'devredenKurum', 'ambar',
-    'teslimEden', 'teslimAlan', 'zimmetKisi', 'zimmetBelgeNo', 'edinmeSekli']) setIf(doc, vals, k, 'tkys.' + k);
-  for (const k of ['tifTarih', 'dayanakBelgeTarih', 'muayeneKabulTarih', 'zimmetTarih']) setIf(doc, vals, k, 'tkys.' + k, undefined);
+  for (const k of ['tifNo', 'sicilNo', 'teslimAlan', 'zimmetKisi', 'zimmetBelgeNo', 'edinmeSekli']) setIf(doc, vals, k, 'tkys.' + k);
+  for (const k of ['tifTarih', 'zimmetTarih']) setIf(doc, vals, k, 'tkys.' + k, undefined);
   if (has(vals, 'fiyatTutar') && !doc.fiyat.birim) doc.set('fiyat.birim', 'TRY');
   if (ozellikler) doc.ozellikler = ozellikler;
   if (vals.sonBakimTarihi !== undefined) await doc.bakimHesapla();
@@ -611,10 +607,8 @@ async function loadRows(id) {
         insaragList: boolOut(d.insaragList), nfcId: d.nfcId || '', rfidEpc: d.rfidEpc || '',
         satinaAlimTarihi: fmtDate(d.satinaAlimTarihi), garantiBitis: fmtDate(d.garantiBitis), sonBakimTarihi: fmtDate(d.sonBakimTarihi),
         fiyatTutar: f.tutar ?? '', fiyatBirim: f.tutar != null ? (f.birim || 'TRY') : '', faturaNo: f.faturaNo || '', faturaTarih: fmtDate(f.faturaTarih),
-        kdvOrani: f.kdvOrani ?? '', edinmeSekli: k.edinmeSekli || '', tifNo: k.tifNo || '', tifTarih: fmtDate(k.tifTarih),
-        sicilNo: k.sicilNo || '', tasinirKodu: k.tasinirKodu || '', dayanakBelgeNo: k.dayanakBelgeNo || '', dayanakBelgeTarih: fmtDate(k.dayanakBelgeTarih),
-        muayeneKabulNo: k.muayeneKabulNo || '', muayeneKabulTarih: fmtDate(k.muayeneKabulTarih), firma: k.firma || '',
-        devredenKurum: k.devredenKurum || '', ambar: k.ambar || '', teslimEden: k.teslimEden || '', teslimAlan: k.teslimAlan || '',
+        edinmeSekli: k.edinmeSekli || '', tifNo: k.tifNo || '', tifTarih: fmtDate(k.tifTarih),
+        sicilNo: k.sicilNo || '', teslimAlan: k.teslimAlan || '',
         zimmetKisi: k.zimmetKisi || '', zimmetBelgeNo: k.zimmetBelgeNo || '', zimmetTarih: fmtDate(k.zimmetTarih),
         ozellikler: formatOzellikler(d.ozellikler), notlar: d.notlar || '',
         tkysDurum: k.tifNo && String(k.tifNo).trim() ? t.equip_tkys_registered : t.equip_tkys_not_registered,

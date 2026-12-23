@@ -24,7 +24,7 @@ Yerelde: `npm install && npm start` (MONGO_URI verilmezse `mongodb://127.0.0.1:2
 | Organizasyon | Bakanlık → taşra → il/bölge → AKE → alt birim ağacı; slug otomatik (AKE: `[plaka][sıra]00`) |
 | Ekipman Tipleri | Ana kategori → tip; sistem kodu (`slug`), özellik şablonu, bakım periyodu |
 | Ekipman Envanteri | Demirbaş kaydı: barkod (`AKE-YYYYMMDD-XXXXX`), NFC/RFID, durum, INSARAG listesi, fiyat |
-| Edinme ve TKYS | Edinme şekli, fatura, muayene kabul, **TİF no/tarihi, sicil no, taşınır kodu, ambar, teslim eden/alan, zimmet** |
+| Edinme ve TKYS | Edinme şekli, fatura (KDV dahil fiyat), **TİF no/tarihi, sicil no, teslim alan, zimmet** |
 | Toplu Veri Aktarımı | Excel/CSV/JSON içe ve dışa aktarım; önizleme → onay; boş hücre değeri korur, `-` siler |
 
 ### TKYS kuralı

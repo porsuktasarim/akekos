@@ -13,7 +13,6 @@ const FiyatSchema = new mongoose.Schema({
   tcmbEURTL:  { type: Number },
   faturaNo:   { type: String, default: '' },
   faturaTarih:{ type: Date },
-  kdvOrani:   { type: Number },
 }, { _id: false });
 
 // Edinme ve TKYS (Taşınır Kayıt ve Yönetim Sistemi) kaydı.
@@ -23,16 +22,7 @@ const TkysSchema = new mongoose.Schema({
   tifNo:       { type: String, default: '', trim: true },
   tifTarih:    { type: Date },
   sicilNo:     { type: String, default: '', trim: true },
-  tasinirKodu: { type: String, default: '', trim: true },
   edinmeSekli: { type: String, enum: [...EDINME_SEKLI, ''], default: '' },
-  dayanakBelgeNo:    { type: String, default: '', trim: true },
-  dayanakBelgeTarih: { type: Date },
-  muayeneKabulNo:    { type: String, default: '', trim: true },
-  muayeneKabulTarih: { type: Date },
-  firma:        { type: String, default: '', trim: true },
-  devredenKurum:{ type: String, default: '', trim: true },
-  ambar:        { type: String, default: '', trim: true },
-  teslimEden:   { type: String, default: '', trim: true },
   teslimAlan:   { type: String, default: '', trim: true },
   zimmetKisi:     { type: String, default: '', trim: true },
   zimmetBelgeNo:  { type: String, default: '', trim: true },
