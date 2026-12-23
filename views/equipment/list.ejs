@@ -81,7 +81,14 @@
   <% } %>
   <% demirbaslar.forEach(d => { %>
     <tr class="satir-link" data-href="/equipment/<%= d._id %>" style="cursor:pointer">
-      <td><code><%= d.barkod %></code></td>
+      <td>
+        <div class="d-flex align-items-center gap-2">
+          <% if (d.fotograflar && d.fotograflar[0]) { %>
+            <img src="/equipment/<%= d._id %>/photos/<%= d.fotograflar[0]._id %>/thumb" width="40" height="40" class="rounded border" style="object-fit:cover" loading="lazy" alt="">
+          <% } %>
+          <code><%= d.barkod %></code>
+        </div>
+      </td>
       <td class="small">
         <% if (d.ekipmanTipi && d.ekipmanTipi.anaKategori) { %>
           <i class="fas <%= d.ekipmanTipi.anaKategori.ikon %> me-1 text-muted"></i>

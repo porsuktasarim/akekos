@@ -330,9 +330,15 @@
           <a href="/equipment/<%= demirbase._id %>/photos/<%= f._id %>/file" target="_blank">
             <img src="/equipment/<%= demirbase._id %>/photos/<%= f._id %>/thumb" class="img-fluid rounded" loading="lazy" alt="">
           </a>
-          <div class="small mt-1"><span class="badge bg-secondary-subtle text-secondary"><%= t['equip_photo_type_' + f.tip] || f.tip %></span></div>
+          <div class="small mt-1"><span class="badge bg-secondary-subtle text-secondary"><%= t['equip_photo_type_' + f.tip] || f.tip %></span>
+            <% if (String(f._id) === demirbase.anaFotoId) { %><span class="badge bg-primary"><i class="fas fa-star me-1"></i><%= t.equip_photo_main %></span><% } %></div>
           <% if (f.aciklama) { %><div class="small text-muted"><%= f.aciklama %></div><% } %>
-          <form method="post" action="/equipment/<%= demirbase._id %>/photos/<%= f._id %>/remove" onsubmit="return confirm(<%- JSON.stringify(t.equip_photo_remove_confirm) %>)">
+          <% if (String(f._id) !== demirbase.anaFotoId) { %>
+          <form method="post" action="/equipment/<%= demirbase._id %>/photos/<%= f._id %>/main" class="d-inline me-2">
+            <button class="btn btn-link btn-sm p-0"><i class="far fa-star me-1"></i><%= t.equip_photo_make_main %></button>
+          </form>
+          <% } %>
+          <form method="post" action="/equipment/<%= demirbase._id %>/photos/<%= f._id %>/remove" class="d-inline" onsubmit="return confirm(<%- JSON.stringify(t.equip_photo_remove_confirm) %>)">
             <button class="btn btn-link btn-sm text-danger p-0"><i class="fas fa-times me-1"></i><%= t.equip_photo_remove %></button>
           </form>
         </div>

@@ -92,6 +92,7 @@ const DemirbaseSchema = new mongoose.Schema({
     aktif:    { type: Boolean, default: true },
     tarih:    { type: Date, default: Date.now },
   }],
+  anaFoto: { type: mongoose.Schema.Types.ObjectId, default: null },   // ana görsel (fotograflar alt kaydının _id'si)
   belgeler: [{
     tip:   { type: String, enum: ['kilavuz', 'yonerge', 'kitapcik', 'diger'], default: 'kilavuz' },
     ad:    { type: String },

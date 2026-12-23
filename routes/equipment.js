@@ -12,6 +12,14 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 
 const BakimKaydi = require('../models/BakimKaydi');
 const { saveDoc, docPath, MIME } = require('../utils/docs');
 const uploadDoc = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 5 } });
+// Ana görsel: seçilmişse ve aktifse o, değilse ilk aktif fotoğraf. Aktif fotoğrafları ana görsel başta olacak biçimde döndürür.
+function anaFotoAyarla(d) {
+  const liste = (d.fotograflar || []).filter(f => f.aktif !== false);
+  const ana = liste.find(f => d.anaFoto && String(f._id) === String(d.anaFoto)) || liste[0] || null;
+  d.fotograflar = ana ? [ana, ...liste.filter(f => f !== ana)] : [];
+  d.anaFotoId = ana ? String(ana._id) : '';
+  return d;
+}
 const BELGE_TIPLERI = ['kilavuz', 'yonerge', 'kitapcik', 'diger'];
 const FOTO_TIPLERI = ['genel', 'teslim_alan', 'teslim_veren', 'hasar'];
 const LABEL_LIMIT = 200;
@@ -242,6 +250,7 @@ router.get('/', async (req, res) => {
       .skip(skip).limit(limit)
       .lean();
 
+    demirbaslar.forEach(d => { anaFotoAyarla(d); d.fotograflar = d.fotograflar.slice(0, 1); });
     const orglar  = await orgSecenekleri();
     const tipler  = await EkipmanTipi.find({ aktif: true }).populate('anaKategori', 'ad').sort('altKategori').lean();
 
@@ -389,15 +398,28 @@ router.post('/:id/photos', upload.array('foto', 10), async (req, res) => {
     const aciklama = (req.body.aciklama || '').trim().slice(0, 200);
     const eklenen = []; let hatali = 0;
     for (const f of files) {
-      try { eklenen.push({ tip, aciklama, yol: await saveImage(req.params.id, f.buffer) }); }
+      try { eklenen.push({ _id: new (require('mongoose').Types.ObjectId)(), tip, aciklama, yol: await saveImage(req.params.id, f.buffer) }); }
       catch { hatali++; }
     }
-    if (eklenen.length) await Demirbase.updateOne({ _id: req.params.id }, { $push: { fotograflar: { $each: eklenen } } });
+    if (eklenen.length) {
+      await Demirbase.updateOne({ _id: req.params.id }, { $push: { fotograflar: { $each: eklenen } } });
+      await Demirbase.updateOne({ _id: req.params.id, anaFoto: null }, { $set: { anaFoto: eklenen[0]._id } });   // ilk fotoğraf ana görsel olur
+    }
     if (hatali) req.flash('hata', t.equip_photo_flash_bad(hatali));
     if (eklenen.length) req.flash('basarili', t.equip_photo_flash_added(eklenen.length));
   } catch (e) {
     req.flash('hata', t.equip_photo_flash_err + e.message);
   }
+  res.redirect(`/equipment/${req.params.id}/edit`);
+});
+
+// Ana görsel seç
+router.post('/:id/photos/:fid/main', async (req, res) => {
+  const ok = await Demirbase.exists({ _id: req.params.id, fotograflar: { $elemMatch: { _id: req.params.fid, aktif: { $ne: false } } } });
+  if (ok) {
+    await Demirbase.updateOne({ _id: req.params.id }, { $set: { anaFoto: req.params.fid } });
+    req.flash('basarili', res.locals.t.equip_photo_flash_main);
+  } else req.flash('hata', res.locals.t.equip_photo_flash_none);
   res.redirect(`/equipment/${req.params.id}/edit`);
 });
 
@@ -549,7 +571,7 @@ router.get('/:id', async (req, res) => {
       .populate('orgId', 'ad slug')
       .lean();
     if (!d) { req.flash('hata', res.locals.t.equip_flash_not_found); return res.redirect('/equipment'); }
-    d.fotograflar = (d.fotograflar || []).filter(f => f.aktif !== false);
+    anaFotoAyarla(d);
     d.belgeler    = (d.belgeler || []).filter(f => f.aktif !== false);
     const bakimlar = await BakimKaydi.find({ demirbas: d._id, aktif: true, durum: { $ne: 'iptal' } }).sort({ acilisTarihi: -1, createdAt: -1 }).lean();
     res.render('equipment/detail', { bakimlar, demirbase: d, qr: await qrSvg(d.barkod) });
@@ -564,7 +586,7 @@ router.get('/:id/edit', async (req, res) => {
   try {
     const d = await Demirbase.findById(req.params.id).lean();
     if (!d) { req.flash('hata', res.locals.t.equip_flash_not_found); return res.redirect('/equipment'); }
-    d.fotograflar = (d.fotograflar || []).filter(f => f.aktif !== false);
+    anaFotoAyarla(d);
     d.belgeler    = (d.belgeler || []).filter(f => f.aktif !== false);
     const kategoriler = await AnaKategori.find({ aktif: true }).sort('sira').lean();
     const tipler      = await EkipmanTipi.find({ aktif: true }).populate('anaKategori', 'ad').sort('altKategori').lean();
