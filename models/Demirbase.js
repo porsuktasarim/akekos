@@ -89,6 +89,8 @@ const DemirbaseSchema = new mongoose.Schema({
     tip:  { type: String, enum: ['genel', 'teslim_alan', 'teslim_veren', 'hasar'], default: 'genel' },
     yol:  { type: String },
     aciklama: { type: String, default: '' },
+    aktif:    { type: Boolean, default: true },
+    tarih:    { type: Date, default: Date.now },
   }],
   belgeler: [{
     ad:  { type: String },

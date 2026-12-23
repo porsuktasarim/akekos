@@ -5,6 +5,13 @@ const AnaKategori  = require('../models/AnaKategori');
 const EkipmanTipi  = require('../models/EkipmanTipi');
 const Demirbase    = require('../models/Demirbase');
 const { applyKur } = require('../utils/tcmb');
+const QRCode = require('qrcode');
+const multer = require('multer');
+const { saveImage, absPath } = require('../utils/photos');
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024, files: 10 } });
+const FOTO_TIPLERI = ['genel', 'teslim_alan', 'teslim_veren', 'hasar'];
+const LABEL_LIMIT = 200;
+const qrSvg = (text) => QRCode.toString(String(text), { type: 'svg', margin: 0, errorCorrectionLevel: 'M' });
 const Organization = require('../models/Organization');
 const { generateBarcode } = require('../utils/barcode');
 
@@ -301,6 +308,89 @@ router.post('/', async (req, res) => {
   }
 });
 
+// Etiket yazdırma — liste süzgeçleriyle aynı (toplu)
+router.get('/labels', async (req, res) => {
+  try {
+    const { org, tip, durum, tkys } = req.query;
+    const filtre = {};
+    if (org)   filtre.orgId = org;
+    if (tip)   filtre.ekipmanTipi = tip;
+    if (durum) filtre.durum = durum;
+    if (tkys === 'yok') Object.assign(filtre, Demirbase.TKYS_YOK_FILTRE);
+    if (tkys === 'var') filtre['tkys.tifNo'] = { $nin: ['', null] };
+    const list = await Demirbase.find(filtre).populate('ekipmanTipi', 'altKategori tipNotu').sort({ createdAt: 1 }).limit(LABEL_LIMIT + 1).lean();
+    const kesildi = list.length > LABEL_LIMIT;
+    const items = [];
+    for (const d of list.slice(0, LABEL_LIMIT)) items.push({ d, svg: await qrSvg(d.barkod) });
+    res.render('equipment/labels', { items, kesildi, limit: LABEL_LIMIT, layout: false });
+  } catch (e) {
+    req.flash('hata', e.message); res.redirect('/equipment');
+  }
+});
+
+// Etiket yazdırma — tek ekipman
+router.get('/:id/label', async (req, res) => {
+  try {
+    const d = await Demirbase.findById(req.params.id).populate('ekipmanTipi', 'altKategori tipNotu').lean();
+    if (!d) { req.flash('hata', res.locals.t.equip_flash_not_found); return res.redirect('/equipment'); }
+    res.render('equipment/labels', { items: [{ d, svg: await qrSvg(d.barkod) }], kesildi: false, limit: LABEL_LIMIT });
+  } catch (e) {
+    req.flash('hata', e.message); res.redirect('/equipment');
+  }
+});
+
+// QR (SVG) — indirilebilir
+router.get('/:id/qr.svg', async (req, res) => {
+  try {
+    const d = await Demirbase.findById(req.params.id).select('barkod').lean();
+    if (!d) return res.status(404).end();
+    res.type('image/svg+xml');
+    if (req.query.indir) res.attachment(d.barkod + '.svg');
+    res.send(await qrSvg(d.barkod));
+  } catch (e) { res.status(500).end(); }
+});
+
+// Fotoğraf dosyası (kimlik doğrulamalı)
+router.get('/:id/photos/:fid/:kind(file|thumb)', async (req, res) => {
+  try {
+    const d = await Demirbase.findOne({ _id: req.params.id, 'fotograflar._id': req.params.fid }).select('fotograflar').lean();
+    const f = d && d.fotograflar.find(x => String(x._id) === req.params.fid && x.aktif !== false);
+    if (!f) return res.status(404).end();
+    res.set('Cache-Control', 'private, max-age=86400');
+    res.sendFile(absPath(f.yol, req.params.kind === 'thumb'));
+  } catch (e) { res.status(404).end(); }
+});
+
+// Fotoğraf yükle
+router.post('/:id/photos', upload.array('foto', 10), async (req, res) => {
+  const t = res.locals.t;
+  try {
+    const files = req.files || [];
+    if (!files.length) { req.flash('hata', t.equip_photo_flash_none); return res.redirect(`/equipment/${req.params.id}`); }
+    if (!await Demirbase.exists({ _id: req.params.id })) { req.flash('hata', t.equip_flash_not_found); return res.redirect('/equipment'); }
+    const tip = FOTO_TIPLERI.includes(req.body.tip) ? req.body.tip : 'genel';
+    const aciklama = (req.body.aciklama || '').trim().slice(0, 200);
+    const eklenen = []; let hatali = 0;
+    for (const f of files) {
+      try { eklenen.push({ tip, aciklama, yol: await saveImage(req.params.id, f.buffer) }); }
+      catch { hatali++; }
+    }
+    if (eklenen.length) await Demirbase.updateOne({ _id: req.params.id }, { $push: { fotograflar: { $each: eklenen } } });
+    if (hatali) req.flash('hata', t.equip_photo_flash_bad(hatali));
+    if (eklenen.length) req.flash('basarili', t.equip_photo_flash_added(eklenen.length));
+  } catch (e) {
+    req.flash('hata', t.equip_photo_flash_err + e.message);
+  }
+  res.redirect(`/equipment/${req.params.id}`);
+});
+
+// Fotoğraf kaldır (pasife alma — dosya saklanır)
+router.post('/:id/photos/:fid/remove', async (req, res) => {
+  await Demirbase.updateOne({ _id: req.params.id }, { $set: { 'fotograflar.$[f].aktif': false } }, { arrayFilters: [{ 'f._id': req.params.fid }] });
+  req.flash('basarili', res.locals.t.equip_photo_flash_removed);
+  res.redirect(`/equipment/${req.params.id}`);
+});
+
 // Detay
 router.get('/:id', async (req, res) => {
   try {
@@ -309,7 +399,8 @@ router.get('/:id', async (req, res) => {
       .populate('orgId', 'ad slug')
       .lean();
     if (!d) { req.flash('hata', res.locals.t.equip_flash_not_found); return res.redirect('/equipment'); }
-    res.render('equipment/detail', { demirbase: d });
+    d.fotograflar = (d.fotograflar || []).filter(f => f.aktif !== false);
+    res.render('equipment/detail', { demirbase: d, qr: await qrSvg(d.barkod) });
   } catch (e) {
     req.flash('hata', e.message);
     res.redirect('/equipment');

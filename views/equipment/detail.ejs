@@ -6,6 +6,7 @@
     <a href="/equipment/<%= demirbase._id %>/edit" class="btn btn-sm btn-outline-primary">
       <i class="fas fa-edit me-1"></i><%= t.edit %>
     </a>
+    <a href="/equipment/<%= demirbase._id %>/label" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="fas fa-print me-1"></i><%= t.equip_label_print %></a>
     <a href="/equipment" class="btn btn-sm btn-outline-secondary"><%= t.back %></a>
   </div>
 </div>
@@ -31,7 +32,19 @@
       <div class="card-body">
         <dl class="row mb-0">
           <dt class="col-sm-4"><%= t.equip_field_barcode %></dt>
-          <dd class="col-sm-8"><code><%= demirbase.barkod %></code></dd>
+          <dd class="col-sm-8"><code><%= demirbase.barkod %></code>
+            <button type="button" class="btn btn-link btn-sm py-0 kopyala" data-deger="<%= demirbase.barkod %>" title="<%= t.equip_copy %>"><i class="fas fa-copy"></i></button></dd>
+
+          <% if (demirbase.nfcId) { %>
+          <dt class="col-sm-4"><%= t.equip_nfc %></dt>
+          <dd class="col-sm-8"><code><%= demirbase.nfcId %></code>
+            <button type="button" class="btn btn-link btn-sm py-0 kopyala" data-deger="<%= demirbase.nfcId %>" title="<%= t.equip_copy %>"><i class="fas fa-copy"></i></button></dd>
+          <% } %>
+          <% if (demirbase.rfidEpc) { %>
+          <dt class="col-sm-4"><%= t.equip_rfid %></dt>
+          <dd class="col-sm-8"><code><%= demirbase.rfidEpc %></code>
+            <button type="button" class="btn btn-link btn-sm py-0 kopyala" data-deger="<%= demirbase.rfidEpc %>" title="<%= t.equip_copy %>"><i class="fas fa-copy"></i></button></dd>
+          <% } %>
 
           <% if (demirbase.seriNo) { %>
           <dt class="col-sm-4"><%= t.equip_field_serial %></dt>
@@ -128,10 +141,66 @@
     </div>
     <% } %>
 
+
+    <!-- Fotoğraflar -->
+    <div class="card shadow-sm mb-3">
+      <div class="card-header fw-semibold"><i class="fas fa-images me-1"></i><%= t.equip_photos_title %></div>
+      <div class="card-body">
+        <% if (!demirbase.fotograflar.length) { %>
+          <p class="text-muted small"><%= t.equip_photo_none %></p>
+        <% } else { %>
+        <div class="row g-2 mb-3">
+          <% demirbase.fotograflar.forEach(f => { %>
+          <div class="col-6 col-md-3">
+            <div class="border rounded p-1 h-100">
+              <a href="/equipment/<%= demirbase._id %>/photos/<%= f._id %>/file" target="_blank">
+                <img src="/equipment/<%= demirbase._id %>/photos/<%= f._id %>/thumb" class="img-fluid rounded" loading="lazy" alt="">
+              </a>
+              <div class="small mt-1"><span class="badge bg-secondary-subtle text-secondary"><%= t['equip_photo_type_' + f.tip] || f.tip %></span></div>
+              <% if (f.aciklama) { %><div class="small text-muted"><%= f.aciklama %></div><% } %>
+              <form method="post" action="/equipment/<%= demirbase._id %>/photos/<%= f._id %>/remove" onsubmit="return confirm(<%- JSON.stringify(t.equip_photo_remove_confirm) %>)">
+                <button class="btn btn-link btn-sm text-danger p-0"><i class="fas fa-times me-1"></i><%= t.equip_photo_remove %></button>
+              </form>
+            </div>
+          </div>
+          <% }) %>
+        </div>
+        <% } %>
+        <form method="post" action="/equipment/<%= demirbase._id %>/photos" enctype="multipart/form-data" class="row g-2 align-items-end">
+          <div class="col-md-4">
+            <label class="form-label small mb-0"><%= t.equip_photo_file %></label>
+            <input type="file" name="foto" accept="image/*" multiple class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small mb-0"><%= t.equip_photo_type %></label>
+            <select name="tip" class="form-select form-select-sm">
+              <% ['genel','teslim_alan','teslim_veren','hasar'].forEach(x => { %><option value="<%= x %>"><%= t['equip_photo_type_' + x] %></option><% }) %>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small mb-0"><%= t.equip_photo_caption %></label>
+            <input type="text" name="aciklama" maxlength="200" class="form-control form-control-sm">
+          </div>
+          <div class="col-md-2"><button class="btn btn-primary btn-sm w-100"><i class="fas fa-upload me-1"></i><%= t.equip_photo_upload %></button></div>
+        </form>
+      </div>
+    </div>
+
   </div>
 
   <!-- Sağ sütun: satın alım ve bakım -->
   <div class="col-lg-4">
+
+    <!-- Kimlik ve Etiket (QR) -->
+    <div class="card shadow-sm mb-3">
+      <div class="card-header fw-semibold"><i class="fas fa-qrcode me-1"></i><%= t.equip_ident_title %></div>
+      <div class="card-body text-center">
+        <div class="mx-auto mb-2" style="width:160px;height:160px"><%- qr.replace('<svg ', '<svg style="width:100%;height:100%" ') %></div>
+        <div class="font-monospace small mb-2"><%= demirbase.barkod %></div>
+        <a href="/equipment/<%= demirbase._id %>/qr.svg?indir=1" class="btn btn-sm btn-outline-secondary"><i class="fas fa-download me-1"></i><%= t.equip_qr_download %></a>
+        <a href="/equipment/<%= demirbase._id %>/label" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="fas fa-print me-1"></i><%= t.equip_label_print %></a>
+      </div>
+    </div>
 
     <!-- Edinme ve TKYS -->
     <%
@@ -225,4 +294,12 @@
   </div>
 </div>
 
+<script>
+document.querySelectorAll('.kopyala').forEach(btn => btn.addEventListener('click', () => {
+  navigator.clipboard.writeText(btn.dataset.deger).then(() => {
+    btn.innerHTML = '<i class="fas fa-check"></i>';
+    setTimeout(() => btn.innerHTML = '<i class="fas fa-copy"></i>', 1500);
+  });
+}));
+</script>
 <%- include('../partials/footer') %>
