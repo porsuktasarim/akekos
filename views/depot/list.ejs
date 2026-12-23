@@ -1,0 +1,43 @@
+<%- include('../partials/header', { title: t.depot_title }) %>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4><i class="fas fa-warehouse me-2"></i><%= t.depot_title %></h4>
+  <div class="d-flex gap-2">
+    <a href="/data/locations/import" class="btn btn-outline-secondary btn-sm"><i class="fas fa-upload me-1"></i><%= t.data_import %></a>
+    <a href="/data/locations/export.xlsx" class="btn btn-outline-secondary btn-sm"><i class="fas fa-download me-1"></i><%= t.data_export %></a>
+    <a href="/depot/new" class="btn btn-primary btn-sm"><i class="fas fa-plus me-1"></i><%= t.depot_new %></a>
+  </div>
+</div>
+<%- include('../partials/alerts') %>
+
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+  <thead class="table-light">
+    <tr><th><%= t.depot_col_name %></th><th><%= t.depot_col_org %></th><th><%= t.depot_col_manager %></th><th class="text-end"><%= t.depot_col_units %></th><th class="text-end"><%= t.depot_col_equip %></th></tr>
+  </thead>
+  <tbody>
+  <% if (!depolar.length) { %>
+    <tr><td colspan="5" class="text-muted text-center py-4"><%= t.depot_none %></td></tr>
+  <% } %>
+  <% depolar.forEach(d => { %>
+    <tr class="satir-link" data-href="/depot/<%= d._id %>" style="cursor:pointer">
+      <td>
+        <i class="fas fa-warehouse me-1 text-muted"></i><a href="/depot/<%= d._id %>" class="text-decoration-none fw-semibold"><%= d.ad %></a>
+        <% if (d.aktif === false) { %><span class="badge bg-secondary ms-1"><%= t.depot_inactive_badge %></span><% } %>
+        <div class="small text-muted"><code><%= d.barkod %></code></div>
+      </td>
+      <td class="small"><%= d.orgId ? d.orgId.ad : '—' %></td>
+      <td class="small"><%= d.sorumlu || '—' %></td>
+      <td class="text-end"><%= d.icBirimSayisi %></td>
+      <td class="text-end"><%= d.ekipmanSayisi %></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>
+<script>
+document.querySelectorAll('tr.satir-link').forEach(tr => tr.addEventListener('click', e => {
+  if (e.target.closest('a, button, input, select, label, form')) return;
+  location.href = tr.dataset.href;
+}));
+</script>
+<%- include('../partials/footer') %>

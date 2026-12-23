@@ -10,6 +10,9 @@ const multer = require('multer');
 const { saveImage, absPath } = require('../utils/photos');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024, files: 10 } });
 const BakimKaydi = require('../models/BakimKaydi');
+const Konum = require('../models/Konum');
+const KonumHareketi = require('../models/KonumHareketi');
+const KONUM = require('../utils/konum');
 const { saveDoc, docPath, MIME } = require('../utils/docs');
 const uploadDoc = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 5 } });
 // Ana görsel: seçilmişse ve aktifse o, değilse ilk aktif fotoğraf. Aktif fotoğrafları ana görsel başta olacak biçimde döndürür.
@@ -229,12 +232,13 @@ function tkysFromBody(body) {
 // Liste
 router.get('/', async (req, res) => {
   try {
-    const { org, tip, durum, tkys, bakim, sayfa = 1 } = req.query;
+    const { org, tip, durum, tkys, bakim, konum, sayfa = 1 } = req.query;
     const filtre = {};
     if (org)   filtre.orgId = org;
     if (tip)   filtre.ekipmanTipi = tip;
     if (durum) filtre.durum = durum;
     if (tkys === 'yok') Object.assign(filtre, Demirbase.TKYS_YOK_FILTRE);
+    if (konum) filtre.konumId = { $in: await KONUM.altAgacIdleri(konum) };
     if (bakim === 'gecikmis')  filtre.sonraBakimTarihi = { $lt: new Date() };
     if (bakim === 'yaklasan')  filtre.sonraBakimTarihi = { $gte: new Date(), $lte: new Date(Date.now() + 30 * 86400000) };
     if (tkys === 'var') filtre['tkys.tifNo'] = { $nin: ['', null] };
@@ -273,7 +277,7 @@ router.get('/new', async (req, res) => {
   const orglar      = await orgSecenekleri();
   const seciliOrgDoc = req.query.org ? orglar.find(o => String(o._id) === req.query.org) : null;
   const barkod      = generateBarcode(prefixOf(seciliOrgDoc));
-  res.render('equipment/form', {
+  res.render('equipment/form', { konumlar: await KONUM.seciliListe(),
     demirbase: null, kategoriler, tipler, orglar, barkod,
     seciliTip: req.query.tip || '',
     seciliOrg: req.query.org || '',
@@ -286,7 +290,7 @@ router.post('/', async (req, res) => {
   try {
     const {
       barkod, nfcId, rfidEpc, ekipmanTipi, seriNo, marka, model,
-      durum, konumTip, orgId, insaragList, notlar,
+      durum, konumId, orgId, insaragList, notlar,
       garantiBitis, satinaAlimTarihi,
       ozellikAd, ozellikDeger, ozellikBirim,
     } = req.body;
@@ -314,16 +318,18 @@ router.post('/', async (req, res) => {
     if (!kod.startsWith(onEk)) kod = generateBarcode(prefixOf(orgDoc));
     while (await Demirbase.exists({ barkod: kod })) kod = generateBarcode(prefixOf(orgDoc));
 
-    await Demirbase.create({
+    const yeniKonum = konumId ? await Konum.findOne({ _id: konumId, aktif: { $ne: false } }).select('_id').lean() : null;
+    const kayit = await Demirbase.create({
       barkod: kod, nfcId: nfcId||'', rfidEpc: rfidEpc||'',
       ekipmanTipi, seriNo: seriNo||'', marka: marka||'', model: model||'',
-      durum: durum||'aktif', konumTip: konumTip||'depo', orgId,
+      durum: durum||'aktif', konumId: yeniKonum ? yeniKonum._id : null, orgId,
       insaragList: insaragList === '1',
       notlar: notlar||'', ozellikler,
       garantiBitis:     garantiBitis     ? new Date(garantiBitis)     : null,
       satinaAlimTarihi: satinaAlimTarihi ? new Date(satinaAlimTarihi) : null,
       fiyat, tkys,
     });
+    if (yeniKonum) await KONUM.hareketKaydet({ tur: 'ekipman', ekipman: kayit._id, kaynak: null, hedef: yeniKonum._id });
 
     if (kur.hata) req.flash('hata', kur.hata);
     req.flash('basarili', t.equip_flash_created(kod));
@@ -563,6 +569,26 @@ router.get('/:id/maintenance/:mid/belge', async (req, res) => {
   } catch (e) { res.status(404).end(); }
 });
 
+// Ekipmanın konumunu değiştir (teslim eden / alan ve notla; taşıma kaydı düşer)
+router.post('/:id/move', async (req, res) => {
+  const t = res.locals.t, geri = `/equipment/${req.params.id}`;
+  try {
+    const d = await Demirbase.findById(req.params.id);
+    if (!d) { req.flash('hata', t.equip_flash_not_found); return res.redirect('/equipment'); }
+    const hedef = req.body.hedef ? await Konum.findOne({ _id: req.body.hedef, aktif: { $ne: false } }).select('_id').lean() : null;
+    if (!hedef) { req.flash('hata', t.depot_flash_target_bad); return res.redirect(geri); }
+    const kaynak = d.konumId;
+    if (String(kaynak || '') !== String(hedef._id)) {
+      d.konumId = hedef._id;
+      await d.save();
+      await KONUM.hareketKaydet({ tur: 'ekipman', ekipman: d._id, kaynak: kaynak || null, hedef: hedef._id,
+        teslimEden: String(req.body.teslimEden || '').trim().slice(0, 150), teslimAlan: String(req.body.teslimAlan || '').trim().slice(0, 150), not: String(req.body.not || '').trim().slice(0, 500) });
+    }
+    req.flash('basarili', t.equip_flash_moved);
+  } catch (e) { req.flash('hata', t.depot_flash_err + e.message); }
+  res.redirect(geri);
+});
+
 // Detay
 router.get('/:id', async (req, res) => {
   try {
@@ -574,7 +600,10 @@ router.get('/:id', async (req, res) => {
     anaFotoAyarla(d);
     d.belgeler    = (d.belgeler || []).filter(f => f.aktif !== false);
     const bakimlar = await BakimKaydi.find({ demirbas: d._id, aktif: true, durum: { $ne: 'iptal' } }).sort({ acilisTarihi: -1, createdAt: -1 }).lean();
-    res.render('equipment/detail', { bakimlar, demirbase: d, qr: await qrSvg(d.barkod) });
+    const konumYol = d.konumId ? await KONUM.yolOf(d.konumId) : '';
+    const konumHareketleri = await KonumHareketi.find({ ekipman: d._id }).sort({ tarih: -1 }).limit(20).lean();
+    const konumlar = await KONUM.seciliListe();
+    res.render('equipment/detail', { konumYol, konumHareketleri, konumlar, bakimlar, demirbase: d, qr: await qrSvg(d.barkod) });
   } catch (e) {
     req.flash('hata', e.message);
     res.redirect('/equipment');
@@ -591,7 +620,7 @@ router.get('/:id/edit', async (req, res) => {
     const kategoriler = await AnaKategori.find({ aktif: true }).sort('sira').lean();
     const tipler      = await EkipmanTipi.find({ aktif: true }).populate('anaKategori', 'ad').sort('altKategori').lean();
     const orglar      = await orgSecenekleri();
-    res.render('equipment/form', { demirbase: d, kategoriler, tipler, orglar, barkod: d.barkod, seciliTip: d.ekipmanTipi, seciliOrg: d.orgId });
+    res.render('equipment/form', { konumlar: await KONUM.seciliListe(), demirbase: d, kategoriler, tipler, orglar, barkod: d.barkod, seciliTip: d.ekipmanTipi, seciliOrg: d.orgId });
   } catch (e) {
     req.flash('hata', e.message);
     res.redirect('/equipment');
@@ -604,7 +633,7 @@ router.put('/:id', async (req, res) => {
   try {
     const {
       nfcId, rfidEpc, ekipmanTipi, seriNo, marka, model,
-      durum, konumTip, orgId, insaragList, notlar,
+      durum, konumId, orgId, insaragList, notlar,
       garantiBitis, satinaAlimTarihi,
       ozellikAd, ozellikDeger, ozellikBirim,
     } = req.body;
@@ -625,16 +654,21 @@ router.put('/:id', async (req, res) => {
     const fiyat = kur.fiyat;
     const tkys  = tkysFromBody(req.body);
 
+    const onceki = await Demirbase.findById(req.params.id).select('konumId').lean();
+    const yeniKonum = konumId ? await Konum.findOne({ _id: konumId, aktif: { $ne: false } }).select('_id').lean() : null;
     const d = await Demirbase.findByIdAndUpdate(req.params.id, {
       nfcId: nfcId||'', rfidEpc: rfidEpc||'',
       ekipmanTipi, seriNo: seriNo||'', marka: marka||'', model: model||'',
-      durum: durum||'aktif', konumTip: konumTip||'depo', orgId,
+      durum: durum||'aktif', konumId: yeniKonum ? yeniKonum._id : (konumId ? (onceki && onceki.konumId) : null), orgId,
       insaragList: insaragList === '1',
       notlar: notlar||'', ozellikler,
       garantiBitis:     garantiBitis     ? new Date(garantiBitis)     : null,
       satinaAlimTarihi: satinaAlimTarihi ? new Date(satinaAlimTarihi) : null,
       fiyat, tkys,
     }, { new: true });
+    const eskiId = onceki && onceki.konumId ? String(onceki.konumId) : '';
+    const yeniId = d && d.konumId ? String(d.konumId) : '';
+    if (eskiId !== yeniId) await KONUM.hareketKaydet({ tur: 'ekipman', ekipman: d._id, kaynak: eskiId || null, hedef: yeniId || null });
 
     if (kur.hata) req.flash('hata', kur.hata);
     req.flash('basarili', t.equip_flash_updated(d.barkod));

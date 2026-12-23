@@ -161,10 +161,12 @@
       </div>
 
       <div class="col-md-4">
-        <label class="form-label"><%= t.equip_field_location_type %></label>
-        <select name="konumTip" class="form-select">
-          <option value="depo" <%- !demirbase || demirbase.konumTip === 'depo' ? 'selected' : '' %>><%= t.equip_location_depo %></option>
-          <option value="grup" <%- demirbase && demirbase.konumTip === 'grup' ? 'selected' : '' %>><%= t.equip_location_grup %></option>
+        <label class="form-label"><%= t.equip_location_field %></label>
+        <select name="konumId" class="form-select">
+          <option value=""><%= t.equip_location_none %></option>
+          <% konumlar.forEach(k => { %>
+            <option value="<%= k._id %>" <%- demirbase && String(demirbase.konumId || '') === String(k._id) ? 'selected' : '' %>><%= k.yol %></option>
+          <% }) %>
         </select>
       </div>
 

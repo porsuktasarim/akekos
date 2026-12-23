@@ -56,6 +56,7 @@
       <option value="yaklasan" <%- filtre.bakim === 'yaklasan' ? 'selected' : '' %>><%= t.equip_list_maint_soon %></option>
     </select>
   </div>
+  <% if (filtre.konum) { %><input type="hidden" name="konum" value="<%= filtre.konum %>"><div class="col-auto"><span class="badge bg-info-subtle text-info"><i class="fas fa-warehouse me-1"></i><%= t.equip_list_location_filter %></span></div><% } %>
   <div class="col-auto">
     <a href="/equipment" class="btn btn-outline-secondary btn-sm"><i class="fas fa-times"></i></a>
   </div>
@@ -140,7 +141,7 @@
   <ul class="pagination pagination-sm">
     <% for (let i = 1; i <= toplamSayfa; i++) { %>
       <li class="page-item <%- i === sayfa ? 'active' : '' %>">
-        <a class="page-link" href="?sayfa=<%= i %>&org=<%= filtre.org||'' %>&tip=<%= filtre.tip||'' %>&durum=<%= filtre.durum||'' %>&tkys=<%= filtre.tkys||'' %>&bakim=<%= filtre.bakim||'' %>">
+        <a class="page-link" href="?sayfa=<%= i %>&org=<%= filtre.org||'' %>&tip=<%= filtre.tip||'' %>&durum=<%= filtre.durum||'' %>&tkys=<%= filtre.tkys||'' %>&bakim=<%= filtre.bakim||'' %>&konum=<%= filtre.konum||'' %>">
           <%= i %>
         </a>
       </li>

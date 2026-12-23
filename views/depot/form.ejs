@@ -1,0 +1,72 @@
+<%
+  const duzenle = !!konum;
+  const depoMu = !duzenle || konum.tip === 'depo';
+  const baslik = duzenle ? (depoMu ? t.depot_edit : t.depot_unit_edit) : t.depot_new;
+%>
+<%- include('../partials/header', { title: baslik }) %>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4><i class="fas fa-warehouse me-2"></i><%= baslik %></h4>
+  <a href="<%= duzenle ? '/depot/' + konum._id : '/depot' %>" class="btn btn-sm btn-outline-secondary"><%= t.back %></a>
+</div>
+<%- include('../partials/alerts') %>
+
+<form method="post" action="<%= duzenle ? '/depot/' + konum._id + '?_method=PUT' : '/depot' %>" class="card shadow-sm">
+  <div class="card-body row g-3">
+    <div class="col-md-6">
+      <label class="form-label"><%= t.depot_field_name %></label>
+      <input type="text" name="ad" class="form-control" maxlength="150" required value="<%= duzenle ? konum.ad : '' %>">
+    </div>
+
+    <% if (depoMu) { %>
+    <div class="col-md-6">
+      <label class="form-label"><%= t.depot_field_org %></label>
+      <select name="orgId" class="form-select" required>
+        <option value="">—</option>
+        <% orglar.forEach(o => { %>
+          <option value="<%= o._id %>" <%- duzenle && String(konum.orgId) === String(o._id) ? 'selected' : '' %>><%= o.ad %> (<%= o.slug %>)</option>
+        <% }) %>
+      </select>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label"><%= t.depot_field_address %></label>
+      <input type="text" name="adres" class="form-control" maxlength="300" value="<%= duzenle ? konum.adres : '' %>">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label"><%= t.depot_field_manager %></label>
+      <input type="text" name="sorumlu" class="form-control" maxlength="150" value="<%= duzenle ? konum.sorumlu : '' %>">
+      <div class="form-text"><%= t.depot_field_manager_hint %></div>
+    </div>
+    <% } else { %>
+    <div class="col-md-3">
+      <label class="form-label"><%= t.depot_field_type %></label>
+      <select name="tip" class="form-select">
+        <% tipler.forEach(x => { %><option value="<%= x %>" <%- konum.tip === x ? 'selected' : '' %>><%= t['depot_type_' + x] %></option><% }) %>
+      </select>
+    </div>
+    <div class="col-md-3 d-flex align-items-end">
+      <div class="form-check mb-2">
+        <input type="checkbox" class="form-check-input" id="tasinabilir" name="tasinabilir" value="1" <%- konum.tasinabilir ? 'checked' : '' %>>
+        <label class="form-check-label" for="tasinabilir"><%= t.depot_field_movable %></label>
+      </div>
+    </div>
+    <% } %>
+
+    <div class="col-12">
+      <label class="form-label"><%= t.depot_field_note %></label>
+      <textarea name="aciklama" rows="2" class="form-control" maxlength="1000"><%= duzenle ? konum.aciklama : '' %></textarea>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">NFC ID</label>
+      <input type="text" name="nfcId" class="form-control font-monospace" maxlength="100" value="<%= duzenle ? konum.nfcId : '' %>">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">RFID / EPC</label>
+      <input type="text" name="rfidEpc" class="form-control font-monospace" maxlength="100" value="<%= duzenle ? konum.rfidEpc : '' %>">
+    </div>
+  </div>
+  <div class="card-footer d-flex gap-2">
+    <button type="submit" class="btn btn-primary"><%= duzenle ? t.update : t.save %></button>
+    <a href="<%= duzenle ? '/depot/' + konum._id : '/depot' %>" class="btn btn-outline-secondary"><%= t.cancel %></a>
+  </div>
+</form>
+<%- include('../partials/footer') %>

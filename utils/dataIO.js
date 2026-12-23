@@ -11,6 +11,8 @@
 const ExcelJS      = require('exceljs');
 const Organization = require('../models/Organization');
 const BakimKaydi = require('../models/BakimKaydi');
+const Konum = require('../models/Konum');
+const KONUM = require('./konum');
 const { bakimTarihleriniYenile } = require('./bakim');
 const AnaKategori  = require('../models/AnaKategori');
 const EkipmanTipi  = require('../models/EkipmanTipi');
@@ -24,6 +26,7 @@ const t = require('../lang/tr');
 
 const pairs = obj => Object.entries(obj);
 const KADEME_OPTS = () => Organization.KADEME.map(k => [k, Organization.KADEME_ETIKET[k]]);
+const KONUM_TIP_OPTS = () => Konum.TIPLER.map(k => [k, t['depot_type_' + k]]);
 const BAKIM_TUR_OPTS = () => ['periyodik', 'kalibrasyon', 'onarim', 'kontrol'].map(k => [k, t['maint_type_' + k]]);
 const BAKIM_SONUC_OPTS = () => ['uygun', 'uygun_degil', 'parca_degisti'].map(k => [k, t['maint_result_' + k]]);
 const DURUM_OPTS  = () => ['aktif', 'bakimda', 'hurda', 'kayip', 'gorevde'].map(k => [k, t['equip_status_' + k]]);
@@ -57,7 +60,7 @@ const STRUCTURE = {
   ] },
   equipment: { sheet: 'demirbaslar', listUrl: '/equipment', fields: [
     ['barkod', 'N', 'text'], ['ekipmanTipi', 'C', 'text'], ['birim', 'C', 'text'], ['marka', 'N', 'text'],
-    ['model', 'N', 'text'], ['seriNo', 'N', 'text'], ['durum', 'N', 'enum', DURUM_OPTS], ['konumTip', 'N', 'enum', KONUM_OPTS],
+    ['model', 'N', 'text'], ['seriNo', 'N', 'text'], ['durum', 'N', 'enum', DURUM_OPTS], ['konum', 'N', 'text'],
     ['insaragList', 'N', 'bool', BOOL_OPTS], ['nfcId', 'N', 'text'], ['rfidEpc', 'N', 'text'],
     ['satinaAlimTarihi', 'N', 'date'], ['garantiBitis', 'N', 'date'], ['sonBakimTarihi', 'N', 'date'],
     ['fiyatTutar', 'N', 'number'], ['fiyatBirim', 'N', 'enum', PARA_OPTS], ['faturaNo', 'N', 'text'], ['faturaTarih', 'N', 'date'],
@@ -71,6 +74,12 @@ const STRUCTURE = {
   ] },
 };
 
+STRUCTURE.locations = { sheet: 'konumlar', listUrl: '/depot', fields: [
+  ['barkod', 'N', 'text'], ['ad', 'C', 'text'], ['tip', 'C', 'enum', KONUM_TIP_OPTS], ['birim', 'C', 'text'], ['ust', 'C', 'text'],
+  ['tasinabilir', 'N', 'bool', BOOL_OPTS], ['adres', 'N', 'text'], ['sorumlu', 'N', 'text'], ['aciklama', 'N', 'text'],
+  ['nfcId', 'N', 'text'], ['rfidEpc', 'N', 'text'], ['aktif', 'N', 'bool', BOOL_OPTS],
+  ['yol', 'X', 'text'], ['ekipmanSayisi', 'X', 'int'],
+] };
 STRUCTURE.maintenance = { sheet: 'bakimKayitlari', listUrl: '/equipment', fields: [
   ['barkod', 'Y', 'text'], ['tur', 'Y', 'enum', BAKIM_TUR_OPTS], ['acilisTarihi', 'Y', 'date'], ['kapanisTarihi', 'Y', 'date'],
   ['yapan', 'N', 'text'], ['sonuc', 'N', 'enum', BAKIM_SONUC_OPTS], ['not', 'N', 'text'],
@@ -89,7 +98,7 @@ for (const [id, st] of Object.entries(STRUCTURE)) {
   };
 }
 
-const ORDER = ['organization', 'categories', 'types', 'equipment', 'maintenance'];
+const ORDER = ['organization', 'categories', 'types', 'locations', 'equipment', 'maintenance'];
 const REQ_LABEL = t.data_req_label;
 
 function optionsOf(f) {
@@ -482,6 +491,85 @@ async function processType(vals, ctx, commit) {
   return { action, label: `${doc.altKategori} (${doc.slug})` };
 }
 
+// Konum başvurusu: barkod ya da tam ad. Önizlemede aynı dosyada yeni eklenecek konumlar kabul edilir.
+async function findKonumRef(ref, ctx) {
+  const s = String(ref).trim();
+  const b = await Konum.findOne({ barkod: s });
+  if (b) return b;
+  const list = await Konum.find({ ad: nameRe(s) }).limit(3);
+  if (list.length > 1) throw new Error(t.data_err.konum_multi(s));
+  if (list.length) return list[0];
+  if (ctx.pendingKonum.some(x => trLower(x) === trLower(s))) return { _pending: true, ad: s };
+  return null;
+}
+
+// Depo / iç birim. Eşleştirme: barkod; yoksa depo için ad + bağlı birim, iç birim için ad + üst konum.
+async function processLocation(vals, ctx, commit) {
+  let doc = null, org = null, ust = null;
+  if (has(vals, 'birim')) {
+    org = await findOrgRef(vals.birim, ctx, ['ake', 'alt_birim']);
+    if (!org) throw new Error(t.data_err.unit_none(vals.birim));
+    if (org._pending && commit) throw new Error(t.data_err.unit_pending(vals.birim));
+  }
+  if (has(vals, 'ust')) {
+    ust = await findKonumRef(vals.ust, ctx);
+    if (!ust) throw new Error(t.data_err.konum_none(vals.ust));
+  }
+  if (has(vals, 'barkod')) doc = await Konum.findOne({ barkod: vals.barkod });
+  if (!doc && has(vals, 'ad')) {
+    if (has(vals, 'ust') && ust && !ust._pending) doc = await Konum.findOne({ ad: nameRe(vals.ad), ust: ust._id });
+    else if (org && !org._pending && (!has(vals, 'tip') || vals.tip === 'depo')) doc = await Konum.findOne({ ad: nameRe(vals.ad), tip: 'depo', orgId: org._id });
+  }
+  const action = doc ? 'update' : 'create';
+  const tip = has(vals, 'tip') ? vals.tip : (doc ? doc.tip : undefined);
+  if (!doc) {
+    if (!has(vals, 'ad')) throw new Error(t.data_err.required_new('ad'));
+    if (!tip) throw new Error(t.data_err.required_new('tip'));
+    if (tip === 'depo' && !org) throw new Error(t.data_err.konum_org);
+    if (tip !== 'depo' && !ust) throw new Error(t.data_err.konum_parent);
+  } else if (has(vals, 'tip') && (vals.tip === 'depo') !== (doc.tip === 'depo')) {
+    throw new Error(t.data_err.konum_tip_lock);
+  }
+  if (doc && ust && !ust._pending) {
+    const alt = await KONUM.altAgacIdleri(doc._id);
+    if (alt.includes(String(ust._id))) throw new Error(t.data_err.konum_cycle);
+    if (String(doc.ust || '') !== String(ust._id) && !doc.tasinabilir) throw new Error(t.depot_flash_not_movable);
+  }
+  const ad = has(vals, 'ad') ? vals.ad : (doc && doc.ad);
+  if (doc && vals.aktif === false && doc.aktif !== false) {
+    const idler = await KONUM.altAgacIdleri(doc._id);
+    const [e, c] = await Promise.all([Demirbase.countDocuments({ konumId: { $in: idler } }), Konum.countDocuments({ _id: { $in: idler.filter(x => x !== String(doc._id)) }, aktif: { $ne: false } })]);
+    if (e || c) throw new Error(t.data_err.konum_has_content(e, c));
+  }
+  if (!commit) { if (!doc) ctx.pendingKonum.push(ad); return { action, label: `${ad} (${t['depot_type_' + tip] || tip})` }; }
+
+  if (!doc) {
+    let rootOrg = org;
+    if (tip !== 'depo') { const kok = await Konum.findById(ust.depo).populate('orgId', 'slug'); rootOrg = kok && kok.orgId; }
+    doc = new Konum({ ad, tip, barkod: has(vals, 'barkod') ? vals.barkod : await KONUM.benzersizBarkod(rootOrg ? rootOrg.slug : '') });
+    if (tip === 'depo') { doc.orgId = org._id; doc.depo = doc._id; }
+    else { doc.ust = ust._id; doc.depo = ust.depo; }
+    if (vals.tasinabilir === undefined) doc.tasinabilir = Konum.TASINABILIR_VARSAYILAN.includes(tip);
+  } else {
+    if (has(vals, 'ad')) doc.ad = vals.ad;
+    if (has(vals, 'tip') && tip !== 'depo') doc.tip = tip;
+    if (org && doc.tip === 'depo') doc.orgId = org._id;
+    if (ust && String(doc.ust || '') !== String(ust._id)) {
+      const kaynak = doc.ust, kaynakYol = await KONUM.yolOf(kaynak);
+      const alt = await KONUM.altAgacIdleri(doc._id);
+      doc.ust = ust._id;
+      if (String(doc.depo) !== String(ust.depo)) { doc.depo = ust.depo; await Konum.updateMany({ _id: { $in: alt.filter(x => x !== String(doc._id)) } }, { $set: { depo: ust.depo } }); }
+      await doc.save();
+      await KONUM.hareketKaydet({ tur: 'konum', konum: doc._id, kaynak, hedef: ust._id, kaynakYol });
+    }
+  }
+  if (typeof vals.tasinabilir === 'boolean') doc.tasinabilir = vals.tasinabilir;
+  for (const k of ['adres', 'sorumlu', 'aciklama', 'nfcId', 'rfidEpc']) setIf(doc, vals, k);
+  if (typeof vals.aktif === 'boolean') doc.aktif = vals.aktif;
+  await doc.save();
+  return { action, label: `${doc.ad} (${t['depot_type_' + doc.tip] || doc.tip}) · ${doc.barkod}` };
+}
+
 // Demirbaş
 async function processEquipment(vals, ctx, commit) {
   let doc = null;
@@ -503,6 +591,13 @@ async function processEquipment(vals, ctx, commit) {
     org = await findOrgRef(vals.birim, ctx, ['ake', 'alt_birim']);
     if (!org) throw new Error(t.data_err.unit_none(vals.birim));
     if (org._pending && commit) throw new Error(t.data_err.unit_pending(vals.birim));
+  }
+  let konumRef = null;
+  if (has(vals, 'konum')) {
+    konumRef = await findKonumRef(vals.konum, ctx);
+    if (!konumRef) throw new Error(t.data_err.konum_none(vals.konum));
+    if (konumRef._pending && commit) throw new Error(t.data_err.konum_none(vals.konum));
+    if (konumRef.aktif === false) throw new Error(t.depot_flash_target_bad);
   }
   if (!doc) {
     if (!has(vals, 'ekipmanTipi')) throw new Error(t.data_err.required_new('ekipmanTipi'));
@@ -527,7 +622,8 @@ async function processEquipment(vals, ctx, commit) {
   if (org) doc.orgId = org._id;
   for (const k of ['marka', 'model', 'seriNo', 'nfcId', 'rfidEpc', 'notlar']) setIf(doc, vals, k);
   setIf(doc, vals, 'durum', 'durum', 'aktif');
-  setIf(doc, vals, 'konumTip', 'konumTip', 'depo');
+  const eskiKonum = doc.konumId ? String(doc.konumId) : '';
+  if (konumRef) doc.konumId = konumRef._id; else if (vals.konum === CLEAR) doc.konumId = null;
   if (typeof vals.insaragList === 'boolean') doc.insaragList = vals.insaragList;
   for (const k of ['satinaAlimTarihi', 'garantiBitis', 'sonBakimTarihi']) setIf(doc, vals, k, k, null);
   setIf(doc, vals, 'fiyatTutar', 'fiyat.tutar', undefined);
@@ -542,6 +638,8 @@ async function processEquipment(vals, ctx, commit) {
   doc.set('fiyat', kur.fiyat);
   if (vals.sonBakimTarihi !== undefined) await doc.bakimHesapla();
   await doc.save();
+  const yeniKonum = doc.konumId ? String(doc.konumId) : '';
+  if (eskiKonum !== yeniKonum) await KONUM.hareketKaydet({ tur: 'ekipman', ekipman: doc._id, kaynak: eskiKonum || null, hedef: yeniKonum || null });
   return { action, label: `${label} · ${doc.barkod}` };
 }
 
@@ -567,14 +665,14 @@ async function processMaintenance(vals, ctx, commit) {
   return { action, label };
 }
 
-const PROCESSORS = { organization: processOrganization, categories: processCategory, types: processType, equipment: processEquipment, maintenance: processMaintenance };
+const PROCESSORS = { organization: processOrganization, categories: processCategory, types: processType, locations: processLocation, equipment: processEquipment, maintenance: processMaintenance };
 
 /**
  * parsed: readFile çıktısı. commit=false önizleme yapar, veritabanına yazmaz.
  * Dönüş: { [id]: { results: [{satir, action, label, errors}], counts, unknown } }
  */
 async function runImport(parsed, commit) {
-  const ctx = { pendingOrg: [], pendingCat: [], pendingType: [], barkodlar: new Set() };
+  const ctx = { pendingOrg: [], pendingCat: [], pendingType: [], pendingKonum: [], barkodlar: new Set() };
   const report = {};
   for (const id of ORDER) {
     if (!parsed[id]) continue;
@@ -633,6 +731,7 @@ async function loadRows(id) {
       demirbasSayisi: cm.get(String(t._id)) || 0 }));
   }
   if (id === 'equipment') {
+    const konumYolHaritasi = new Map((await KONUM.seciliListe()).map(k => [String(k._id), k.yol]));
     const list = await Demirbase.find()
       .populate({ path: 'ekipmanTipi', select: 'slug altKategori anaKategori', populate: { path: 'anaKategori', select: 'ad' } })
       .populate('orgId', 'ad slug').sort({ createdAt: 1 }).lean();
@@ -640,7 +739,7 @@ async function loadRows(id) {
       const f = d.fiyat || {};
       const k = d.tkys || {};
       return { barkod: d.barkod, ekipmanTipi: d.ekipmanTipi ? d.ekipmanTipi.slug : '', birim: d.orgId ? (d.orgId.slug || d.orgId.ad) : '',
-        marka: d.marka || '', model: d.model || '', seriNo: d.seriNo || '', durum: d.durum || '', konumTip: d.konumTip || '',
+        marka: d.marka || '', model: d.model || '', seriNo: d.seriNo || '', durum: d.durum || '', konum: d.konumId ? (konumYolHaritasi.get(String(d.konumId)) || '') : '',
         insaragList: boolOut(d.insaragList), nfcId: d.nfcId || '', rfidEpc: d.rfidEpc || '',
         satinaAlimTarihi: fmtDate(d.satinaAlimTarihi), garantiBitis: fmtDate(d.garantiBitis), sonBakimTarihi: fmtDate(d.sonBakimTarihi),
         fiyatTutar: f.tutar ?? '', fiyatBirim: f.tutar != null ? (f.birim || 'TRY') : '', faturaNo: f.faturaNo || '', faturaTarih: fmtDate(f.faturaTarih),
@@ -653,6 +752,20 @@ async function loadRows(id) {
         anaKategoriAdi: d.ekipmanTipi && d.ekipmanTipi.anaKategori ? d.ekipmanTipi.anaKategori.ad : '',
         tipAdi: d.ekipmanTipi ? d.ekipmanTipi.altKategori : '', birimAdi: d.orgId ? d.orgId.ad : '',
         sonraBakimTarihi: fmtDate(d.sonraBakimTarihi), olusturma: fmtDate(d.createdAt), guncelleme: fmtDate(d.updatedAt) };
+    });
+  }
+  if (id === 'locations') {
+    const { map, yol, hepsi } = await KONUM.yolHaritasi();
+    const orgler = await Organization.find({ _id: { $in: (await Konum.find({ tip: 'depo' }).select('orgId').lean()).map(k => k.orgId).filter(Boolean) } }).select('slug ad').lean();
+    const orgMap = new Map(orgler.map(o => [String(o._id), o]));
+    const say = new Map((await Demirbase.aggregate([{ $match: { konumId: { $ne: null } } }, { $group: { _id: '$konumId', n: { $sum: 1 } } }])).map(x => [String(x._id), x.n]));
+    const full = await Konum.find().lean();
+    return full.map(k => ({ k, y: yol(k) })).sort((a, b) => a.y.localeCompare(b.y, 'tr')).map(({ k, y }) => {
+      const o = k.orgId ? orgMap.get(String(k.orgId)) : null;
+      const u = k.ust ? map.get(String(k.ust)) : null;
+      return { barkod: k.barkod || '', ad: k.ad, tip: k.tip, birim: o ? (o.slug || o.ad) : '', ust: u ? (u.barkod || u.ad) : '',
+        tasinabilir: boolOut(k.tasinabilir), adres: k.adres || '', sorumlu: k.sorumlu || '', aciklama: k.aciklama || '',
+        nfcId: k.nfcId || '', rfidEpc: k.rfidEpc || '', aktif: boolOut(k.aktif !== false), yol: y, ekipmanSayisi: say.get(String(k._id)) || 0 };
     });
   }
   if (id === 'maintenance') {
@@ -766,7 +879,7 @@ async function buildWorkbook(ids, rowsById, refs, withExportCols) {
     fields.forEach((f, j) => {
       let rng = listRange[listCols[`${id}.${f.key}`]];
       if (!rng && refs) {
-        const refKey = (id === 'types' && f.key === 'anaKategori') ? 'anaKategori' : (id === 'equipment' && (f.key === 'ekipmanTipi' || f.key === 'birim')) ? f.key : null;
+        const refKey = (id === 'types' && f.key === 'anaKategori') ? 'anaKategori' : ((id === 'equipment' || id === 'locations') && (f.key === 'ekipmanTipi' || f.key === 'birim')) ? f.key : null;
         if (refKey) rng = listRange[refKey];
       }
       if (!rng) return;

@@ -107,9 +107,10 @@
           <dt class="col-sm-4"><%= t.org_title %></dt>
           <dd class="col-sm-8"><%= demirbase.orgId ? demirbase.orgId.ad : '—' %></dd>
 
-          <dt class="col-sm-4"><%= t.equip_field_location_type %></dt>
+          <dt class="col-sm-4"><%= t.equip_location_field %></dt>
           <dd class="col-sm-8">
-            <%= demirbase.konumTip === 'depo' ? t.equip_location_depo : t.equip_location_grup %>
+            <% if (demirbase.konumId) { %><a href="/depot/<%= demirbase.konumId %>" class="text-decoration-none"><i class="fas fa-warehouse me-1 text-muted"></i><%= konumYol %></a>
+            <% } else { %><span class="text-muted"><%= t.equip_location_none %></span><% } %>
           </dd>
 
           <dt class="col-sm-4"><%= t.equip_field_insarag_list %></dt>
@@ -358,6 +359,38 @@
           <dd class="col-12 small text-danger mb-0 mt-2"><%= t.equip_tkys_hint %></dd>
           <% } %>
         </dl>
+      </div>
+    </div>
+
+    <!-- Konum değiştir ve geçmiş -->
+    <div class="card shadow-sm mb-3">
+      <div class="card-header fw-semibold"><i class="fas fa-right-left me-1"></i><%= t.equip_location_history %></div>
+      <div class="card-body">
+        <form method="post" action="/equipment/<%= demirbase._id %>/move" class="row g-2 mb-3">
+          <div class="col-12">
+            <select name="hedef" class="form-select form-select-sm" required>
+              <option value=""><%= t.equip_location_choose %></option>
+              <% konumlar.forEach(k => { %><option value="<%= k._id %>" <%- String(demirbase.konumId || '') === String(k._id) ? 'disabled' : '' %>><%= k.yol %></option><% }) %>
+            </select>
+          </div>
+          <div class="col-6"><input type="text" name="teslimEden" maxlength="150" class="form-control form-control-sm" placeholder="<%= t.depot_move_by %>"></div>
+          <div class="col-6"><input type="text" name="teslimAlan" maxlength="150" class="form-control form-control-sm" placeholder="<%= t.depot_move_to %>"></div>
+          <div class="col-9"><input type="text" name="not" maxlength="500" class="form-control form-control-sm" placeholder="<%= t.depot_move_note %>"></div>
+          <div class="col-3"><button class="btn btn-warning btn-sm w-100"><%= t.depot_move_btn %></button></div>
+        </form>
+        <% if (!konumHareketleri.length) { %>
+          <p class="text-muted small mb-0"><%= t.depot_history_none %></p>
+        <% } else { %>
+        <ul class="list-unstyled small mb-0">
+          <% konumHareketleri.forEach(h => { %>
+          <li class="mb-2">
+            <div class="text-muted"><%= new Date(h.tarih).toLocaleDateString('tr-TR') %><% if (h.teslimEden || h.teslimAlan) { %> · <%= [h.teslimEden, h.teslimAlan].filter(Boolean).join(' → ') %><% } %></div>
+            <div><%= h.kaynakYol || t.depot_history_none_place %> → <strong><%= h.hedefYol || t.depot_history_none_place %></strong></div>
+            <% if (h.not) { %><div class="text-muted"><%= h.not %></div><% } %>
+          </li>
+          <% }) %>
+        </ul>
+        <% } %>
       </div>
     </div>
 
