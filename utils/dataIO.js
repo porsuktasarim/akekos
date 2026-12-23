@@ -58,7 +58,7 @@ const STRUCTURE = {
     ['fiyatTutar', 'N', 'number'], ['fiyatBirim', 'N', 'enum', PARA_OPTS], ['faturaNo', 'N', 'text'], ['faturaTarih', 'N', 'date'],
     ['edinmeSekli', 'N', 'enum', EDINME_OPTS],
     ['tifNo', 'N', 'text'], ['tifTarih', 'N', 'date'], ['sicilNo', 'N', 'text'], ['teslimAlan', 'N', 'text'],
-    ['zimmetKisi', 'N', 'text'], ['zimmetBelgeNo', 'N', 'text'], ['zimmetTarih', 'N', 'date'],
+    ['zimmetBelgeNo', 'N', 'text'], ['zimmetTarih', 'N', 'date'],
     ['ozellikler', 'N', 'text'], ['notlar', 'N', 'text'], ['tkysDurum', 'X', 'text'],
     ['anaKategoriAdi', 'X', 'text'], ['tipAdi', 'X', 'text'], ['birimAdi', 'X', 'text'],
     ['sonraBakimTarihi', 'X', 'date'], ['olusturma', 'X', 'date'], ['guncelleme', 'X', 'date'],
@@ -521,7 +521,7 @@ async function processEquipment(vals, ctx, commit) {
   setIf(doc, vals, 'fiyatBirim', 'fiyat.birim', 'TRY');
   setIf(doc, vals, 'faturaNo', 'fiyat.faturaNo');
   setIf(doc, vals, 'faturaTarih', 'fiyat.faturaTarih', undefined);
-  for (const k of ['tifNo', 'sicilNo', 'teslimAlan', 'zimmetKisi', 'zimmetBelgeNo', 'edinmeSekli']) setIf(doc, vals, k, 'tkys.' + k);
+  for (const k of ['tifNo', 'sicilNo', 'teslimAlan', 'zimmetBelgeNo', 'edinmeSekli']) setIf(doc, vals, k, 'tkys.' + k);
   for (const k of ['tifTarih', 'zimmetTarih']) setIf(doc, vals, k, 'tkys.' + k, undefined);
   if (has(vals, 'fiyatTutar') && !doc.fiyat.birim) doc.set('fiyat.birim', 'TRY');
   if (ozellikler) doc.ozellikler = ozellikler;
@@ -609,7 +609,7 @@ async function loadRows(id) {
         fiyatTutar: f.tutar ?? '', fiyatBirim: f.tutar != null ? (f.birim || 'TRY') : '', faturaNo: f.faturaNo || '', faturaTarih: fmtDate(f.faturaTarih),
         edinmeSekli: k.edinmeSekli || '', tifNo: k.tifNo || '', tifTarih: fmtDate(k.tifTarih),
         sicilNo: k.sicilNo || '', teslimAlan: k.teslimAlan || '',
-        zimmetKisi: k.zimmetKisi || '', zimmetBelgeNo: k.zimmetBelgeNo || '', zimmetTarih: fmtDate(k.zimmetTarih),
+        zimmetBelgeNo: k.zimmetBelgeNo || '', zimmetTarih: fmtDate(k.zimmetTarih),
         ozellikler: formatOzellikler(d.ozellikler), notlar: d.notlar || '',
         tkysDurum: k.tifNo && String(k.tifNo).trim() ? t.equip_tkys_registered : t.equip_tkys_not_registered,
         anaKategoriAdi: d.ekipmanTipi && d.ekipmanTipi.anaKategori ? d.ekipmanTipi.anaKategori.ad : '',

@@ -183,7 +183,7 @@ router.get('/api/barcode', (req, res) => {
 // ══════════════════════════════════════════════════════════════════════════════
 
 // Form gövdesinden fiyat ve TKYS alt belgelerini üretir
-const TKYS_METIN = ['tifNo', 'sicilNo', 'teslimAlan', 'zimmetKisi', 'zimmetBelgeNo'];
+const TKYS_METIN = ['tifNo', 'sicilNo', 'teslimAlan', 'zimmetBelgeNo'];
 const TKYS_TARIH = ['tifTarih', 'zimmetTarih'];
 
 function fiyatFromBody(body) {

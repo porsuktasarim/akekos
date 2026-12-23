@@ -24,7 +24,6 @@ const TkysSchema = new mongoose.Schema({
   sicilNo:     { type: String, default: '', trim: true },
   edinmeSekli: { type: String, enum: [...EDINME_SEKLI, ''], default: '' },
   teslimAlan:   { type: String, default: '', trim: true },
-  zimmetKisi:     { type: String, default: '', trim: true },
   zimmetBelgeNo:  { type: String, default: '', trim: true },
   zimmetTarih:    { type: Date },
 }, { _id: false });

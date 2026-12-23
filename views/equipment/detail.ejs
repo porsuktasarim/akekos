@@ -152,7 +152,6 @@
         [t.equip_tkys_tif_date, k.tifTarih ? dt(k.tifTarih) : ''],
         [t.equip_tkys_sicil_no, k.sicilNo],
         [t.equip_tkys_receiver, k.teslimAlan],
-        [t.equip_tkys_assign_person, k.zimmetKisi],
         [t.equip_tkys_assign_doc_no, [k.zimmetBelgeNo, k.zimmetTarih ? dt(k.zimmetTarih) : ''].filter(Boolean).join(' · ')],
       ];
     %>
