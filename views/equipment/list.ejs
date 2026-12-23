@@ -1,9 +1,13 @@
 <%- include('../partials/header', { title: t.equip_title }) %>
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h4><i class="fas fa-boxes-stacked me-2"></i><%= t.equip_title %></h4>
-  <a href="/equipment/new" class="btn btn-primary btn-sm">
-    <i class="fas fa-plus me-1"></i><%= t.new_record %>
-  </a>
+  <div class="d-flex gap-2">
+    <a href="/data/equipment/import" class="btn btn-outline-secondary btn-sm"><i class="fas fa-upload me-1"></i><%= t.data_import %></a>
+    <a href="/data/equipment/export.xlsx" class="btn btn-outline-secondary btn-sm"><i class="fas fa-download me-1"></i><%= t.data_export %></a>
+    <a href="/equipment/new" class="btn btn-primary btn-sm">
+      <i class="fas fa-plus me-1"></i><%= t.new_record %>
+    </a>
+  </div>
 </div>
 
 <% if (locals.hata && hata.length) { %><div class="alert alert-danger"><%= hata[0] %></div><% } %>

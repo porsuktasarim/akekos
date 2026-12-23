@@ -1,0 +1,772 @@
+'use strict';
+/**
+ * AKEKOS — Toplu veri aktarımı (içe / dışa aktarım)
+ *
+ * Desteklenen modüller: organization, categories, types, equipment
+ * Desteklenen biçimler: Excel (.xlsx), CSV (; veya ,), JSON
+ *
+ * Her modülün sütun tanımı (FIELDS) tek kaynaktır: şablon, kılavuz sayfası,
+ * dışa aktarım ve içe aktarım doğrulaması buradan üretilir.
+ */
+const ExcelJS      = require('exceljs');
+const Organization = require('../models/Organization');
+const AnaKategori  = require('../models/AnaKategori');
+const EkipmanTipi  = require('../models/EkipmanTipi');
+const Demirbase    = require('../models/Demirbase');
+const { generateBarcode } = require('./barcode');
+
+const t = require('../lang/tr');
+
+// ─── Sabit listeler (etiketler dil dosyasından) ──────────────────────────────
+
+const pairs = obj => Object.entries(obj);
+const KADEME_OPTS = () => Organization.KADEME.map(k => [k, Organization.KADEME_ETIKET[k]]);
+const DURUM_OPTS  = () => ['aktif', 'bakimda', 'hurda', 'kayip', 'gorevde'].map(k => [k, t['equip_status_' + k]]);
+const KONUM_OPTS  = () => pairs(t.data_konum_opts);
+const PARA_OPTS   = () => pairs(t.data_para_opts);
+const BOOL_OPTS   = () => pairs(t.data_bool_opts);
+const IL_OPTS     = () => Object.keys(Organization.IL_KODLARI).map(i => [i, i]);
+const OZELLIK_TIPLERI = ['text', 'number', 'boolean', 'select', 'date'];
+
+// ─── Sütun tanımları ──────────────────────────────────────────────────────────
+// Yapı burada, tüm metinler lang/tr.js → data_entities içinde.
+// req: 'Y' zorunlu · 'C' koşullu · 'N' isteğe bağlı · 'X' yalnız dışa aktarım
+// type: text | int | number | bool | date | enum
+
+const STRUCTURE = {
+  organization: { sheet: 'organizasyon', listUrl: '/organization', fields: [
+    ['slug', 'C', 'text'], ['ad', 'Y', 'text'], ['kademe', 'Y', 'enum', KADEME_OPTS], ['ust', 'C', 'text'],
+    ['merkezIl', 'C', 'enum', IL_OPTS], ['adres', 'N', 'text'], ['telefon', 'N', 'text'], ['email', 'N', 'text'],
+    ['aciklama', 'N', 'text'], ['aktif', 'N', 'bool', BOOL_OPTS], ['olusturma', 'X', 'date'], ['guncelleme', 'X', 'date'],
+  ] },
+  categories: { sheet: 'anaKategoriler', listUrl: '/equipment/categories', fields: [
+    ['kod', 'Y', 'text'], ['ad', 'C', 'text'], ['aciklama', 'N', 'text'], ['ikon', 'N', 'text'],
+    ['sira', 'N', 'int'], ['aktif', 'N', 'bool', BOOL_OPTS], ['tipSayisi', 'X', 'int'],
+  ] },
+  types: { sheet: 'ekipmanTipleri', listUrl: '/equipment/types', fields: [
+    ['slug', 'Y', 'text'], ['anaKategori', 'C', 'text'], ['altKategori', 'C', 'text'], ['tipNotu', 'N', 'text'],
+    ['aciklama', 'N', 'text'], ['melAciklama', 'N', 'text'], ['bakimPeriyodu', 'N', 'int'],
+    ['kalibrasyonGerekli', 'N', 'bool', BOOL_OPTS], ['ozellikSablonu', 'N', 'text'], ['aktif', 'N', 'bool', BOOL_OPTS],
+    ['demirbasSayisi', 'X', 'int'],
+  ] },
+  equipment: { sheet: 'demirbaslar', listUrl: '/equipment', fields: [
+    ['barkod', 'N', 'text'], ['ekipmanTipi', 'C', 'text'], ['birim', 'C', 'text'], ['marka', 'N', 'text'],
+    ['model', 'N', 'text'], ['seriNo', 'N', 'text'], ['durum', 'N', 'enum', DURUM_OPTS], ['konumTip', 'N', 'enum', KONUM_OPTS],
+    ['insaragList', 'N', 'bool', BOOL_OPTS], ['nfcId', 'N', 'text'], ['rfidEpc', 'N', 'text'],
+    ['satinaAlimTarihi', 'N', 'date'], ['garantiBitis', 'N', 'date'], ['sonBakimTarihi', 'N', 'date'],
+    ['fiyatTutar', 'N', 'number'], ['fiyatBirim', 'N', 'enum', PARA_OPTS], ['faturaNo', 'N', 'text'], ['faturaTarih', 'N', 'date'],
+    ['ozellikler', 'N', 'text'], ['notlar', 'N', 'text'],
+    ['anaKategoriAdi', 'X', 'text'], ['tipAdi', 'X', 'text'], ['birimAdi', 'X', 'text'],
+    ['sonraBakimTarihi', 'X', 'date'], ['olusturma', 'X', 'date'], ['guncelleme', 'X', 'date'],
+  ] },
+};
+
+const ENTITIES = {};
+for (const [id, st] of Object.entries(STRUCTURE)) {
+  const txt = t.data_entities[id];
+  ENTITIES[id] = {
+    sheet: st.sheet, listUrl: st.listUrl, title: txt.title, keyNote: txt.keyNote, orderNote: txt.orderNote,
+    fields: st.fields.map(([key, req, type, options]) => {
+      const [label, format, desc, example] = txt.fields[key] || [key, '', '', ''];
+      return { key, req, type, options, label, format, desc, example };
+    }),
+  };
+}
+
+const ORDER = ['organization', 'categories', 'types', 'equipment'];
+const REQ_LABEL = t.data_req_label;
+
+function optionsOf(f) {
+  return typeof f.options === 'function' ? f.options() : (f.options || []);
+}
+function importFields(id) { return ENTITIES[id].fields.filter(f => f.req !== 'X'); }
+
+// ─── Değer dönüştürücüler ─────────────────────────────────────────────────────
+
+const CLEAR = Symbol('clear');
+
+function trLower(s) { return String(s).toLocaleLowerCase('tr-TR').trim(); }
+
+function cellToPlain(v) {
+  if (v === null || v === undefined) return '';
+  if (v instanceof Date) return v;
+  if (typeof v === 'object') {
+    if (v.result !== undefined) return cellToPlain(v.result);
+    if (Array.isArray(v.richText)) return v.richText.map(r => r.text).join('');
+    if (v.text !== undefined) return cellToPlain(v.text);
+    if (v.error) return '';
+    return String(v);
+  }
+  return v;
+}
+
+function parseBool(v) {
+  const s = trLower(v);
+  if (['evet', 'e', 'true', 'doğru', 'dogru', '1', 'aktif', 'yes', 'y', 'x', '✓'].includes(s)) return true;
+  if (['hayır', 'hayir', 'h', 'false', 'yanlış', 'yanlis', '0', 'pasif', 'no', 'n'].includes(s)) return false;
+  throw new Error(t.data_err.bool(v));
+}
+
+function parseNumber(v) {
+  if (typeof v === 'number') return v;
+  let s = String(v).replace(/\s/g, '');
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  else s = s.replace(',', '.');
+  const n = Number(s);
+  if (!isFinite(n)) throw new Error(t.data_err.number(v));
+  return n;
+}
+
+function parseDate(v) {
+  if (v instanceof Date) return v;
+  if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400000)); // Excel seri tarihi
+  const s = String(v).trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  m = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})$/);
+  if (m) return new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]));
+  throw new Error(t.data_err.date(v));
+}
+
+function parseValue(f, raw) {
+  const v = cellToPlain(raw);
+  if (v === '' || (typeof v === 'string' && v.trim() === '')) return undefined;
+  if (typeof v === 'string' && v.trim() === '-') return CLEAR;
+  switch (f.type) {
+    case 'bool':   return parseBool(v);
+    case 'int': {
+      const n = parseNumber(v);
+      if (!Number.isInteger(n)) throw new Error(t.data_err.int(v));
+      return n;
+    }
+    case 'number': return parseNumber(v);
+    case 'date':   return parseDate(v);
+    case 'enum': {
+      const s = trLower(v);
+      const hit = optionsOf(f).find(([val, lab]) => trLower(val) === s || trLower(lab) === s);
+      if (!hit) throw new Error(t.data_err.enum(v, optionsOf(f).map(o => o[0]).slice(0, 12).join(', ') + (optionsOf(f).length > 12 ? '…' : '')));
+      return hit[0];
+    }
+    default:
+      return v instanceof Date ? v.toISOString().slice(0, 10) : String(v).trim();
+  }
+}
+
+// ─── Dosya okuma ──────────────────────────────────────────────────────────────
+
+function detectEntityBySheet(name) {
+  const n = trLower(name).replace(/[^a-zçğıöşü]/g, '');
+  for (const id of ORDER) {
+    const e = ENTITIES[id];
+    const aliases = [id, e.sheet, e.title].map(x => trLower(x).replace(/[^a-zçğıöşü]/g, ''));
+    if (aliases.includes(n)) return id;
+  }
+  return null;
+}
+
+function normalizeHeader(h) { return String(cellToPlain(h)).trim(); }
+
+function mapHeaders(id, headers) {
+  const fields = ENTITIES[id].fields;
+  const map = {};      // sütun indeksi → alan anahtarı
+  const unknown = [];
+  headers.forEach((h, i) => {
+    if (!h) return;
+    const s = trLower(h);
+    const f = fields.find(x => trLower(x.key) === s || trLower(x.label) === s);
+    if (f) { if (f.req !== 'X') map[i] = f.key; }
+    else if (!h.startsWith('_')) unknown.push(h);
+  });
+  return { map, unknown };
+}
+
+function rowsFromMatrix(id, matrix) {
+  const headers = (matrix[0] || []).map(normalizeHeader);
+  const { map, unknown } = mapHeaders(id, headers);
+  const rows = [];
+  for (let r = 1; r < matrix.length; r++) {
+    const line = matrix[r] || [];
+    if (!line.some(c => String(cellToPlain(c)).trim() !== '')) continue;
+    const obj = { _satir: r + 1 };
+    for (const [i, key] of Object.entries(map)) obj[key] = line[i];
+    rows.push(obj);
+  }
+  return { rows, unknown, headerCount: Object.keys(map).length };
+}
+
+async function readXlsx(buffer, forcedId) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buffer);
+  const out = {};
+  wb.eachSheet(ws => {
+    let id = detectEntityBySheet(ws.name);
+    const skip = [t.data_xlsx_general_sheet, t.data_xlsx_lists_sheet].includes(ws.name) || ws.name.startsWith(t.data_xlsx_guide_prefix);
+    if (!id && !skip && forcedId && forcedId !== 'all' && Object.keys(out).length === 0) id = forcedId;
+    if (!id || (forcedId && forcedId !== 'all' && id !== forcedId)) return;
+    const matrix = [];
+    ws.eachRow({ includeEmpty: true }, (row, n) => {
+      const vals = row.values.slice(1); // exceljs 1 tabanlı
+      matrix[n - 1] = vals;
+    });
+    out[id] = rowsFromMatrix(id, matrix);
+  });
+  return out;
+}
+
+function parseCsvText(text) {
+  text = text.replace(/^\uFEFF/, '');
+  const firstLine = text.split(/\r?\n/)[0] || '';
+  const delim = (firstLine.match(/;/g) || []).length >= (firstLine.match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = []; let cur = ''; let q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === delim) { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cur); rows.push(row); row = []; cur = '';
+    } else cur += c;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+
+function readCsv(buffer, forcedId, filename) {
+  let id = forcedId && forcedId !== 'all' ? forcedId : detectEntityBySheet((filename || '').replace(/\.[^.]+$/, ''));
+  if (!id) throw new Error(t.data_err.csv_module);
+  return { [id]: rowsFromMatrix(id, parseCsvText(buffer.toString('utf8'))) };
+}
+
+function readJson(buffer, forcedId) {
+  const data = JSON.parse(buffer.toString('utf8').replace(/^\uFEFF/, ''));
+  const out = {};
+  const take = (id, arr) => {
+    if (!Array.isArray(arr)) return;
+    const keys = [...new Set(arr.flatMap(o => Object.keys(o || {})))];
+    const matrix = [keys, ...arr.map(o => keys.map(k => (o || {})[k] ?? ''))];
+    out[id] = rowsFromMatrix(id, matrix);
+  };
+  if (Array.isArray(data)) {
+    if (!forcedId || forcedId === 'all') throw new Error(t.data_err.json_array);
+    take(forcedId, data);
+  } else {
+    for (const [k, v] of Object.entries(data)) {
+      const id = detectEntityBySheet(k);
+      if (id && (!forcedId || forcedId === 'all' || id === forcedId)) take(id, v);
+    }
+  }
+  return out;
+}
+
+async function readFile(buffer, filename, forcedId) {
+  const ext = (filename.split('.').pop() || '').toLowerCase();
+  let out;
+  if (ext === 'xlsx' || ext === 'xlsm') out = await readXlsx(buffer, forcedId);
+  else if (ext === 'csv' || ext === 'txt') out = readCsv(buffer, forcedId, filename);
+  else if (ext === 'json') out = readJson(buffer, forcedId);
+  else throw new Error(t.data_err.file_type);
+  if (!Object.keys(out).length) throw new Error(t.data_err.no_sheet);
+  return out;
+}
+
+// ─── Doğrulama ve yazma ───────────────────────────────────────────────────────
+
+function parseRow(id, raw) {
+  const vals = {}; const errors = [];
+  for (const f of importFields(id)) {
+    if (!(f.key in raw)) continue;
+    try {
+      const v = parseValue(f, raw[f.key]);
+      if (v !== undefined) vals[f.key] = v;
+    } catch (e) { errors.push(`${f.key}: ${e.message}`); }
+  }
+  return { vals, errors };
+}
+
+const has = (vals, k) => vals[k] !== undefined && vals[k] !== CLEAR;
+const val = (vals, k, empty = '') => (vals[k] === CLEAR ? empty : vals[k]);
+function setIf(doc, vals, k, path = k, empty = '') {
+  if (vals[k] === undefined) return;
+  doc.set(path, val(vals, k, empty));
+}
+const escRe = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const nameRe = s => new RegExp('^' + escRe(String(s).trim()) + '$', 'i');
+
+function parseSablon(text) {
+  return String(text).split(';').map(s => s.trim()).filter(Boolean).map(part => {
+    let p = part; let zorunlu = false;
+    if (p.endsWith('*')) { zorunlu = true; p = p.slice(0, -1).trim(); }
+    let tip = 'text'; let secenekler = [];
+    const mt = p.match(/\(([^)]*)\)\s*$/);
+    if (mt) {
+      p = p.slice(0, mt.index).trim();
+      const tt = mt[1].trim();
+      if (/^select\s*:/i.test(tt)) { tip = 'select'; secenekler = tt.replace(/^select\s*:/i, '').split('|').map(x => x.trim()).filter(Boolean); }
+      else if (OZELLIK_TIPLERI.includes(tt.toLowerCase())) tip = tt.toLowerCase();
+      else throw new Error(t.data_err.sablon_type(tt));
+    }
+    let birim = '';
+    const mb = p.match(/\[([^\]]*)\]\s*$/);
+    if (mb) { birim = mb[1].trim(); p = p.slice(0, mb.index).trim(); }
+    if (!p) throw new Error(t.data_err.sablon_empty(part));
+    return { ad: p, birim, tip, secenekler, zorunlu };
+  });
+}
+function formatSablon(list) {
+  return (list || []).map(o => {
+    let s = o.ad;
+    if (o.birim) s += ` [${o.birim}]`;
+    if (o.tip === 'select') s += ` (select:${(o.secenekler || []).join('|')})`;
+    else if (o.tip && o.tip !== 'text') s += ` (${o.tip})`;
+    if (o.zorunlu) s += '*';
+    return s;
+  }).join('; ');
+}
+function parseOzellikler(text, sablon) {
+  return String(text).split(';').map(s => s.trim()).filter(Boolean).map(part => {
+    const i = part.indexOf('=');
+    if (i < 1) throw new Error(t.data_err.ozellik_format(part));
+    const ad = part.slice(0, i).trim();
+    let deger = part.slice(i + 1).trim();
+    let birim = '';
+    const s = (sablon || []).find(x => trLower(x.ad) === trLower(ad));
+    if (s && s.birim && deger.endsWith(' ' + s.birim)) { birim = s.birim; deger = deger.slice(0, -(s.birim.length + 1)).trim(); }
+    if (s && s.tip === 'number') { try { deger = parseNumber(deger); } catch (_) { /* metin olarak kalır */ } }
+    return { ad, deger, birim };
+  });
+}
+function formatOzellikler(list) {
+  return (list || []).map(o => `${o.ad}=${o.deger ?? ''}${o.birim ? ' ' + o.birim : ''}`).join('; ');
+}
+
+// Organizasyon
+async function findOrgRef(ref, ctx, kademeler) {
+  const s = String(ref).trim();
+  const filter = /^\d{6}$/.test(s) ? { slug: s } : { ad: nameRe(s) };
+  if (kademeler) filter.kademe = { $in: kademeler };
+  const list = await Organization.find(filter).limit(3);
+  if (list.length > 1) throw new Error(t.data_err.org_multi(s));
+  if (list.length) return list[0];
+  const p = ctx.pendingOrg.find(o => (o.slug === s || trLower(o.ad) === trLower(s)) && (!kademeler || kademeler.includes(o.kademe)));
+  if (p) return p;
+  return null;
+}
+
+async function cascadeDeactivate(parentId) {
+  const children = await Organization.find({ ust: parentId, aktif: true });
+  for (const c of children) { c.aktif = false; await c.save(); await cascadeDeactivate(c._id); }
+}
+
+async function processOrganization(vals, ctx, commit) {
+  const KADEME = Organization.KADEME;
+  let doc = null;
+  if (has(vals, 'slug')) {
+    doc = await Organization.findOne({ slug: vals.slug });
+    if (!doc) throw new Error(t.data_err.org_slug_none(vals.slug));
+  }
+  const kademe = vals.kademe || (doc && doc.kademe);
+  if (!kademe) throw new Error(t.data_err.required('kademe'));
+  if (doc && vals.kademe && vals.kademe !== doc.kademe) throw new Error(t.data_err.org_kademe_lock);
+
+  let parent = null;
+  const idx = KADEME.indexOf(kademe);
+  if (has(vals, 'ust')) {
+    if (kademe === 'bakanlik') throw new Error(t.data_err.org_root_parent);
+    parent = await findOrgRef(vals.ust, ctx, [KADEME[idx - 1]]);
+    if (!parent) throw new Error(t.data_err.org_parent_none(vals.ust, KADEME[idx - 1]));
+  }
+
+  if (!doc) {
+    if (!has(vals, 'ad')) throw new Error(t.data_err.required('ad'));
+    const q = { kademe, ad: nameRe(vals.ad) };
+    if (kademe !== 'bakanlik') q.ust = parent && parent._id && !parent._pending ? parent._id : undefined;
+    if (kademe === 'bakanlik' || (parent && !parent._pending)) doc = await Organization.findOne(q);
+  }
+
+  const action = doc ? 'update' : 'create';
+  if (action === 'create') {
+    if (kademe !== 'bakanlik' && !parent) throw new Error(t.data_err.required('ust'));
+    if (['il_bolge', 'ake', 'alt_birim'].includes(kademe) && !has(vals, 'merkezIl')) throw new Error(t.data_err.required('merkezIl'));
+  }
+  const label = has(vals, 'ad') ? vals.ad : doc.ad;
+
+  if (!commit) {
+    if (action === 'create') ctx.pendingOrg.push({ _pending: true, _id: null, ad: vals.ad, kademe, slug: null });
+    return { action, label };
+  }
+  if (!doc) doc = new Organization({ kademe });
+  if (vals.ad !== undefined && vals.ad !== CLEAR) doc.ad = vals.ad;
+  if (parent) doc.ust = parent._id;
+  for (const k of ['merkezIl', 'adres', 'telefon', 'email', 'aciklama']) setIf(doc, vals, k, k, undefined);
+  const deactivate = vals.aktif === false && doc.aktif !== false;
+  if (typeof vals.aktif === 'boolean') doc.aktif = vals.aktif;
+  await doc.save();
+  if (deactivate && doc._id) await cascadeDeactivate(doc._id);
+  return { action, label: doc.ad + (doc.slug ? ` (${doc.slug})` : '') };
+}
+
+// Ana kategori
+async function processCategory(vals, ctx, commit) {
+  if (!has(vals, 'kod')) throw new Error(t.data_err.required('kod'));
+  let doc = await AnaKategori.findOne({ kod: vals.kod });
+  const action = doc ? 'update' : 'create';
+  if (!doc && !has(vals, 'ad')) throw new Error(t.data_err.required_new('ad'));
+  if (!commit) { if (!doc) ctx.pendingCat.push(vals.kod); return { action, label: vals.kod }; }
+  if (!doc) doc = new AnaKategori({ kod: vals.kod });
+  setIf(doc, vals, 'ad'); setIf(doc, vals, 'aciklama'); setIf(doc, vals, 'ikon', 'ikon', 'fa-box');
+  setIf(doc, vals, 'sira', 'sira', 0);
+  if (typeof vals.aktif === 'boolean') doc.aktif = vals.aktif;
+  await doc.save();
+  return { action, label: `${doc.ad} (${doc.kod})` };
+}
+
+// Ekipman tipi
+async function processType(vals, ctx, commit) {
+  if (!has(vals, 'slug')) throw new Error(t.data_err.required('slug'));
+  const dups = await EkipmanTipi.find({ slug: vals.slug }).limit(2);
+  if (dups.length > 1) throw new Error(t.data_err.type_multi(vals.slug));
+  let doc = dups[0] || null;
+  const action = doc ? 'update' : 'create';
+
+  let katId;
+  if (has(vals, 'anaKategori')) {
+    const k = await AnaKategori.findOne({ $or: [{ kod: vals.anaKategori }, { ad: nameRe(vals.anaKategori) }] });
+    if (k) katId = k._id;
+    else if (!commit && ctx.pendingCat.includes(vals.anaKategori)) katId = 'pending';
+    else throw new Error(t.data_err.cat_none(vals.anaKategori));
+  }
+  if (!doc) {
+    if (!katId) throw new Error(t.data_err.required_new('anaKategori'));
+    if (!has(vals, 'altKategori')) throw new Error(t.data_err.required_new('altKategori'));
+  }
+  let sablon;
+  if (vals.ozellikSablonu !== undefined) sablon = vals.ozellikSablonu === CLEAR ? [] : parseSablon(vals.ozellikSablonu);
+
+  if (!commit) { if (!doc) ctx.pendingType.push(vals.slug); return { action, label: vals.slug }; }
+  if (!doc) doc = new EkipmanTipi({ slug: vals.slug });
+  if (katId) doc.anaKategori = katId;
+  setIf(doc, vals, 'altKategori'); setIf(doc, vals, 'tipNotu'); setIf(doc, vals, 'aciklama');
+  setIf(doc, vals, 'melAciklama');
+  if (!doc.melAciklama) doc.melAciklama = doc.altKategori;
+  setIf(doc, vals, 'bakimPeriyodu', 'bakimPeriyodu', 365);
+  if (typeof vals.kalibrasyonGerekli === 'boolean') doc.kalibrasyonGerekli = vals.kalibrasyonGerekli;
+  if (sablon) doc.ozellikSablonu = sablon;
+  if (typeof vals.aktif === 'boolean') doc.aktif = vals.aktif;
+  await doc.save();
+  return { action, label: `${doc.altKategori} (${doc.slug})` };
+}
+
+// Demirbaş
+async function processEquipment(vals, ctx, commit) {
+  let doc = null;
+  if (has(vals, 'barkod')) doc = await Demirbase.findOne({ barkod: vals.barkod });
+  if (!doc && has(vals, 'marka') && has(vals, 'model') && has(vals, 'seriNo')) {
+    const list = await Demirbase.find({ marka: nameRe(vals.marka), model: nameRe(vals.model), seriNo: vals.seriNo }).limit(2);
+    if (list.length > 1) throw new Error(t.data_err.equip_multi);
+    doc = list[0] || null;
+  }
+  const action = doc ? 'update' : 'create';
+
+  let tip = null;
+  if (has(vals, 'ekipmanTipi')) {
+    tip = await EkipmanTipi.findOne({ slug: vals.ekipmanTipi });
+    if (!tip && !(!commit && ctx.pendingType.includes(vals.ekipmanTipi))) throw new Error(t.data_err.type_none(vals.ekipmanTipi));
+  }
+  let org = null;
+  if (has(vals, 'birim')) {
+    org = await findOrgRef(vals.birim, ctx, ['ake', 'alt_birim']);
+    if (!org) throw new Error(t.data_err.unit_none(vals.birim));
+    if (org._pending && commit) throw new Error(t.data_err.unit_pending(vals.birim));
+  }
+  if (!doc) {
+    if (!has(vals, 'ekipmanTipi')) throw new Error(t.data_err.required_new('ekipmanTipi'));
+    if (!has(vals, 'birim')) throw new Error(t.data_err.required_new('birim'));
+  }
+  if (has(vals, 'barkod') && !doc && ctx.barkodlar.has(vals.barkod)) throw new Error(t.data_err.barcode_dup(vals.barkod));
+  const sablon = tip ? tip.ozellikSablonu : (doc ? (await EkipmanTipi.findById(doc.ekipmanTipi).lean() || {}).ozellikSablonu : []);
+  let ozellikler;
+  if (vals.ozellikler !== undefined) ozellikler = vals.ozellikler === CLEAR ? [] : parseOzellikler(vals.ozellikler, sablon);
+
+  const label = [val(vals, 'marka') || (doc && doc.marka), val(vals, 'model') || (doc && doc.model), val(vals, 'seriNo') || (doc && doc.seriNo)].filter(Boolean).join(' ') || vals.barkod || '';
+  if (!commit) { if (vals.barkod) ctx.barkodlar.add(vals.barkod); return { action, label }; }
+
+  if (!doc) {
+    let barkod = has(vals, 'barkod') ? vals.barkod : generateBarcode();
+    while (!has(vals, 'barkod') && (ctx.barkodlar.has(barkod) || await Demirbase.exists({ barkod }))) barkod = generateBarcode();
+    doc = new Demirbase({ barkod });
+  }
+  ctx.barkodlar.add(doc.barkod);
+  if (tip) doc.ekipmanTipi = tip._id;
+  if (org) doc.orgId = org._id;
+  for (const k of ['marka', 'model', 'seriNo', 'nfcId', 'rfidEpc', 'notlar']) setIf(doc, vals, k);
+  setIf(doc, vals, 'durum', 'durum', 'aktif');
+  setIf(doc, vals, 'konumTip', 'konumTip', 'depo');
+  if (typeof vals.insaragList === 'boolean') doc.insaragList = vals.insaragList;
+  for (const k of ['satinaAlimTarihi', 'garantiBitis', 'sonBakimTarihi']) setIf(doc, vals, k, k, null);
+  setIf(doc, vals, 'fiyatTutar', 'fiyat.tutar', undefined);
+  setIf(doc, vals, 'fiyatBirim', 'fiyat.birim', 'TRY');
+  setIf(doc, vals, 'faturaNo', 'fiyat.faturaNo');
+  setIf(doc, vals, 'faturaTarih', 'fiyat.faturaTarih', undefined);
+  if (has(vals, 'fiyatTutar') && !doc.fiyat.birim) doc.set('fiyat.birim', 'TRY');
+  if (ozellikler) doc.ozellikler = ozellikler;
+  if (vals.sonBakimTarihi !== undefined) await doc.bakimHesapla();
+  await doc.save();
+  return { action, label: `${label} · ${doc.barkod}` };
+}
+
+const PROCESSORS = { organization: processOrganization, categories: processCategory, types: processType, equipment: processEquipment };
+
+/**
+ * parsed: readFile çıktısı. commit=false önizleme yapar, veritabanına yazmaz.
+ * Dönüş: { [id]: { results: [{satir, action, label, errors}], counts, unknown } }
+ */
+async function runImport(parsed, commit) {
+  const ctx = { pendingOrg: [], pendingCat: [], pendingType: [], barkodlar: new Set() };
+  const report = {};
+  for (const id of ORDER) {
+    if (!parsed[id]) continue;
+    const { rows, unknown } = parsed[id];
+    const results = []; const counts = { create: 0, update: 0, error: 0 };
+    for (const raw of rows) {
+      const { vals, errors } = parseRow(id, raw);
+      let out = { satir: raw._satir, action: 'error', label: '', errors };
+      if (!errors.length) {
+        try {
+          const r = await PROCESSORS[id](vals, ctx, commit);
+          out = { satir: raw._satir, action: r.action, label: r.label, errors: [] };
+        } catch (e) {
+          out.errors = [e.message];
+        }
+      }
+      counts[out.action]++;
+      results.push(out);
+    }
+    report[id] = { results, counts, unknown };
+  }
+  return report;
+}
+
+// ─── Dışa aktarım ─────────────────────────────────────────────────────────────
+
+const fmtDate = d => (d ? new Date(d).toISOString().slice(0, 10) : '');
+const boolOut = b => (b ? t.data_bool_yes : t.data_bool_no);
+
+async function loadRows(id) {
+  if (id === 'organization') {
+    const all = await Organization.find().lean();
+    const byId = new Map(all.map(o => [String(o._id), o]));
+    const K = Organization.KADEME;
+    all.sort((a, b) => K.indexOf(a.kademe) - K.indexOf(b.kademe) || String(a.slug || '').localeCompare(String(b.slug || '')) || a.ad.localeCompare(b.ad, 'tr'));
+    return all.map(o => {
+      const p = o.ust ? byId.get(String(o.ust)) : null;
+      return { slug: o.slug || '', ad: o.ad, kademe: o.kademe, ust: p ? (p.slug || p.ad) : '',
+        merkezIl: o.merkezIl || '', adres: o.adres || '', telefon: o.telefon || '', email: o.email || '',
+        aciklama: o.aciklama || '', aktif: boolOut(o.aktif !== false), olusturma: fmtDate(o.createdAt), guncelleme: fmtDate(o.updatedAt) };
+    });
+  }
+  if (id === 'categories') {
+    const kats = await AnaKategori.find().sort('sira').lean();
+    const counts = await EkipmanTipi.aggregate([{ $group: { _id: '$anaKategori', n: { $sum: 1 } } }]);
+    const cm = new Map(counts.map(c => [String(c._id), c.n]));
+    return kats.map(k => ({ kod: k.kod, ad: k.ad, aciklama: k.aciklama || '', ikon: k.ikon || '', sira: k.sira ?? '', aktif: boolOut(k.aktif !== false), tipSayisi: cm.get(String(k._id)) || 0 }));
+  }
+  if (id === 'types') {
+    const tipler = await EkipmanTipi.find().populate('anaKategori', 'kod').sort({ altKategori: 1 }).lean();
+    const counts = await Demirbase.aggregate([{ $group: { _id: '$ekipmanTipi', n: { $sum: 1 } } }]);
+    const cm = new Map(counts.map(c => [String(c._id), c.n]));
+    return tipler.map(t => ({ slug: t.slug || '', anaKategori: t.anaKategori ? t.anaKategori.kod : '', altKategori: t.altKategori,
+      tipNotu: t.tipNotu || '', aciklama: t.aciklama || '', melAciklama: t.melAciklama || '', bakimPeriyodu: t.bakimPeriyodu ?? '',
+      kalibrasyonGerekli: boolOut(t.kalibrasyonGerekli), ozellikSablonu: formatSablon(t.ozellikSablonu), aktif: boolOut(t.aktif !== false),
+      demirbasSayisi: cm.get(String(t._id)) || 0 }));
+  }
+  if (id === 'equipment') {
+    const list = await Demirbase.find()
+      .populate({ path: 'ekipmanTipi', select: 'slug altKategori anaKategori', populate: { path: 'anaKategori', select: 'ad' } })
+      .populate('orgId', 'ad slug').sort({ createdAt: 1 }).lean();
+    return list.map(d => {
+      const f = d.fiyat || {};
+      return { barkod: d.barkod, ekipmanTipi: d.ekipmanTipi ? d.ekipmanTipi.slug : '', birim: d.orgId ? (d.orgId.slug || d.orgId.ad) : '',
+        marka: d.marka || '', model: d.model || '', seriNo: d.seriNo || '', durum: d.durum || '', konumTip: d.konumTip || '',
+        insaragList: boolOut(d.insaragList), nfcId: d.nfcId || '', rfidEpc: d.rfidEpc || '',
+        satinaAlimTarihi: fmtDate(d.satinaAlimTarihi), garantiBitis: fmtDate(d.garantiBitis), sonBakimTarihi: fmtDate(d.sonBakimTarihi),
+        fiyatTutar: f.tutar ?? '', fiyatBirim: f.tutar != null ? (f.birim || 'TRY') : '', faturaNo: f.faturaNo || '', faturaTarih: fmtDate(f.faturaTarih),
+        ozellikler: formatOzellikler(d.ozellikler), notlar: d.notlar || '',
+        anaKategoriAdi: d.ekipmanTipi && d.ekipmanTipi.anaKategori ? d.ekipmanTipi.anaKategori.ad : '',
+        tipAdi: d.ekipmanTipi ? d.ekipmanTipi.altKategori : '', birimAdi: d.orgId ? d.orgId.ad : '',
+        sonraBakimTarihi: fmtDate(d.sonraBakimTarihi), olusturma: fmtDate(d.createdAt), guncelleme: fmtDate(d.updatedAt) };
+    });
+  }
+  throw new Error(t.data_err.unknown_module);
+}
+
+async function loadRefLists() {
+  const [kats, tipler, orglar] = await Promise.all([
+    AnaKategori.find({ aktif: true }).sort('sira').select('kod').lean(),
+    EkipmanTipi.find({ aktif: true }).sort('slug').select('slug').lean(),
+    Organization.find({ kademe: { $in: ['ake', 'alt_birim'] }, aktif: true }).sort('slug').select('slug').lean(),
+  ]);
+  return {
+    anaKategori: kats.map(k => k.kod),
+    ekipmanTipi: tipler.map(t => t.slug).filter(Boolean),
+    birim: orglar.map(o => o.slug).filter(Boolean),
+  };
+}
+
+const NAVY = 'FF1F3864', RED = 'FFC00000', AMBER = 'FFBF8F00', GREY = 'FF7F7F7F';
+const headFill = req => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: req === 'Y' ? RED : req === 'C' ? AMBER : req === 'X' ? GREY : NAVY } });
+const FONT = { name: 'Arial', size: 10 };
+
+/**
+ * ids: modül listesi · rowsById: { id: [satır nesneleri] } · refs: loadRefLists() çıktısı (isteğe bağlı)
+ * withExportCols: rapor sütunları dahil edilsin mi (dışa aktarımda true, şablonda false)
+ */
+async function buildWorkbook(ids, rowsById, refs, withExportCols) {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'AKEKOS';
+  wb.created = new Date();
+
+  // Genel kurallar
+  const g = wb.addWorksheet(t.data_xlsx_general_sheet);
+  g.columns = [{ width: 120 }];
+  GENEL_KURALLAR.forEach(([text, kind], i) => {
+    const c = g.getCell(i + 1, 1);
+    c.value = text;
+    c.font = kind === 'title' ? { name: 'Arial', bold: true, size: 14 } : kind === 'h' ? { name: 'Arial', bold: true, size: 11, color: { argb: NAVY } } : FONT;
+    c.alignment = { wrapText: true, vertical: 'top' };
+  });
+
+  // Listeler
+  const ls = wb.addWorksheet(t.data_xlsx_lists_sheet);
+  const listCols = {};
+  const lists = [];
+  const seen = new Set();
+  for (const id of ids) for (const f of ENTITIES[id].fields) {
+    if (f.type === 'enum' || f.type === 'bool') {
+      const name = f.key === 'merkezIl' ? 'il' : f.type === 'bool' ? 'evet_hayir' : f.key;
+      if (!seen.has(name)) { seen.add(name); lists.push([name, optionsOf(f)]); }
+      listCols[`${id}.${f.key}`] = name;
+    }
+  }
+  if (refs) for (const [k, arr] of Object.entries(refs)) { lists.push([k, arr.map(x => [x, ''])]); }
+  const listRange = {};
+  lists.forEach(([name, opts], i) => {
+    const col = i * 2 + 1;
+    ls.getCell(1, col).value = name;
+    ls.getCell(1, col + 1).value = t.data_meaning;
+    [col, col + 1].forEach(c => { const x = ls.getCell(1, c); x.font = { ...FONT, bold: true, color: { argb: 'FFFFFFFF' } }; x.fill = headFill('N'); });
+    opts.forEach(([v, lab], r) => { ls.getCell(r + 2, col).value = v; ls.getCell(r + 2, col + 1).value = lab; });
+    ls.getColumn(col).width = 22; ls.getColumn(col + 1).width = 28;
+    const L = colLetter(col);
+    if (opts.length) listRange[name] = `${t.data_xlsx_lists_sheet}!$${L}$2:$${L}$${opts.length + 1}`;
+  });
+
+  for (const id of ids) {
+    const e = ENTITIES[id];
+    const fields = withExportCols ? e.fields : importFields(id);
+
+    // Kılavuz
+    const k = wb.addWorksheet(`${t.data_xlsx_guide_prefix}${e.sheet}`.slice(0, 31));
+    k.getCell('A1').value = t.data_xlsx_guide_title(e.title);
+    k.getCell('A1').font = { name: 'Arial', bold: true, size: 13 };
+    k.getCell('A2').value = `${t.data_sheet_name}: ${e.sheet} · ${e.keyNote}`;
+    k.getCell('A3').value = e.orderNote;
+    ['A2', 'A3'].forEach(a => { k.getCell(a).font = FONT; });
+    const hdr = [t.data_col, t.data_col_tr, t.data_req, t.data_type, t.data_format, t.data_desc, t.data_example];
+    hdr.forEach((h, j) => { const c = k.getCell(5, j + 1); c.value = h; c.font = { ...FONT, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = headFill('N'); });
+    e.fields.forEach((f, i) => {
+      const r = i + 6;
+      [f.key, f.label, REQ_LABEL[f.req], TYPE_LABEL[f.type], f.format, f.desc, f.example].forEach((v, j) => {
+        const c = k.getCell(r, j + 1); c.value = v || ''; c.font = FONT; c.alignment = { wrapText: true, vertical: 'top' };
+      });
+      const c = k.getCell(r, 1); c.fill = headFill(f.req); c.font = { ...FONT, bold: true, color: { argb: 'FFFFFFFF' } };
+    });
+    [22, 24, 16, 12, 32, 60, 30].forEach((w, j) => { k.getColumn(j + 1).width = w; });
+    k.views = [{ state: 'frozen', ySplit: 5 }];
+
+    // Veri sayfası
+    const ws = wb.addWorksheet(e.sheet);
+    ws.columns = fields.map(f => ({ header: f.key, key: f.key, width: Math.max(12, Math.min(40, f.key.length + 6)), style: { font: FONT, numFmt: f.type === 'text' ? '@' : undefined } }));
+    fields.forEach((f, j) => {
+      const c = ws.getCell(1, j + 1);
+      c.font = { ...FONT, bold: true, color: { argb: 'FFFFFFFF' } };
+      c.fill = headFill(f.req);
+      c.note = `${f.label} — ${REQ_LABEL[f.req]}\n${f.format}`;
+    });
+    (rowsById[id] || []).forEach(r => ws.addRow(fields.map(f => r[f.key] ?? '')));
+    const maxRow = Math.max(500, (rowsById[id] || []).length + 200);
+    fields.forEach((f, j) => {
+      let rng = listRange[listCols[`${id}.${f.key}`]];
+      if (!rng && refs) {
+        const refKey = (id === 'types' && f.key === 'anaKategori') ? 'anaKategori' : (id === 'equipment' && (f.key === 'ekipmanTipi' || f.key === 'birim')) ? f.key : null;
+        if (refKey) rng = listRange[refKey];
+      }
+      if (!rng) return;
+      const strict = f.type === 'enum' || f.type === 'bool';
+      const L = colLetter(j + 1);
+      ws.dataValidations.add(`${L}2:${L}${maxRow}`, {
+        type: 'list', allowBlank: true, formulae: [rng],
+        showErrorMessage: strict, errorStyle: strict ? 'stop' : 'warning',
+        errorTitle: t.data_xlsx_valid_title, error: t.data_xlsx_valid_msg,
+      });
+    });
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+  }
+  // Veri sayfaları önde dursun: Genel, (Kılavuz, veri)…, Listeler
+  ls.orderNo = 999;
+  wb.worksheets.sort((a, b) => (a.orderNo || 0) - (b.orderNo || 0));
+  return wb;
+}
+
+const TYPE_LABEL = t.data_type_label;
+
+function colLetter(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+
+const GENEL_KURALLAR = t.data_rules;
+
+async function workbookBuffer(wb) { return Buffer.from(await wb.xlsx.writeBuffer()); }
+
+function toCsv(id, rows, withExportCols) {
+  const fields = withExportCols ? ENTITIES[id].fields : importFields(id);
+  const esc = v => { const s = String(v ?? ''); return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const lines = [fields.map(f => f.key).join(';'), ...rows.map(r => fields.map(f => esc(r[f.key])).join(';'))];
+  return '\uFEFF' + lines.join('\r\n') + '\r\n';
+}
+
+function toJson(ids, rowsById) {
+  const out = {};
+  for (const id of ids) out[ENTITIES[id].sheet] = rowsById[id] || [];
+  return JSON.stringify(out, null, 2);
+}
+
+async function buildReportWorkbook(parsed, report) {
+  const wb = new ExcelJS.Workbook();
+  const AD = { create: t.data_act_created, update: t.data_act_updated, error: t.data_act_error };
+  const RC = t.data_xlsx_report_cols;
+  for (const id of ORDER) {
+    if (!report[id]) continue;
+    const ws = wb.addWorksheet(ENTITIES[id].sheet);
+    const fields = importFields(id);
+    ws.columns = [{ header: RC.satir, width: 8 }, { header: RC.sonuc, width: 14 }, { header: RC.hata, width: 60 }, ...fields.map(f => ({ header: f.key, width: 18 }))];
+    ws.getRow(1).font = { ...FONT, bold: true };
+    const rawBySatir = new Map((parsed[id].rows || []).map(r => [r._satir, r]));
+    for (const r of report[id].results) {
+      const raw = rawBySatir.get(r.satir) || {};
+      const row = ws.addRow([r.satir, AD[r.action], r.errors.join(' · '), ...fields.map(f => { const v = cellToPlain(raw[f.key]); return v instanceof Date ? fmtDate(v) : v; })]);
+      if (r.action === 'error') row.getCell(2).font = { ...FONT, bold: true, color: { argb: RED } };
+    }
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+  }
+  return wb;
+}
+
+module.exports = {
+  ENTITIES, ORDER, REQ_LABEL, TYPE_LABEL, GENEL_KURALLAR,
+  readFile, runImport, loadRows, loadRefLists,
+  buildWorkbook, workbookBuffer, toCsv, toJson, buildReportWorkbook,
+  importFields, optionsOf,
+  // testler için
+  _internal: { parseSablon, formatSablon, parseOzellikler, parseCsvText, parseValue },
+};

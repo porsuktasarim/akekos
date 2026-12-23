@@ -7,9 +7,13 @@
 
     <div class="d-flex justify-content-between align-items-center mb-3">
       <p class="text-muted mb-0 small"><%= t.org_tree_hint %></p>
-      <a href="/organization/new" class="btn btn-primary btn-sm">
-        <i class="fas fa-plus me-1"></i><%= t.new_record %>
-      </a>
+      <div class="d-flex gap-2">
+        <a href="/data/organization/import" class="btn btn-outline-secondary btn-sm"><i class="fas fa-upload me-1"></i><%= t.data_import %></a>
+        <a href="/data/organization/export.xlsx" class="btn btn-outline-secondary btn-sm"><i class="fas fa-download me-1"></i><%= t.data_export %></a>
+        <a href="/organization/new" class="btn btn-primary btn-sm">
+          <i class="fas fa-plus me-1"></i><%= t.new_record %>
+        </a>
+      </div>
     </div>
 
     <div class="card p-3">
