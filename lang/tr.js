@@ -264,6 +264,7 @@ module.exports = {
   depot_activate:          'Aktif Yap',
   depot_section_empty:     'Boşalt',
   depot_empty_hint:        'Bu konumdaki ve altındaki tüm iç birimlerdeki ekipmanı çıkarır. İç birimler (raf, kutu vb.) silinmez, yalnız içleri boşalır.',
+  depot_empty_none_here:   'Bu konumda ve altındaki iç birimlerde ekipman kayıtlı değil. Ekipmanın konumu, ekipman sayfasındaki "Konum" alanından atanır.',
   depot_empty_target:      'Ekipman nereye gitsin?',
   depot_empty_unassigned:  'Konumsuz bırak',
   depot_empty_btn:         'Tüm ekipmanı boşalt',
