@@ -33,6 +33,28 @@
       </a>
     </div>
 
+    <!-- Logo -->
+    <div class="card p-3 mb-3">
+      <div class="d-flex flex-wrap gap-3 align-items-center">
+        <div class="border rounded bg-white d-flex align-items-center justify-content-center" style="width:140px;height:90px">
+          <% if (org.logo && org.logo.yol) { %><img src="/organization/<%= org._id %>/logo?v=<%= new Date(org.logo.tarih || 0).getTime() %>" alt="" style="max-width:100%;max-height:100%;object-fit:contain"><% } else { %><span class="text-muted small"><%= t.logo_none %></span><% } %>
+        </div>
+        <div class="flex-grow-1">
+          <h6 class="mb-1"><i class="fas fa-image me-1"></i><%= t.logo_title %></h6>
+          <form method="post" action="/organization/<%= org._id %>/logo" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-center">
+            <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" required class="form-control form-control-sm" style="max-width:280px">
+            <button class="btn btn-sm btn-primary"><i class="fas fa-upload me-1"></i><%= t.logo_upload %></button>
+          </form>
+          <% if (org.logo && org.logo.yol) { %>
+          <form method="post" action="/organization/<%= org._id %>/logo/remove" class="mt-1" onsubmit="return confirm(<%- JSON.stringify(t.logo_remove_confirm) %>)">
+            <button class="btn btn-link btn-sm text-danger p-0"><i class="fas fa-times me-1"></i><%= t.logo_remove %></button>
+          </form>
+          <% } %>
+          <div class="form-text"><%= org.kademe === 'bakanlik' ? t.logo_hint_ministry : t.logo_hint_unit %></div>
+        </div>
+      </div>
+    </div>
+
     <div class="row g-3">
       <!-- Detay kartı -->
       <div class="col-lg-5">

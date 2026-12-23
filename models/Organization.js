@@ -62,6 +62,7 @@ const OrgSchema = new mongoose.Schema({
   telefon:   { type: String, trim: true },
   email:     { type: String, trim: true, lowercase: true },
   aciklama:  { type: String, trim: true },
+  logo:      { yol: { type: String, default: '' }, tarih: { type: Date } },   // uploads/logos/ altındaki dosya adı
   aktif:     { type: Boolean, default: true },
 }, { timestamps: true });
 

@@ -43,6 +43,9 @@
     .qr { width: 26mm; height: 26mm; } .qr svg { width: 100%; height: 100%; }
     table.bilgi td { padding: 2px 6px; vertical-align: top; } table.bilgi td:first-child { width: 38%; color: #555; }
     h1 { font-size: 16pt; } h2 { font-size: 11pt; border-bottom: 1px solid #999; padding-bottom: 2px; margin: 10px 0 6px; }
+    .logo-bant { display: flex; justify-content: space-between; align-items: center; gap: 8mm; padding-bottom: 3mm; margin-bottom: 3mm; border-bottom: 1px solid #999; }
+    .logo-bant img { max-height: <%= (logolar && logolar.kural.azamiYukseklikMm) || 18 %>mm; max-width: 60mm; width: auto; height: auto; object-fit: contain; filter: none; }
+    .logo-bant .bos { min-width: 1px; }
     @media print { body { background: #fff; } .sayfa { box-shadow: none; margin: 0; padding: 0; width: auto; min-height: 0; } .no-print { display: none !important; } }
   </style>
 </head>
@@ -51,7 +54,14 @@
   <button class="btn btn-primary btn-sm" onclick="window.print()"><i class="fas fa-print me-1"></i><%= t.kunye_print_btn %></button>
   <a href="javascript:history.back()" class="btn btn-outline-secondary btn-sm"><%= t.back %></a>
 </div>
+<% if (logolar && logolar.uyari) { %><div class="no-print alert alert-warning py-1 small mx-auto" style="max-width:210mm"><%= t.logo_missing_ministry %></div><% } %>
 <div class="sayfa">
+  <% if (logolar && (logolar.bakanlik || logolar.birim)) { %>
+  <div class="logo-bant">
+    <div class="bos"><% if (logolar.bakanlik) { %><img src="/organization/<%= logolar.bakanlik._id %>/logo" alt="<%= logolar.bakanlik.ad %>"><% } %></div>
+    <div class="bos"><% if (logolar.birim) { %><img src="/organization/<%= logolar.birim._id %>/logo" alt="<%= logolar.birim.ad %>"><% } %></div>
+  </div>
+  <% } %>
   <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
     <div><div class="text-muted small"><%= t.kunye_title %></div><h1 class="mb-0"><%= baslik %></h1></div>
     <div class="qr"><%- qr %></div>

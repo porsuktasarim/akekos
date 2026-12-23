@@ -381,8 +381,9 @@ router.get('/:id/kunye', async (req, res) => {
     if (!d) { req.flash('hata', res.locals.t.equip_flash_not_found); return res.redirect('/equipment'); }
     anaFotoAyarla(d);
     d.belgeler = (d.belgeler || []).filter(f => f.aktif !== false);
+    const logolar = await LOGO.cikti('kunye', d.orgId && d.orgId._id);
     res.render('equipment/kunye', {
-      demirbase: d, qr: await qrSvg(d.barkod), garantiDurum: GARANTI.garantiDurum,
+      logolar, demirbase: d, qr: await qrSvg(d.barkod), garantiDurum: GARANTI.garantiDurum,
       konumYol: d.konumId ? await KONUM.yolOf(d.konumId) : '',
     });
   } catch (e) { req.flash('hata', e.message); res.redirect('/equipment'); }
@@ -503,6 +504,7 @@ router.post('/:id/docs/:did/remove', async (req, res) => {
 const tarihAl = (v) => { const d = v ? new Date(v) : null; return d && !isNaN(d) ? d : null; };
 const { bakimTarihleriniYenile } = require('../utils/bakim');
 const GARANTI = require('../utils/garanti');
+const LOGO = require('../utils/logo');
 const Sarf = require('../models/Sarf');
 const Aksesuar = require('../models/Aksesuar');
 const ISTATISTIK = require('../utils/istatistik');

@@ -1,6 +1,9 @@
 const express = require('express');
 const router  = express.Router();
 const Org     = require('../models/Organization');
+const multer  = require('multer');
+const LOGO    = require('../utils/logo');
+const uploadLogo = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
 
 const KADEME_LIST   = () => Org.KADEME;
 const KADEME_ETIKET = () => Org.KADEME_ETIKET;
@@ -113,6 +116,48 @@ router.post('/', async (req, res) => {
 });
 
 // ---------- Detay ----------
+// Logo: görüntüle (kimlik doğrulamalı), yükle, kaldır
+router.get('/:id/logo', async (req, res) => {
+  try {
+    const o = await Org.findById(req.params.id).select('logo').lean();
+    if (!o || !o.logo || !o.logo.yol) return res.status(404).end();
+    res.set('Cache-Control', 'private, max-age=3600');
+    res.type('png').sendFile(LOGO.absPath(o.logo.yol));
+  } catch (e) { res.status(404).end(); }
+});
+
+router.post('/:id/logo', uploadLogo.single('logo'), async (req, res) => {
+  const t = res.locals.t, geri = `/organization/${req.params.id}`;
+  try {
+    const o = await Org.findById(req.params.id);
+    if (!o) { req.flash('hata', t.org_flash_not_found); return res.redirect('/organization'); }
+    if (!req.file) { req.flash('hata', t.logo_flash_no_file); return res.redirect(geri); }
+    let ad;
+    try { ad = await LOGO.saveLogo(o._id, req.file.buffer); }
+    catch (e) { req.flash('hata', t.logo_flash_bad_image); return res.redirect(geri); }
+    const eski = o.logo && o.logo.yol;
+    o.logo = { yol: ad, tarih: new Date() };
+    await o.save();
+    await LOGO.removeFile(eski);
+    req.flash('basarili', t.logo_flash_saved);
+  } catch (e) { req.flash('hata', t.logo_flash_err + e.message); }
+  res.redirect(geri);
+});
+
+router.post('/:id/logo/remove', async (req, res) => {
+  const t = res.locals.t, geri = `/organization/${req.params.id}`;
+  try {
+    const o = await Org.findById(req.params.id);
+    if (!o) { req.flash('hata', t.org_flash_not_found); return res.redirect('/organization'); }
+    const eski = o.logo && o.logo.yol;
+    o.logo = { yol: '' };
+    await o.save();
+    await LOGO.removeFile(eski);
+    req.flash('basarili', t.logo_flash_removed);
+  } catch (e) { req.flash('hata', t.logo_flash_err + e.message); }
+  res.redirect(geri);
+});
+
 router.get('/:id', async (req, res) => {
   const t = res.locals.t;
   try {
