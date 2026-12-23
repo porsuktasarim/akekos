@@ -191,6 +191,29 @@
     </div>
     <% } %>
 
+    <% if (toplam > 0) { %>
+    <div class="card mb-3 border-danger-subtle">
+      <div class="card-header fw-semibold"><i class="fas fa-box-open me-1"></i><%= t.depot_section_empty %></div>
+      <div class="card-body">
+        <p class="small text-muted"><%= t.depot_empty_hint %></p>
+        <form method="post" action="/depot/<%= konum._id %>/empty" class="row g-2"
+              onsubmit="return confirm(<%- JSON.stringify(t.depot_empty_confirm(toplam, konum.ad)) %>)">
+          <div class="col-12">
+            <label class="form-label small mb-0"><%= t.depot_empty_target %></label>
+            <select name="hedef" class="form-select form-select-sm">
+              <option value=""><%= t.depot_empty_unassigned %></option>
+              <% bosaltHedefleri.forEach(h => { %><option value="<%= h._id %>"><%= h.yol %></option><% }) %>
+            </select>
+          </div>
+          <div class="col-6"><label class="form-label small mb-0"><%= t.depot_move_by %></label><input type="text" name="teslimEden" maxlength="150" class="form-control form-control-sm"></div>
+          <div class="col-6"><label class="form-label small mb-0"><%= t.depot_move_to %></label><input type="text" name="teslimAlan" maxlength="150" class="form-control form-control-sm"></div>
+          <div class="col-12"><label class="form-label small mb-0"><%= t.depot_move_note %></label><input type="text" name="not" maxlength="500" class="form-control form-control-sm"></div>
+          <div class="col-12"><button class="btn btn-danger btn-sm w-100"><%= t.depot_empty_btn %></button></div>
+        </form>
+      </div>
+    </div>
+    <% } %>
+
     <form method="post" action="/depot/<%= konum._id %>/status" <% if (konum.aktif !== false) { %>onsubmit="return confirm(<%- JSON.stringify(t.depot_passivate_confirm) %>)"<% } %>>
       <button class="btn btn-sm btn-outline-<%= konum.aktif === false ? 'success' : 'danger' %> w-100"><%= konum.aktif === false ? t.depot_activate : t.depot_passivate %></button>
     </form>

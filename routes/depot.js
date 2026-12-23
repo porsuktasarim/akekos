@@ -7,6 +7,7 @@
  *   GET  /:id/edit, PUT /:id  düzenleme
  *   POST /:id/children        iç birim ekle
  *   POST /:id/move            taşınabilir iç birimi başka konuma taşı
+ *   POST /:id/empty           konumdaki (alt ağaç dahil) tüm ekipmanı boşalt
  *   POST /:id/status          pasife al / aktif yap
  */
 const express      = require('express');
@@ -112,6 +113,33 @@ router.post('/:id/move', async (req, res) => {
   res.redirect(geri);
 });
 
+// ── Boşalt (alt ağaçtaki tüm ekipman) ───────────────────────────────────────
+router.post('/:id/empty', async (req, res) => {
+  const t = res.locals.t, geri = `/depot/${req.params.id}`;
+  try {
+    const k = await Konum.findById(req.params.id);
+    if (!k) { req.flash('hata', t.depot_flash_not_found); return res.redirect('/depot'); }
+    const idler = await K.altAgacIdleri(k._id);
+    let hedef = null;
+    if (req.body.hedef) {
+      hedef = await Konum.findById(req.body.hedef);
+      if (!hedef || hedef.aktif === false || idler.includes(String(hedef._id))) { req.flash('hata', t.depot_flash_target_bad); return res.redirect(geri); }
+    }
+    const liste = await Demirbase.find({ konumId: { $in: idler } }).select('_id konumId').lean();
+    if (!liste.length) { req.flash('hata', t.depot_flash_empty_none); return res.redirect(geri); }
+    const { map, yol } = await K.yolHaritasi();
+    const hedefYol = hedef ? await K.yolOf(hedef._id) : t.depot_empty_unassigned;
+    const ortak = { teslimEden: metin(req.body.teslimEden, 150), teslimAlan: metin(req.body.teslimAlan, 150), not: metin(req.body.not, 500) };
+    await Demirbase.updateMany({ _id: { $in: liste.map(x => x._id) } }, { $set: { konumId: hedef ? hedef._id : null } });
+    await KonumHareketi.insertMany(liste.map(e => ({
+      tur: 'ekipman', ekipman: e._id, kaynak: e.konumId, hedef: hedef ? hedef._id : null,
+      kaynakYol: map.get(String(e.konumId)) ? yol(map.get(String(e.konumId))) : '', hedefYol, ...ortak,
+    })));
+    req.flash('basarili', t.depot_flash_emptied(liste.length, hedefYol));
+  } catch (e) { req.flash('hata', t.depot_flash_err + e.message); }
+  res.redirect(geri);
+});
+
 // ── Pasife al / aktif yap ───────────────────────────────────────────────────
 router.post('/:id/status', async (req, res) => {
   const t = res.locals.t, geri = `/depot/${req.params.id}`;
@@ -198,9 +226,10 @@ router.get('/:id', async (req, res) => {
     ekipmanlar.forEach(e => { e.konumYol = yol(map.get(String(e.konumId)) || {}); });
     const hareketler = await KonumHareketi.find({ $or: [{ konum: { $in: idler } }, { kaynak: k._id }, { hedef: k._id }] })
       .populate('ekipman', 'barkod marka model').sort({ tarih: -1 }).limit(30).lean();
-    const hedefler = (k.tasinabilir && k.tip !== 'depo') ? (await K.seciliListe()).filter(x => !idler.includes(String(x._id))) : [];
+    const disaridaki = (await K.seciliListe()).filter(x => !idler.includes(String(x._id)));
+    const hedefler = (k.tasinabilir && k.tip !== 'depo') ? disaridaki : [];
     res.render('depot/detail', {
-      konum: k, yolMetni: yol(k), kirinti, altlar, ekipmanlar, toplam, durumSay, hareketler, hedefler,
+      konum: k, yolMetni: yol(k), kirinti, altlar, ekipmanlar, toplam, durumSay, hareketler, hedefler, bosaltHedefleri: disaridaki,
       tipler: IC_TIPLER, qr: await qrSvg(k.barkod || ''), kokDepoId: k.depo,
     });
   } catch (e) { req.flash('hata', t.depot_flash_err + e.message); res.redirect('/depot'); }
