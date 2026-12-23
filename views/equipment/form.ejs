@@ -8,6 +8,7 @@
 </div>
 
 <% if (locals.hata && hata.length) { %><div class="alert alert-danger"><%= hata[0] %></div><% } %>
+<% if (locals.basarili && basarili.length) { %><div class="alert alert-success"><%- basarili[0] %></div><% } %>
 
 <form method="post"
   action="<%= demirbase ? '/equipment/' + demirbase._id + '?_method=PUT' : '/equipment' %>">
@@ -313,6 +314,90 @@
     <a href="/equipment" class="btn btn-outline-secondary"><%= t.cancel %></a>
   </div>
 </form>
+
+<% if (demirbase) { %>
+<!-- Fotoğraflar -->
+<div class="card shadow-sm mt-4 mb-3">
+  <div class="card-header fw-semibold"><i class="fas fa-images me-1"></i><%= t.equip_photos_title %></div>
+  <div class="card-body">
+    <% if (!demirbase.fotograflar.length) { %>
+      <p class="text-muted small"><%= t.equip_photo_none %></p>
+    <% } else { %>
+    <div class="row g-2 mb-3">
+      <% demirbase.fotograflar.forEach(f => { %>
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-1 h-100">
+          <a href="/equipment/<%= demirbase._id %>/photos/<%= f._id %>/file" target="_blank">
+            <img src="/equipment/<%= demirbase._id %>/photos/<%= f._id %>/thumb" class="img-fluid rounded" loading="lazy" alt="">
+          </a>
+          <div class="small mt-1"><span class="badge bg-secondary-subtle text-secondary"><%= t['equip_photo_type_' + f.tip] || f.tip %></span></div>
+          <% if (f.aciklama) { %><div class="small text-muted"><%= f.aciklama %></div><% } %>
+          <form method="post" action="/equipment/<%= demirbase._id %>/photos/<%= f._id %>/remove" onsubmit="return confirm(<%- JSON.stringify(t.equip_photo_remove_confirm) %>)">
+            <button class="btn btn-link btn-sm text-danger p-0"><i class="fas fa-times me-1"></i><%= t.equip_photo_remove %></button>
+          </form>
+        </div>
+      </div>
+      <% }) %>
+    </div>
+    <% } %>
+    <form method="post" action="/equipment/<%= demirbase._id %>/photos" enctype="multipart/form-data" class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label small mb-0"><%= t.equip_photo_file %></label>
+        <input type="file" name="foto" accept="image/*" multiple class="form-control form-control-sm" required>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-0"><%= t.equip_photo_type %></label>
+        <select name="tip" class="form-select form-select-sm">
+          <% ['genel','teslim_alan','teslim_veren','hasar'].forEach(x => { %><option value="<%= x %>"><%= t['equip_photo_type_' + x] %></option><% }) %>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-0"><%= t.equip_photo_caption %></label>
+        <input type="text" name="aciklama" maxlength="200" class="form-control form-control-sm">
+      </div>
+      <div class="col-md-2"><button class="btn btn-primary btn-sm w-100"><i class="fas fa-upload me-1"></i><%= t.equip_photo_upload %></button></div>
+    </form>
+  </div>
+</div>
+
+<!-- Belgeler: kullanım kılavuzu, yönerge, kitapçık -->
+<div class="card shadow-sm mb-4">
+  <div class="card-header fw-semibold"><i class="fas fa-file-pdf me-1"></i><%= t.equip_docs_title %></div>
+  <div class="card-body">
+    <% if (!demirbase.belgeler.length) { %>
+      <p class="text-muted small"><%= t.equip_doc_none %></p>
+    <% } else { %>
+    <ul class="list-unstyled mb-3">
+      <% demirbase.belgeler.forEach(b => { %>
+      <li class="d-flex align-items-center gap-2 mb-1">
+        <i class="fas fa-file text-muted"></i>
+        <a href="/equipment/<%= demirbase._id %>/docs/<%= b._id %>" target="_blank"><%= b.ad %></a>
+        <span class="badge bg-secondary-subtle text-secondary"><%= t['equip_doc_type_' + b.tip] || b.tip %></span>
+        <form method="post" action="/equipment/<%= demirbase._id %>/docs/<%= b._id %>/remove" class="ms-auto" onsubmit="return confirm(<%- JSON.stringify(t.equip_doc_remove_confirm) %>)">
+          <button class="btn btn-link btn-sm text-danger p-0"><i class="fas fa-times me-1"></i><%= t.equip_doc_remove %></button>
+        </form>
+      </li>
+      <% }) %>
+    </ul>
+    <% } %>
+    <form method="post" action="/equipment/<%= demirbase._id %>/docs" enctype="multipart/form-data" class="row g-2 align-items-end">
+      <div class="col-md-6">
+        <label class="form-label small mb-0"><%= t.equip_doc_file %></label>
+        <input type="file" name="belge" multiple class="form-control form-control-sm" required
+          accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.txt,.jpg,.jpeg,.png">
+        <div class="form-text"><%= t.equip_doc_hint %></div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small mb-0"><%= t.equip_doc_type %></label>
+        <select name="tip" class="form-select form-select-sm">
+          <% ['kilavuz','yonerge','kitapcik','diger'].forEach(x => { %><option value="<%= x %>"><%= t['equip_doc_type_' + x] %></option><% }) %>
+        </select>
+      </div>
+      <div class="col-md-2"><button class="btn btn-primary btn-sm w-100"><i class="fas fa-upload me-1"></i><%= t.equip_doc_upload %></button></div>
+    </form>
+  </div>
+</div>
+<% } %>
 
 <script>
 // Ekipman tipi değişince dinamik alanları AJAX'la çek

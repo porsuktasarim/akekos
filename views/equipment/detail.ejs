@@ -1,7 +1,13 @@
-<%- include('../partials/header', { title: demirbase.barkod }) %>
+<%
+  const tp = demirbase.ekipmanTipi || {};
+  const tipAdi = [tp.altKategori, tp.tipNotu].filter(Boolean).join(' / ');
+  const markaModel = [demirbase.marka, demirbase.model].filter(Boolean).join(' / ');
+  const baslik = [tipAdi, markaModel].filter(Boolean).join(' - ') || demirbase.barkod;
+%>
+<%- include('../partials/header', { title: baslik }) %>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-  <h4><i class="fas fa-box me-2"></i><%= demirbase.barkod %></h4>
+  <h4><i class="fas fa-box me-2"></i><%= baslik %></h4>
   <div class="d-flex gap-2">
     <a href="/equipment/<%= demirbase._id %>/edit" class="btn btn-sm btn-outline-primary">
       <i class="fas fa-edit me-1"></i><%= t.edit %>
@@ -158,31 +164,31 @@
               </a>
               <div class="small mt-1"><span class="badge bg-secondary-subtle text-secondary"><%= t['equip_photo_type_' + f.tip] || f.tip %></span></div>
               <% if (f.aciklama) { %><div class="small text-muted"><%= f.aciklama %></div><% } %>
-              <form method="post" action="/equipment/<%= demirbase._id %>/photos/<%= f._id %>/remove" onsubmit="return confirm(<%- JSON.stringify(t.equip_photo_remove_confirm) %>)">
-                <button class="btn btn-link btn-sm text-danger p-0"><i class="fas fa-times me-1"></i><%= t.equip_photo_remove %></button>
-              </form>
             </div>
           </div>
           <% }) %>
         </div>
         <% } %>
-        <form method="post" action="/equipment/<%= demirbase._id %>/photos" enctype="multipart/form-data" class="row g-2 align-items-end">
-          <div class="col-md-4">
-            <label class="form-label small mb-0"><%= t.equip_photo_file %></label>
-            <input type="file" name="foto" accept="image/*" multiple class="form-control form-control-sm" required>
-          </div>
-          <div class="col-md-3">
-            <label class="form-label small mb-0"><%= t.equip_photo_type %></label>
-            <select name="tip" class="form-select form-select-sm">
-              <% ['genel','teslim_alan','teslim_veren','hasar'].forEach(x => { %><option value="<%= x %>"><%= t['equip_photo_type_' + x] %></option><% }) %>
-            </select>
-          </div>
-          <div class="col-md-3">
-            <label class="form-label small mb-0"><%= t.equip_photo_caption %></label>
-            <input type="text" name="aciklama" maxlength="200" class="form-control form-control-sm">
-          </div>
-          <div class="col-md-2"><button class="btn btn-primary btn-sm w-100"><i class="fas fa-upload me-1"></i><%= t.equip_photo_upload %></button></div>
-        </form>
+      </div>
+    </div>
+
+    <!-- Belgeler -->
+    <div class="card shadow-sm mb-3">
+      <div class="card-header fw-semibold"><i class="fas fa-file-pdf me-1"></i><%= t.equip_docs_title %></div>
+      <div class="card-body">
+        <% if (!demirbase.belgeler.length) { %>
+          <p class="text-muted small mb-0"><%= t.equip_doc_none %></p>
+        <% } else { %>
+          <ul class="list-unstyled mb-0">
+            <% demirbase.belgeler.forEach(b => { %>
+            <li class="mb-1">
+              <i class="fas fa-file me-1 text-muted"></i>
+              <a href="/equipment/<%= demirbase._id %>/docs/<%= b._id %>" target="_blank"><%= b.ad %></a>
+              <span class="badge bg-secondary-subtle text-secondary ms-1"><%= t['equip_doc_type_' + b.tip] || b.tip %></span>
+            </li>
+            <% }) %>
+          </ul>
+        <% } %>
       </div>
     </div>
 

@@ -72,7 +72,7 @@
     <tr><td colspan="8" class="text-muted text-center py-4"><%= t.no_record %></td></tr>
   <% } %>
   <% demirbaslar.forEach(d => { %>
-    <tr>
+    <tr class="satir-link" data-href="/equipment/<%= d._id %>" style="cursor:pointer">
       <td><code><%= d.barkod %></code></td>
       <td class="small">
         <% if (d.ekipmanTipi && d.ekipmanTipi.anaKategori) { %>
@@ -131,5 +131,16 @@
 </nav>
 <% } %>
 <p class="text-muted small"><%= t.equip_list_total(toplam) %></p>
+
+<script>
+// Satırın herhangi bir yerine tıklanınca ekipman sayfasına git (bağlantı/düğme/seçim hariç)
+document.querySelectorAll('tr.satir-link').forEach(tr => {
+  tr.addEventListener('click', e => {
+    if (e.target.closest('a, button, input, select, label, form')) return;
+    if (window.getSelection && String(window.getSelection())) return;
+    location.href = tr.dataset.href;
+  });
+});
+</script>
 
 <%- include('../partials/footer') %>

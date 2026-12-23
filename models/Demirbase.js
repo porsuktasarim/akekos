@@ -93,8 +93,12 @@ const DemirbaseSchema = new mongoose.Schema({
     tarih:    { type: Date, default: Date.now },
   }],
   belgeler: [{
-    ad:  { type: String },
-    yol: { type: String },
+    tip:   { type: String, enum: ['kilavuz', 'yonerge', 'kitapcik', 'diger'], default: 'kilavuz' },
+    ad:    { type: String },
+    yol:   { type: String },
+    boyut: { type: Number, default: 0 },
+    aktif: { type: Boolean, default: true },
+    tarih: { type: Date, default: Date.now },
   }],
 
   // Tedarikçi
