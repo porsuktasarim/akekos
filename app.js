@@ -23,6 +23,7 @@ connectDB().then(async () => {
     await seedAnaKategoriler();
     const seedEkipmanTipleri = require('./seeds/ekipmanTipi');
     await seedEkipmanTipleri();
+    await require('./utils/barkodGoc')();
     console.log('[Seed] Tamamlandı.');
   } catch (e) {
     console.error('[Seed] Hata:', e.message);

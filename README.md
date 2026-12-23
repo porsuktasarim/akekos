@@ -23,7 +23,7 @@ Yerelde: `npm install && npm start` (MONGO_URI verilmezse `mongodb://127.0.0.1:2
 |---|---|
 | Organizasyon | Bakanlık → taşra → il/bölge → AKE → alt birim ağacı; slug otomatik (AKE: `[plaka][sıra]00`) |
 | Ekipman Tipleri | Ana kategori → tip; sistem kodu (`slug`), özellik şablonu, bakım periyodu |
-| Ekipman Envanteri | Demirbaş kaydı: barkod (`<birim slug>-YYYYMMDD-XXXXX`, ön ek kayıt anındaki birimin slug'ıdır ve devirde değişmez; eski kayıtlarda `AKE-`), NFC/RFID, durum, INSARAG listesi, fiyat |
+| Ekipman Envanteri | Demirbaş kaydı: barkod (`<birim slug>-XXXXX`, ön ek kayıt anındaki birimin slug'ıdır ve devirde değişmez; açılışta eski biçimli barkodlar otomatik çevrilir), NFC/RFID, durum, INSARAG listesi, fiyat |
 | Edinme ve TKYS | Edinme şekli, fatura (KDV dahil fiyat), **TİF no/tarihi, sicil no, teslim alan, zimmet** |
 | QR, etiket ve fotoğraf | Detay sayfasında barkod/NFC/RFID kopyalama, sunucu üretimli QR (SVG indirme), NFC/RFID etiketine yazılacak adres (`/e/<barkod>`; barkod, NFC kimliği veya RFID EPC ile ekipman sayfasına yönlendirir), tek ve toplu etiket yazdırma (liste süzgeçleriyle); ekipman fotoğrafları (tür ve açıklamalı, boyutlandırılır, kimlik doğrulamalı erişim, kaldırma = pasife alma) |
 | Kur çevrimi | Fiyat TL/EUR/USD olarak, fatura (yoksa edinme) tarihindeki TCMB döviz alış kuruyla hesaplanır; hafta sonu/tatilde önceki yayın gününe gidilir. Ekipman listesindeki *Kurları Hesapla* düğmesi eski kayıtları toplu hesaplar |
