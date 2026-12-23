@@ -37,6 +37,9 @@
     <span class="text-muted small ms-2"><%= (preview || result).filename %></span>
   </div>
   <div class="card-body">
+    <% const extra = Object.keys(rep).filter(id => entity !== 'all' && id !== entity); if (extra.length) { %>
+      <div class="alert alert-info py-1 small"><%= t.data_dep_sheets(extra.map(id => ENTITIES[id].sheet).join(', ')) %></div>
+    <% } %>
     <% Object.keys(rep).forEach(id => { const r = rep[id]; %>
       <h6 class="mt-2"><%= ENTITIES[id].title %>
         <span class="badge bg-success ms-2"><%= AD.create %>: <%= r.counts.create %></span>

@@ -184,7 +184,7 @@ module.exports = {
   data_go_list:        'Listeye git',
   data_sheet_name:     'Sayfa adı',
   data_file_label:     'Dosya (Excel .xlsx, CSV veya JSON)',
-  data_file_hint:      'Excel dosyasında modülün sayfası okunur; tek sayfalı dosyada ilk sayfa kullanılır.',
+  data_file_hint:      'Excel dosyasında modülün sayfası okunur; dosyada bu modülün dayandığı sayfalar (ör. ekipman için ekipmanTipleri) da varsa önce onlar işlenir. Tek sayfalı dosyada ilk sayfa kullanılır.',
   data_file_hint_all:  'Sayfa adları: organizasyon, anaKategoriler, ekipmanTipleri, demirbaslar. Bulunan tüm sayfalar işlenir.',
   data_preview_btn:    'Yükle ve Önizle',
   data_preview_title:  'Önizleme — henüz kaydedilmedi',
@@ -218,6 +218,7 @@ module.exports = {
   data_no_pending:     'Önizlenmiş dosya bulunamadı; dosyayı yeniden yükleyin.',
   data_no_report:      'Henüz tamamlanmış bir içe aktarım yok.',
   data_csv_single:     'CSV dışa aktarımı modül bazında yapılır.',
+  data_dep_sheets:     (list) => `Dosyadaki bağımlı sayfalar da işlendi: ${list}. Sıra: organizasyon → anaKategoriler → ekipmanTipleri → demirbaslar.`,
 
   data_req_label:  { Y: 'Zorunlu', C: 'Koşullu', N: 'İsteğe bağlı', X: 'Yalnız dışa aktarım' },
   data_type_label: { text: 'Metin', int: 'Tam sayı', number: 'Sayı', bool: 'Evet/Hayır', date: 'Tarih', enum: 'Liste' },

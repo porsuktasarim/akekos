@@ -164,6 +164,13 @@ function detectEntityBySheet(name) {
   return null;
 }
 
+// Modül sayfasından yüklenen dosyada, o modülün dayandığı (ORDER'da önce gelen)
+// sayfalar da varsa birlikte işlenir; sonra gelen modüllerin sayfaları atlanır.
+function wanted(forcedId, id) {
+  if (!forcedId || forcedId === 'all') return true;
+  return ORDER.indexOf(id) <= ORDER.indexOf(forcedId);
+}
+
 function normalizeHeader(h) { return String(cellToPlain(h)).trim(); }
 
 function mapHeaders(id, headers) {
@@ -202,7 +209,7 @@ async function readXlsx(buffer, forcedId) {
     let id = detectEntityBySheet(ws.name);
     const skip = [t.data_xlsx_general_sheet, t.data_xlsx_lists_sheet].includes(ws.name) || ws.name.startsWith(t.data_xlsx_guide_prefix);
     if (!id && !skip && forcedId && forcedId !== 'all' && Object.keys(out).length === 0) id = forcedId;
-    if (!id || (forcedId && forcedId !== 'all' && id !== forcedId)) return;
+    if (!id || !wanted(forcedId, id)) return;
     const matrix = [];
     ws.eachRow({ includeEmpty: true }, (row, n) => {
       const vals = row.values.slice(1); // exceljs 1 tabanlı
@@ -255,7 +262,7 @@ function readJson(buffer, forcedId) {
   } else {
     for (const [k, v] of Object.entries(data)) {
       const id = detectEntityBySheet(k);
-      if (id && (!forcedId || forcedId === 'all' || id === forcedId)) take(id, v);
+      if (id && wanted(forcedId, id)) take(id, v);
     }
   }
   return out;
