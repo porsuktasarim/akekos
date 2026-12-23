@@ -77,6 +77,7 @@ app.use('/',             require('./routes/auth'));
 app.use('/',             require('./routes/dashboard'));
 app.use('/organization', require('./routes/organization'));
 app.use('/equipment',    require('./routes/equipment'));
+app.use('/e',            require('./routes/scan'));
 app.use('/data',         require('./routes/data'));
 
 // 404

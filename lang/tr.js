@@ -169,6 +169,12 @@ module.exports = {
   equip_labels_empty:      'Yazdırılacak ekipman yok.',
   equip_labels_limit:      (n) => `Bir seferde en fazla ${n} etiket yazdırılır; süzgeçle daraltın.`,
 
+  // Etikete yazılacak adres (NFC / RFID)
+  equip_tag_address:       'Etikete Yazılacak Adres',
+  equip_tag_address_hint:  'NFC/RFID etiketine bu adresi yazın; telefonla okutunca ekipman sayfası açılır (giriş gerekir).',
+  scan_not_found:          (kod) => `"${kod}" koduna ait ekipman bulunamadı.`,
+  equip_barcode_prefix_hint: 'Barkodun ön eki, kayıt anındaki birimin slug\'ıdır ve devirde değişmez.',
+
   // Fotoğraflar
   equip_photos_title:      'Fotoğraflar',
   equip_photo_none:        'Henüz fotoğraf yok.',

@@ -13,7 +13,7 @@ const Organization = require('../models/Organization');
 const AnaKategori  = require('../models/AnaKategori');
 const EkipmanTipi  = require('../models/EkipmanTipi');
 const Demirbase    = require('../models/Demirbase');
-const { generateBarcode } = require('./barcode');
+const { generateBarcode, prefixOf } = require('./barcode');
 const { applyKur } = require('./tcmb');
 
 const t = require('../lang/tr');
@@ -507,8 +507,9 @@ async function processEquipment(vals, ctx, commit) {
   if (!commit) { if (vals.barkod) ctx.barkodlar.add(vals.barkod); return { action, label }; }
 
   if (!doc) {
-    let barkod = has(vals, 'barkod') ? vals.barkod : generateBarcode();
-    while (!has(vals, 'barkod') && (ctx.barkodlar.has(barkod) || await Demirbase.exists({ barkod }))) barkod = generateBarcode();
+    const onEk = prefixOf(org || { slug: '' });
+    let barkod = has(vals, 'barkod') ? vals.barkod : generateBarcode(onEk);
+    while (!has(vals, 'barkod') && (ctx.barkodlar.has(barkod) || await Demirbase.exists({ barkod }))) barkod = generateBarcode(onEk);
     doc = new Demirbase({ barkod });
   }
   ctx.barkodlar.add(doc.barkod);

@@ -13,7 +13,7 @@ const FOTO_TIPLERI = ['genel', 'teslim_alan', 'teslim_veren', 'hasar'];
 const LABEL_LIMIT = 200;
 const qrSvg = (text) => QRCode.toString(String(text), { type: 'svg', margin: 0, errorCorrectionLevel: 'M' });
 const Organization = require('../models/Organization');
-const { generateBarcode } = require('../utils/barcode');
+const { generateBarcode, prefixOf } = require('../utils/barcode');
 
 // ─── Yardımcı ─────────────────────────────────────────────────────────────────
 
@@ -182,8 +182,11 @@ router.get('/api/type/:id/schema', async (req, res) => {
 });
 
 // API — yeni barkod üret
-router.get('/api/barcode', (req, res) => {
-  res.json({ barkod: generateBarcode() });
+router.get('/api/barcode', async (req, res) => {
+  try {
+    const org = req.query.org ? await Organization.findById(req.query.org).select('slug').lean() : null;
+    res.json({ barkod: generateBarcode(prefixOf(org)) });
+  } catch { res.json({ barkod: generateBarcode() }); }
 });
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -253,7 +256,8 @@ router.get('/new', async (req, res) => {
   const kategoriler = await AnaKategori.find({ aktif: true }).sort('sira').lean();
   const tipler      = await EkipmanTipi.find({ aktif: true }).populate('anaKategori', 'ad').sort('altKategori').lean();
   const orglar      = await orgSecenekleri();
-  const barkod      = generateBarcode();
+  const seciliOrgDoc = req.query.org ? orglar.find(o => String(o._id) === req.query.org) : null;
+  const barkod      = generateBarcode(prefixOf(seciliOrgDoc));
   res.render('equipment/form', {
     demirbase: null, kategoriler, tipler, orglar, barkod,
     seciliTip: req.query.tip || '',
@@ -288,8 +292,15 @@ router.post('/', async (req, res) => {
     const fiyat = kur.fiyat;
     const tkys  = tkysFromBody(req.body);
 
+    // Barkodun ön eki kayıt anındaki birimin slug'ıdır (devirde değişmez)
+    const orgDoc = await Organization.findById(orgId).select('slug').lean();
+    let kod = (barkod || '').trim();
+    const onEk = prefixOf(orgDoc) + '-';
+    if (!kod.startsWith(onEk)) kod = generateBarcode(prefixOf(orgDoc));
+    while (await Demirbase.exists({ barkod: kod })) kod = generateBarcode(prefixOf(orgDoc));
+
     await Demirbase.create({
-      barkod: barkod.trim(), nfcId: nfcId||'', rfidEpc: rfidEpc||'',
+      barkod: kod, nfcId: nfcId||'', rfidEpc: rfidEpc||'',
       ekipmanTipi, seriNo: seriNo||'', marka: marka||'', model: model||'',
       durum: durum||'aktif', konumTip: konumTip||'depo', orgId,
       insaragList: insaragList === '1',
@@ -300,7 +311,7 @@ router.post('/', async (req, res) => {
     });
 
     if (kur.hata) req.flash('hata', kur.hata);
-    req.flash('basarili', t.equip_flash_created(barkod));
+    req.flash('basarili', t.equip_flash_created(kod));
     res.redirect('/equipment');
   } catch (e) {
     req.flash('hata', t.equip_flash_save_err + e.message);

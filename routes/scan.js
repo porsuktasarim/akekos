@@ -1,0 +1,26 @@
+'use strict';
+/**
+ * /e/<kod> — NFC/RFID etiketine yazılan kısa adres.
+ * Kod olarak barkod, NFC kimliği veya RFID EPC verilebilir; ekipman detayına yönlendirir.
+ * Oturum yoksa giriş sayfasına gider ve girişten sonra buraya döner (app.js kimlik doğrulaması).
+ */
+const express   = require('express');
+const router    = express.Router();
+const Demirbase = require('../models/Demirbase');
+
+const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+router.get('/:kod', async (req, res) => {
+  const kod = String(req.params.kod || '').trim();
+  try {
+    const re = new RegExp('^' + esc(kod) + '$', 'i');
+    const d = await Demirbase.findOne({ $or: [{ barkod: re }, { nfcId: re }, { rfidEpc: re }] }).select('_id').lean();
+    if (d) return res.redirect(`/equipment/${d._id}`);
+    req.flash('hata', res.locals.t.scan_not_found(kod));
+  } catch (e) {
+    req.flash('hata', e.message);
+  }
+  res.redirect('/equipment');
+});
+
+module.exports = router;

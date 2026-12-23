@@ -197,6 +197,11 @@
       <div class="card-body text-center">
         <div class="mx-auto mb-2" style="width:160px;height:160px"><%- qr.replace('<svg ', '<svg style="width:100%;height:100%" ') %></div>
         <div class="font-monospace small mb-2"><%= demirbase.barkod %></div>
+        <div class="input-group input-group-sm mb-2">
+          <input type="text" id="etiketAdresi" class="form-control font-monospace" readonly data-path="/e/<%= encodeURIComponent(demirbase.barkod) %>" title="<%= t.equip_tag_address %>">
+          <button type="button" class="btn btn-outline-secondary kopyala" id="adresKopya" title="<%= t.equip_copy %>"><i class="fas fa-copy"></i></button>
+        </div>
+        <div class="form-text mb-2"><%= t.equip_tag_address %>: <%= t.equip_tag_address_hint %></div>
         <a href="/equipment/<%= demirbase._id %>/qr.svg?indir=1" class="btn btn-sm btn-outline-secondary"><i class="fas fa-download me-1"></i><%= t.equip_qr_download %></a>
         <a href="/equipment/<%= demirbase._id %>/label" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="fas fa-print me-1"></i><%= t.equip_label_print %></a>
       </div>
@@ -295,6 +300,9 @@
 </div>
 
 <script>
+const adresKutu = document.getElementById('etiketAdresi');
+adresKutu.value = location.origin + adresKutu.dataset.path;
+document.getElementById('adresKopya').dataset.deger = adresKutu.value;
 document.querySelectorAll('.kopyala').forEach(btn => btn.addEventListener('click', () => {
   navigator.clipboard.writeText(btn.dataset.deger).then(() => {
     btn.innerHTML = '<i class="fas fa-check"></i>';

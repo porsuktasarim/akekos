@@ -72,6 +72,18 @@
         </div>
       </div>
 
+      <div class="col-12">
+        <label class="form-label"><%= t.equip_tag_address %></label>
+        <div class="input-group">
+          <span class="input-group-text text-muted"><i class="fas fa-link"></i></span>
+          <input type="text" id="etiketAdresi" class="form-control font-monospace" readonly>
+          <button type="button" class="btn btn-outline-secondary kopyala-btn" data-hedef="etiketAdresi" title="Kopyala">
+            <i class="fas fa-copy"></i>
+          </button>
+        </div>
+        <div class="form-text"><%= t.equip_tag_address_hint %></div>
+      </div>
+
       <div class="col-md-4">
         <label class="form-label"><%= t.equip_field_serial %></label>
         <input type="text" name="seriNo" class="form-control"
@@ -136,11 +148,11 @@
 
       <div class="col-md-4">
         <label class="form-label"><%= t.equip_field_org %> <span class="text-danger">*</span></label>
-        <select name="orgId" class="form-select" required>
+        <select name="orgId" id="orgSec" class="form-select" required>
           <option value=""><%= t.select %></option>
           <% orglar.forEach(o => { %>
             <option value="<%= o._id %>"
-              <%- demirbase && String(demirbase.orgId) === String(o._id) ? 'selected' : '' %>>
+              <%- (demirbase ? String(demirbase.orgId) === String(o._id) : String(seciliOrg || '') === String(o._id)) ? 'selected' : '' %>>
               <%= o.ad %>
             </option>
           <% }) %>
@@ -308,13 +320,26 @@ const tipSec = document.getElementById('ekipmanTipiSec');
 const alanlar = document.getElementById('ozellikAlanlari');
 const yok     = document.getElementById('ozellikYok');
 
+// Etikete yazılacak adres: barkoda göre kendiliğinden güncellenir
+function adresGuncelle() {
+  const kod = document.getElementById('barkodInput').value;
+  document.getElementById('etiketAdresi').value = kod ? location.origin + '/e/' + encodeURIComponent(kod) : '';
+}
+adresGuncelle();
+
 <% if (!demirbase) { %>
-// Yeni barkod butonu
-document.getElementById('yeniBarkod').addEventListener('click', async () => {
-  const r = await fetch('/equipment/api/barcode');
+// Barkod ön eki seçilen birimin slug'ıdır: birim değişince ya da butona basınca yeniden üretilir
+async function yeniBarkodUret() {
+  const org = document.getElementById('orgSec').value;
+  const r = await fetch('/equipment/api/barcode' + (org ? '?org=' + encodeURIComponent(org) : ''));
   const { barkod } = await r.json();
   document.getElementById('barkodInput').value = barkod;
-});
+  adresGuncelle();
+  const panel = document.getElementById('qrPanel');
+  if (panel) panel.classList.add('d-none');
+}
+document.getElementById('yeniBarkod').addEventListener('click', yeniBarkodUret);
+document.getElementById('orgSec').addEventListener('change', yeniBarkodUret);
 <% } %>
 
 tipSec.addEventListener('change', async () => {
