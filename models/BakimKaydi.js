@@ -19,6 +19,7 @@ const BakimKaydiSchema = new mongoose.Schema({
   sonuc:    { type: String, enum: [...SONUCLAR, ''], default: '' },
   not:      { type: String, default: '', trim: true },
   belge:    { ad: String, yol: String },                      // rapor / sertifika
+  garantiKapsaminda: { type: Boolean, default: false },       // garanti kapsamında yapılan bakım/onarım
   oncekiDurum: { type: String, default: 'aktif' },            // açılırken ekipmanın durumu
   aktif:    { type: Boolean, default: true },
 }, { timestamps: true });

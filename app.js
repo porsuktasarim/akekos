@@ -79,6 +79,8 @@ app.use('/',             require('./routes/dashboard'));
 app.use('/organization', require('./routes/organization'));
 app.use('/equipment',    require('./routes/equipment'));
 app.use('/depot',        require('./routes/depot'));
+app.use('/consumables',  require('./routes/supply').sarf);
+app.use('/accessories',  require('./routes/supply').aksesuar);
 app.use('/e',            require('./routes/scan'));
 app.use('/data',         require('./routes/data'));
 

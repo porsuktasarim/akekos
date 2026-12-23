@@ -13,6 +13,7 @@
       <i class="fas fa-edit me-1"></i><%= t.edit %>
     </a>
     <a href="/equipment/<%= demirbase._id %>/label" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="fas fa-print me-1"></i><%= t.equip_label_print %></a>
+    <a href="/equipment/<%= demirbase._id %>/kunye" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="fas fa-file-lines me-1"></i><%= t.kunye_btn %></a>
     <a href="/equipment" class="btn btn-sm btn-outline-secondary"><%= t.back %></a>
   </div>
 </div>
@@ -149,6 +150,31 @@
     <% } %>
 
 
+    <!-- Uyumlu sarf ve aksesuar -->
+    <div class="card shadow-sm mb-3">
+      <div class="card-header fw-semibold"><i class="fas fa-puzzle-piece me-1"></i><%= t.sup_on_equipment_title %></div>
+      <div class="card-body">
+        <% if (!uyumluSarf.length && !uyumluAksesuar.length) { %><p class="text-muted small mb-0"><%= t.sup_on_equipment_none %></p><% } %>
+        <ul class="mb-0 small">
+          <% uyumluSarf.forEach(s => { %><li><i class="fas fa-box-open text-muted me-1"></i><a href="/consumables/<%= s._id %>"><%= s.ad %></a> <span class="text-muted"><%= s.miktar %> <%= t['sup_unit_' + s.olcuBirimi] %></span><% if (s.uyariEsigi > 0 && s.miktar <= s.uyariEsigi) { %> <span class="badge bg-danger-subtle text-danger"><%= t.sup_warn_low %></span><% } %></li><% }) %>
+          <% uyumluAksesuar.forEach(a => { %><li><i class="fas fa-puzzle-piece text-muted me-1"></i><a href="/accessories/<%= a._id %>"><%= [a.ad, a.marka, a.model].filter(Boolean).join(' ') %></a></li><% }) %>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Ekipman özeti -->
+    <div class="card shadow-sm mb-3">
+      <div class="card-header fw-semibold"><i class="fas fa-chart-simple me-1"></i><%= t.stat_equip_title %></div>
+      <div class="card-body">
+        <div class="row text-center g-2">
+          <div class="col-6 col-md-3"><div class="fs-5 fw-bold"><%= ozet.bakimSayisi %></div><div class="small text-muted"><%= t.stat_maint_count %></div></div>
+          <div class="col-6 col-md-3"><div class="fs-5 fw-bold"><%= t.stat_days(ozet.bakimdaGun) %></div><div class="small text-muted"><%= t.stat_maint_days %></div></div>
+          <div class="col-6 col-md-3"><div class="fs-5 fw-bold"><%= ozet.uygunDegil %> / <%= ozet.garantiBakim %></div><div class="small text-muted"><%= t.stat_not_ok %> / <%= t.stat_warranty_maint %></div></div>
+          <div class="col-6 col-md-3"><div class="fs-5 fw-bold"><%= ozet.yasGun == null ? '—' : (ozet.yasGun >= 365 ? t.stat_years_days(Math.floor(ozet.yasGun / 365), ozet.yasGun % 365) : t.stat_days(ozet.yasGun)) %></div><div class="small text-muted"><%= t.stat_age %></div></div>
+        </div>
+      </div>
+    </div>
+
     <!-- Bakım takibi -->
     <%
       const acikBakim = bakimlar.find(b => b.durum === 'acik');
@@ -210,6 +236,7 @@
             <input type="text" name="yapan" maxlength="150" class="form-control form-control-sm" placeholder="<%= t.maint_by_hint %>">
           </div>
           <div class="col-md-3"><button class="btn btn-warning btn-sm w-100"><i class="fas fa-wrench me-1"></i><%= t.maint_open_btn %></button></div>
+          <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="garantiKapsaminda" value="1" id="garantiK"><label class="form-check-label small" for="garantiK"><%= t.maint_warranty %></label> <span class="form-text"><%= t.maint_warranty_hint %></span></div></div>
           <div class="col-12">
             <input type="text" name="not" maxlength="1000" class="form-control form-control-sm" placeholder="<%= t.maint_note %>">
           </div>
@@ -228,7 +255,7 @@
           <tbody>
           <% gecmis.forEach(b => { %>
             <tr>
-              <td><%= t['maint_type_' + b.tur] %><% if (b.not) { %><div class="text-muted" style="white-space:pre-line"><%= b.not %></div><% } %></td>
+              <td><%= t['maint_type_' + b.tur] %><% if (b.garantiKapsaminda) { %> <span class="badge bg-info-subtle text-info"><%= t.maint_warranty_badge %></span><% } %><% if (b.not) { %><div class="text-muted" style="white-space:pre-line"><%= b.not %></div><% } %></td>
               <td><%= gun(b.acilisTarihi) %></td>
               <td><%= gun(b.kapanisTarihi) %></td>
               <td><%= b.yapan || '—' %></td>
@@ -323,7 +350,7 @@
       const rows = [
         [t.equip_tkys_acquisition, k.edinmeSekli ? t['equip_tkys_acq_' + k.edinmeSekli] : ''],
         [t.equip_field_purchase_date, demirbase.satinaAlimTarihi ? dt(demirbase.satinaAlimTarihi) : ''],
-        [t.equip_field_warranty, demirbase.garantiBitis ? dt(demirbase.garantiBitis) : ''],
+        [t.equip_field_warranty, demirbase.garantiBitis ? dt(demirbase.garantiBitis) + ' ' + ((g) => g.durum === 'bitti' ? t.warranty_days_over(Math.abs(g.gun)) : t.warranty_days_left(g.gun))(garantiDurum(demirbase.garantiBitis)) : ''],
         [t.equip_field_price, f.tutar != null ? f.tutar.toLocaleString('tr-TR') + ' ' + (f.birim || 'TRY') : ''],
         [t.equip_price_try, f.tutarTL != null && f.birim !== 'TRY' ? f.tutarTL.toLocaleString('tr-TR') + ' ₺' : ''],
         [t.equip_price_eur, f.tutarEUR != null && f.birim !== 'EUR' ? f.tutarEUR.toLocaleString('tr-TR') + ' €' : ''],

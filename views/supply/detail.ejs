@@ -1,0 +1,106 @@
+<%
+  const gun = (x) => x ? new Date(x).toLocaleDateString('tr-TR') : '—';
+  const ekipAd = (e) => e ? ([e.ekipmanTipi && e.ekipmanTipi.altKategori, [e.marka, e.model].filter(Boolean).join(' ')].filter(Boolean).join(' - ') || e.barkod) : '';
+  const durumRenk = { aktif: 'success', hurda: 'danger', kayip: 'dark' };
+%>
+<%- include('../partials/header', { title: kayit.ad }) %>
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h4><i class="fas <%= icon %> me-2"></i><%= kayit.ad %>
+    <% if (!sarfMi) { %><span class="badge bg-<%= durumRenk[kayit.durum] %>-subtle text-<%= durumRenk[kayit.durum] %> fs-6"><%= t['sup_status_' + kayit.durum] %></span><% } %>
+    <% if (kayit.aktif === false) { %><span class="badge bg-secondary fs-6"><%= t.sup_inactive_badge %></span><% } %>
+  </h4>
+  <div class="d-flex gap-2">
+    <a href="<%= base %>/<%= kayit._id %>/edit" class="btn btn-sm btn-outline-primary"><i class="fas fa-pen me-1"></i><%= t.edit %></a>
+    <a href="<%= base %>" class="btn btn-sm btn-outline-secondary"><%= t.back %></a>
+  </div>
+</div>
+<%- include('../partials/alerts') %>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <% if (sarfMi) { %>
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <div class="d-flex align-items-baseline gap-2 flex-wrap">
+          <span class="display-6 fw-bold"><%= kayit.miktar %></span><span class="text-muted"><%= t['sup_unit_' + kayit.olcuBirimi] %></span>
+          <% if (uyari.dusuk) { %><span class="badge bg-danger-subtle text-danger"><%= t.sup_warn_low %> (<%= kayit.uyariEsigi %>)</span><% } %>
+          <% if (uyari.skt) { %><span class="badge bg-<%= uyari.skt === 'gecti' ? 'danger' : 'warning' %>-subtle text-<%= uyari.skt === 'gecti' ? 'danger' : 'warning' %>"><%= uyari.skt === 'gecti' ? t.sup_warn_skt_over : t.sup_warn_skt_soon %></span><% } %>
+          <% if (uyari.tett) { %><span class="badge bg-<%= uyari.tett === 'gecti' ? 'danger' : 'warning' %>-subtle text-<%= uyari.tett === 'gecti' ? 'danger' : 'warning' %>"><%= uyari.tett === 'gecti' ? t.sup_warn_tett_over : t.sup_warn_tett_soon %></span><% } %>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+      <div class="card-header fw-semibold"><i class="fas fa-right-left me-1"></i><%= t.sup_stock_title %></div>
+      <div class="card-body">
+        <form method="post" action="<%= base %>/<%= kayit._id %>/stock" class="row g-2">
+          <div class="col-md-3"><label class="form-label small mb-0"><%= t.sup_stock_type %></label>
+            <select name="tur" class="form-select form-select-sm"><option value="giris"><%= t.sup_stock_in %></option><option value="cikis"><%= t.sup_stock_out %></option><option value="sayim"><%= t.sup_stock_count %></option></select></div>
+          <div class="col-md-3"><label class="form-label small mb-0"><%= t.sup_stock_amount %></label><input type="number" name="miktar" min="0" step="any" required class="form-control form-control-sm"></div>
+          <div class="col-md-3"><label class="form-label small mb-0"><%= t.sup_stock_to %></label><input type="text" name="teslimAlan" maxlength="150" class="form-control form-control-sm"></div>
+          <div class="col-md-3"><label class="form-label small mb-0"><%= t.sup_stock_note %></label><input type="text" name="aciklama" maxlength="500" class="form-control form-control-sm"></div>
+          <div class="col-12 d-flex justify-content-between align-items-center"><span class="form-text"><%= t.sup_stock_count_hint %></span><button class="btn btn-warning btn-sm"><%= t.sup_stock_btn %></button></div>
+        </form>
+        <h6 class="mt-3 mb-2 small text-muted"><%= t.sup_stock_history %></h6>
+        <% if (!hareketler.length) { %><p class="text-muted small mb-0"><%= t.sup_stock_none %></p><% } else { %>
+        <table class="table table-sm small align-middle mb-0">
+          <thead class="table-light"><tr><th></th><th><%= t.sup_stock_amount %></th><th><%= t.sup_stock_before %> → <%= t.sup_stock_after %></th><th><%= t.sup_stock_to %></th><th><%= t.sup_stock_note %></th></tr></thead>
+          <tbody>
+          <% hareketler.forEach(h => { %>
+            <tr><td class="text-nowrap"><%= gun(h.tarih) %> <span class="badge bg-<%= h.tur === 'giris' ? 'success' : (h.tur === 'cikis' ? 'danger' : 'info') %>-subtle text-<%= h.tur === 'giris' ? 'success' : (h.tur === 'cikis' ? 'danger' : 'info') %>"><%= t['sup_stock_' + (h.tur === 'giris' ? 'in' : (h.tur === 'cikis' ? 'out' : 'count'))] %></span></td>
+              <td><%= h.miktar %></td><td><%= h.onceki %> → <%= h.sonraki %></td><td><%= h.teslimAlan || '—' %></td><td><%= h.aciklama || '—' %></td></tr>
+          <% }) %>
+          </tbody>
+        </table>
+        <% } %>
+      </div>
+    </div>
+    <% } %>
+
+    <div class="card shadow-sm mb-3">
+      <div class="card-header fw-semibold"><i class="fas fa-link me-1"></i><%= t.sup_compat_title %></div>
+      <div class="card-body">
+        <% if (!kayit.ekipmanTipleri.length && !kayit.ekipmanlar.length) { %><p class="text-muted small mb-0"><%= t.sup_compat_none %></p><% } %>
+        <% if (kayit.ekipmanTipleri.length) { %>
+        <div class="small text-muted mb-1"><%= t.sup_compat_types %></div>
+        <div class="mb-3"><% kayit.ekipmanTipleri.forEach(x => { %><a href="/equipment?tip=<%= x._id %>" class="badge bg-primary-subtle text-primary text-decoration-none me-1"><%= [x.altKategori, x.tipNotu].filter(Boolean).join(' / ') %></a><% }) %></div>
+        <% } %>
+        <% if (kayit.ekipmanlar.length) { %>
+        <div class="small text-muted mb-1"><%= t.sup_compat_equip %></div>
+        <ul class="mb-0 small"><% kayit.ekipmanlar.forEach(e => { %><li><a href="/equipment/<%= e._id %>"><%= ekipAd(e) %></a> <code class="text-muted"><%= e.barkod %></code></li><% }) %></ul>
+        <% } %>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <div class="text-center mb-2" style="width:120px;margin:0 auto"><%- qr %></div>
+        <dl class="row mb-0 small">
+          <dt class="col-5 text-muted"><%= t.sup_field_barcode %></dt><dd class="col-7"><code><%= kayit.barkod %></code></dd>
+          <% if (sarfMi) { %>
+          <dt class="col-5 text-muted"><%= t.sup_field_category %></dt><dd class="col-7"><%= t['sup_cat_' + kayit.kategori] %></dd>
+          <% } else { %>
+          <% if (kayit.model) { %><dt class="col-5 text-muted"><%= t.sup_field_model %></dt><dd class="col-7"><%= kayit.model %></dd><% } %>
+          <% if (kayit.seriNo) { %><dt class="col-5 text-muted"><%= t.sup_field_serial %></dt><dd class="col-7"><%= kayit.seriNo %></dd><% } %>
+          <% } %>
+          <% if (kayit.marka) { %><dt class="col-5 text-muted"><%= t.sup_field_brand %></dt><dd class="col-7"><%= kayit.marka %></dd><% } %>
+          <dt class="col-5 text-muted"><%= t.sup_col_org %></dt><dd class="col-7"><%= kayit.orgId ? kayit.orgId.ad : '—' %></dd>
+          <dt class="col-5 text-muted"><%= t.sup_col_location %></dt><dd class="col-7"><% if (kayit.konumId) { %><a href="/depot/<%= kayit.konumId %>"><%= konumYol %></a><% } else { %>—<% } %></dd>
+          <% if (sarfMi) { %>
+          <% if (kayit.skt) { %><dt class="col-5 text-muted">SKT</dt><dd class="col-7"><%= gun(kayit.skt) %></dd><% } %>
+          <% if (kayit.tett) { %><dt class="col-5 text-muted">TETT</dt><dd class="col-7"><%= gun(kayit.tett) %></dd><% } %>
+          <% } %>
+          <% if (kayit.nfcId) { %><dt class="col-5 text-muted"><%= t.sup_field_nfc %></dt><dd class="col-7"><%= kayit.nfcId %></dd><% } %>
+          <% if (kayit.rfidEpc) { %><dt class="col-5 text-muted"><%= t.sup_field_rfid %></dt><dd class="col-7"><%= kayit.rfidEpc %></dd><% } %>
+          <% if (kayit.aciklama) { %><dt class="col-5 text-muted"><%= t.sup_field_note %></dt><dd class="col-7" style="white-space:pre-line"><%= kayit.aciklama %></dd><% } %>
+        </dl>
+      </div>
+    </div>
+    <form method="post" action="<%= base %>/<%= kayit._id %>/status" <% if (kayit.aktif !== false) { %>onsubmit="return confirm(<%- JSON.stringify(t.sup_passivate_confirm) %>)"<% } %>>
+      <button class="btn btn-sm btn-outline-<%= kayit.aktif === false ? 'success' : 'danger' %> w-100"><%= kayit.aktif === false ? t.sup_activate : t.sup_passivate %></button>
+    </form>
+  </div>
+</div>
+<%- include('../partials/footer') %>

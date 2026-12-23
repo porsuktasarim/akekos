@@ -8,6 +8,8 @@ const express   = require('express');
 const router    = express.Router();
 const Demirbase = require('../models/Demirbase');
 const Konum     = require('../models/Konum');
+const Sarf      = require('../models/Sarf');
+const Aksesuar  = require('../models/Aksesuar');
 
 const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -19,6 +21,10 @@ router.get('/:kod', async (req, res) => {
     if (d) return res.redirect(`/equipment/${d._id}`);
     const k = await Konum.findOne({ $or: [{ barkod: re }, { nfcId: re }, { rfidEpc: re }] }).select('_id').lean();
     if (k) return res.redirect(`/depot/${k._id}`);
+    const s = await Sarf.findOne({ $or: [{ barkod: re }, { nfcId: re }, { rfidEpc: re }] }).select('_id').lean();
+    if (s) return res.redirect(`/consumables/${s._id}`);
+    const a = await Aksesuar.findOne({ $or: [{ barkod: re }, { nfcId: re }, { rfidEpc: re }] }).select('_id').lean();
+    if (a) return res.redirect(`/accessories/${a._id}`);
     req.flash('hata', res.locals.t.scan_not_found(kod));
   } catch (e) {
     req.flash('hata', e.message);

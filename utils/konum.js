@@ -43,7 +43,7 @@ async function altAgacIdleri(id) {
 async function benzersizBarkod(prefix) {
   let b;
   do { b = generateBarcode(prefix); }
-  while (await Demirbase.exists({ barkod: b }) || await Konum.exists({ barkod: b }));
+  while (await Demirbase.exists({ barkod: b }) || await Konum.exists({ barkod: b }) || await require('../models/Sarf').exists({ barkod: b }) || await require('../models/Aksesuar').exists({ barkod: b }));
   return b;
 }
 

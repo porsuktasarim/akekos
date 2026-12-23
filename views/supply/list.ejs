@@ -1,0 +1,96 @@
+<%
+  const baslik = t[kind + '_title'];
+  const sorgu = (ek) => '?' + new URLSearchParams({ q: filtre.q || '', org: filtre.org || '', kategori: filtre.kategori || '', durum: filtre.durum || '', uyari: filtre.uyari || '', konum: filtre.konum || '', ...ek }).toString();
+%>
+<%- include('../partials/header', { title: baslik }) %>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4><i class="fas <%= icon %> me-2"></i><%= baslik %> <span class="text-muted fs-6">(<%= toplam %>)</span></h4>
+  <div class="d-flex gap-2">
+    <a href="/data/<%= sarfMi ? 'consumables' : 'accessories' %>/import" class="btn btn-outline-secondary btn-sm"><i class="fas fa-upload me-1"></i><%= t.data_import %></a>
+    <a href="/data/<%= sarfMi ? 'consumables' : 'accessories' %>/export.xlsx" class="btn btn-outline-secondary btn-sm"><i class="fas fa-download me-1"></i><%= t.data_export %></a>
+    <a href="<%= base %>/new" class="btn btn-primary btn-sm"><i class="fas fa-plus me-1"></i><%= t[kind + '_new'] %></a>
+  </div>
+</div>
+<%- include('../partials/alerts') %>
+
+<form method="get" class="row g-2 mb-3 align-items-center">
+  <div class="col-auto"><input type="text" name="q" value="<%= filtre.q || '' %>" class="form-control form-control-sm" placeholder="<%= t.sup_search %>"></div>
+  <div class="col-auto">
+    <select name="org" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="">— <%= t.sup_col_org %>: <%= t.sup_filter_all %> —</option>
+      <% orglar.forEach(o => { %><option value="<%= o._id %>" <%- filtre.org === String(o._id) ? 'selected' : '' %>><%= o.ad %></option><% }) %>
+    </select>
+  </div>
+  <% if (sarfMi) { %>
+  <div class="col-auto">
+    <select name="kategori" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="">— <%= t.sup_col_category %>: <%= t.sup_filter_all %> —</option>
+      <% Sarf.KATEGORILER.forEach(k => { %><option value="<%= k %>" <%- filtre.kategori === k ? 'selected' : '' %>><%= t['sup_cat_' + k] %></option><% }) %>
+    </select>
+  </div>
+  <div class="col-auto"><div class="form-check"><input class="form-check-input" type="checkbox" name="uyari" value="1" id="uyariF" <%- filtre.uyari === '1' ? 'checked' : '' %> onchange="this.form.submit()"><label class="form-check-label small" for="uyariF"><%= t.sup_filter_warn %></label></div></div>
+  <% } else { %>
+  <div class="col-auto">
+    <select name="durum" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="">— <%= t.sup_col_status %>: <%= t.sup_filter_all %> —</option>
+      <% Aksesuar.DURUMLAR.forEach(d => { %><option value="<%= d %>" <%- filtre.durum === d ? 'selected' : '' %>><%= t['sup_status_' + d] %></option><% }) %>
+    </select>
+  </div>
+  <% } %>
+  <% if (filtre.konum) { %><input type="hidden" name="konum" value="<%= filtre.konum %>"><% } %>
+  <div class="col-auto"><button class="btn btn-sm btn-outline-primary"><i class="fas fa-search"></i></button> <a href="<%= base %>" class="btn btn-outline-secondary btn-sm"><i class="fas fa-times"></i></a></div>
+</form>
+
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+  <thead class="table-light">
+    <tr>
+      <th><%= t.sup_col_name %></th>
+      <% if (sarfMi) { %><th><%= t.sup_col_category %></th><th class="text-end"><%= t.sup_col_stock %></th><th><%= t.sup_col_expiry %></th><% } else { %><th><%= t.sup_field_brand %> / <%= t.sup_field_model %></th><th><%= t.sup_col_status %></th><% } %>
+      <th><%= t.sup_col_org %></th><th><%= t.sup_col_location %></th>
+    </tr>
+  </thead>
+  <tbody>
+  <% if (!liste.length) { %><tr><td colspan="6" class="text-muted text-center py-4"><%= t[kind + '_none'] %></td></tr><% } %>
+  <% liste.forEach(x => { %>
+    <tr class="satir-link" data-href="<%= base %>/<%= x._id %>" style="cursor:pointer">
+      <td>
+        <a href="<%= base %>/<%= x._id %>" class="text-decoration-none fw-semibold"><%= x.ad %></a>
+        <% if (x.aktif === false) { %><span class="badge bg-secondary ms-1"><%= t.sup_inactive_badge %></span><% } %>
+        <div class="small text-muted"><code><%= x.barkod %></code></div>
+      </td>
+      <% if (sarfMi) { const u = x.uyari; %>
+      <td class="small"><%= t['sup_cat_' + x.kategori] %></td>
+      <td class="text-end text-nowrap"><strong><%= x.miktar %></strong> <span class="text-muted small"><%= t['sup_unit_' + x.olcuBirimi] %></span>
+        <% if (u.dusuk) { %><div><span class="badge bg-danger-subtle text-danger"><%= t.sup_warn_low %></span></div><% } %></td>
+      <td class="small">
+        <% if (x.skt) { %><div>SKT: <%= new Date(x.skt).toLocaleDateString('tr-TR') %> <% if (u.skt) { %><span class="badge bg-<%= u.skt === 'gecti' ? 'danger' : 'warning' %>-subtle text-<%= u.skt === 'gecti' ? 'danger' : 'warning' %>"><%= u.skt === 'gecti' ? t.sup_warn_skt_over : t.sup_warn_skt_soon %></span><% } %></div><% } %>
+        <% if (x.tett) { %><div>TETT: <%= new Date(x.tett).toLocaleDateString('tr-TR') %> <% if (u.tett) { %><span class="badge bg-<%= u.tett === 'gecti' ? 'danger' : 'warning' %>-subtle text-<%= u.tett === 'gecti' ? 'danger' : 'warning' %>"><%= u.tett === 'gecti' ? t.sup_warn_tett_over : t.sup_warn_tett_soon %></span><% } %></div><% } %>
+        <% if (!x.skt && !x.tett) { %>—<% } %>
+      </td>
+      <% } else { %>
+      <td class="small"><%= [x.marka, x.model].filter(Boolean).join(' / ') || '—' %></td>
+      <td><span class="badge bg-<%= x.durum === 'aktif' ? 'success' : (x.durum === 'hurda' ? 'danger' : 'dark') %>-subtle text-<%= x.durum === 'aktif' ? 'success' : (x.durum === 'hurda' ? 'danger' : 'dark') %>"><%= t['sup_status_' + x.durum] %></span></td>
+      <% } %>
+      <td class="small"><%= x.orgId ? x.orgId.ad : '—' %></td>
+      <td class="small"><%= x.konumYol || '—' %></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>
+
+<% if (toplamSayfa > 1) { %>
+<nav><ul class="pagination pagination-sm">
+  <% for (let i = 1; i <= toplamSayfa; i++) { %>
+  <li class="page-item <%- i === sayfa ? 'active' : '' %>"><a class="page-link" href="<%= sorgu({ sayfa: i }) %>"><%= i %></a></li>
+  <% } %>
+</ul></nav>
+<% } %>
+<script>
+document.querySelectorAll('tr.satir-link').forEach(tr => tr.addEventListener('click', e => {
+  if (e.target.closest('a, button, input, select, label, form')) return;
+  location.href = tr.dataset.href;
+}));
+</script>
+<%- include('../partials/footer') %>

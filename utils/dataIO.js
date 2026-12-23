@@ -17,6 +17,9 @@ const { bakimTarihleriniYenile } = require('./bakim');
 const AnaKategori  = require('../models/AnaKategori');
 const EkipmanTipi  = require('../models/EkipmanTipi');
 const Demirbase    = require('../models/Demirbase');
+const Sarf         = require('../models/Sarf');
+const SarfHareketi = require('../models/SarfHareketi');
+const Aksesuar     = require('../models/Aksesuar');
 const { generateBarcode, prefixOf } = require('./barcode');
 const { applyKur } = require('./tcmb');
 
@@ -33,6 +36,9 @@ const DURUM_OPTS  = () => ['aktif', 'bakimda', 'hurda', 'kayip', 'gorevde'].map(
 const KONUM_OPTS  = () => pairs(t.data_konum_opts);
 const PARA_OPTS   = () => pairs(t.data_para_opts);
 const BOOL_OPTS   = () => pairs(t.data_bool_opts);
+const SARF_KAT_OPTS  = () => Sarf.KATEGORILER.map(k => [k, t['sup_cat_' + k]]);
+const SARF_BIRIM_OPTS = () => Sarf.OLCU_BIRIMLERI.map(k => [k, t['sup_unit_' + k]]);
+const AKS_DURUM_OPTS = () => Aksesuar.DURUMLAR.map(k => [k, t['sup_status_' + k]]);
 const EDINME_OPTS = () => Demirbase.EDINME_SEKLI.map(k => [k, t['equip_tkys_acq_' + k]]);
 const IL_OPTS     = () => Object.keys(Organization.IL_KODLARI).map(i => [i, i]);
 const OZELLIK_TIPLERI = ['text', 'number', 'boolean', 'select', 'date'];
@@ -82,8 +88,20 @@ STRUCTURE.locations = { sheet: 'konumlar', listUrl: '/depot', fields: [
 ] };
 STRUCTURE.maintenance = { sheet: 'bakimKayitlari', listUrl: '/equipment', fields: [
   ['barkod', 'Y', 'text'], ['tur', 'Y', 'enum', BAKIM_TUR_OPTS], ['acilisTarihi', 'Y', 'date'], ['kapanisTarihi', 'Y', 'date'],
-  ['yapan', 'N', 'text'], ['sonuc', 'N', 'enum', BAKIM_SONUC_OPTS], ['not', 'N', 'text'],
+  ['yapan', 'N', 'text'], ['sonuc', 'N', 'enum', BAKIM_SONUC_OPTS], ['garantiKapsaminda', 'N', 'bool', BOOL_OPTS], ['not', 'N', 'text'],
   ['tipAdi', 'X', 'text'], ['marka', 'X', 'text'], ['model', 'X', 'text'], ['belge', 'X', 'text'], ['olusturma', 'X', 'date'],
+] };
+
+STRUCTURE.consumables = { sheet: 'sarflar', listUrl: '/consumables', fields: [
+  ['barkod', 'N', 'text'], ['ad', 'C', 'text'], ['kategori', 'C', 'enum', SARF_KAT_OPTS], ['olcuBirimi', 'N', 'enum', SARF_BIRIM_OPTS],
+  ['birim', 'C', 'text'], ['konum', 'N', 'text'], ['miktar', 'N', 'number'], ['uyariEsigi', 'N', 'number'],
+  ['skt', 'N', 'date'], ['tett', 'N', 'date'], ['marka', 'N', 'text'], ['tipler', 'N', 'text'], ['ekipmanlar', 'N', 'text'],
+  ['aciklama', 'N', 'text'], ['nfcId', 'N', 'text'], ['rfidEpc', 'N', 'text'], ['aktif', 'N', 'bool', BOOL_OPTS], ['yol', 'X', 'text'],
+] };
+STRUCTURE.accessories = { sheet: 'aksesuarlar', listUrl: '/accessories', fields: [
+  ['barkod', 'N', 'text'], ['ad', 'C', 'text'], ['marka', 'N', 'text'], ['model', 'N', 'text'], ['seriNo', 'N', 'text'],
+  ['durum', 'N', 'enum', AKS_DURUM_OPTS], ['birim', 'C', 'text'], ['konum', 'N', 'text'], ['tipler', 'N', 'text'], ['ekipmanlar', 'N', 'text'],
+  ['aciklama', 'N', 'text'], ['nfcId', 'N', 'text'], ['rfidEpc', 'N', 'text'], ['aktif', 'N', 'bool', BOOL_OPTS], ['yol', 'X', 'text'],
 ] };
 
 const ENTITIES = {};
@@ -98,7 +116,7 @@ for (const [id, st] of Object.entries(STRUCTURE)) {
   };
 }
 
-const ORDER = ['organization', 'categories', 'types', 'locations', 'equipment', 'maintenance'];
+const ORDER = ['organization', 'categories', 'types', 'locations', 'equipment', 'maintenance', 'consumables', 'accessories'];
 const REQ_LABEL = t.data_req_label;
 
 function optionsOf(f) {
@@ -659,13 +677,126 @@ async function processMaintenance(vals, ctx, commit) {
   if (has(vals, 'yapan')) k.yapan = vals.yapan; else if (vals.yapan === CLEAR) k.yapan = '';
   if (has(vals, 'sonuc')) k.sonuc = vals.sonuc; else if (vals.sonuc === CLEAR) k.sonuc = '';
   if (has(vals, 'not')) k.not = vals.not; else if (vals.not === CLEAR) k.not = '';
+  if (typeof vals.garantiKapsaminda === 'boolean') k.garantiKapsaminda = vals.garantiKapsaminda;
   if (!k.sonuc) k.sonuc = 'uygun';
   await k.save();
   await bakimTarihleriniYenile(d._id);
   return { action, label };
 }
 
-const PROCESSORS = { organization: processOrganization, categories: processCategory, types: processType, locations: processLocation, equipment: processEquipment, maintenance: processMaintenance };
+// ── Sarf ve Aksesuar ────────────────────────────────────────────────────────
+const kodlar = v => String(v).split(/[\n;,]+/).map(x => x.trim()).filter(Boolean);
+async function barkodKullanimda(b) {
+  return !!(await Demirbase.exists({ barkod: b }) || await Konum.exists({ barkod: b }) || await Sarf.exists({ barkod: b }) || await Aksesuar.exists({ barkod: b }));
+}
+
+// Ortak bağlar: birim, konum, uyumlu ekipman tipleri (slug) ve ekipmanlar (barkod)
+async function malzemeBaglari(vals, ctx, commit) {
+  let org = null, konumRef = null, tipIds, ekipIds;
+  if (has(vals, 'birim')) {
+    org = await findOrgRef(vals.birim, ctx, ['ake', 'alt_birim']);
+    if (!org) throw new Error(t.data_err.unit_none(vals.birim));
+    if (org._pending && commit) throw new Error(t.data_err.unit_pending(vals.birim));
+  }
+  if (has(vals, 'konum')) {
+    konumRef = await findKonumRef(vals.konum, ctx);
+    if (!konumRef) throw new Error(t.data_err.konum_none(vals.konum));
+    if (konumRef._pending && commit) throw new Error(t.data_err.konum_none(vals.konum));
+    if (konumRef.aktif === false) throw new Error(t.depot_flash_target_bad);
+  }
+  if (vals.tipler === CLEAR) tipIds = [];
+  else if (has(vals, 'tipler')) {
+    tipIds = [];
+    for (const slug of kodlar(vals.tipler)) {
+      const tip = await EkipmanTipi.findOne({ slug }).select('_id');
+      if (tip) tipIds.push(tip._id);
+      else if (!(!commit && ctx.pendingType.includes(slug))) throw new Error(t.data_err.type_none(slug));
+    }
+  }
+  if (vals.ekipmanlar === CLEAR) ekipIds = [];
+  else if (has(vals, 'ekipmanlar')) {
+    ekipIds = [];
+    for (const kod of kodlar(vals.ekipmanlar)) {
+      const d = await Demirbase.findOne({ barkod: kod }).select('_id');
+      if (d) ekipIds.push(d._id);
+      else if (!ctx.barkodlar.has(kod)) throw new Error(t.data_err.equip_none(kod));
+    }
+  }
+  return { org, konumRef, tipIds, ekipIds };
+}
+
+function malzemeUygula(doc, vals, b) {
+  if (b.org) doc.orgId = b.org._id;
+  if (b.konumRef) doc.konumId = b.konumRef._id; else if (vals.konum === CLEAR) doc.konumId = null;
+  if (b.tipIds) doc.ekipmanTipleri = b.tipIds;
+  if (b.ekipIds) doc.ekipmanlar = b.ekipIds;
+  for (const k of ['ad', 'marka', 'aciklama', 'nfcId', 'rfidEpc']) if (has(vals, k) || vals[k] === CLEAR) setIf(doc, vals, k);
+  if (typeof vals.aktif === 'boolean') doc.aktif = vals.aktif;
+}
+
+async function processConsumable(vals, ctx, commit) {
+  const b = await malzemeBaglari(vals, ctx, commit);
+  let doc = null;
+  if (has(vals, 'barkod')) doc = await Sarf.findOne({ barkod: vals.barkod });
+  if (!doc && has(vals, 'ad') && b.org && !b.org._pending) doc = await Sarf.findOne({ ad: nameRe(vals.ad), orgId: b.org._id });
+  const action = doc ? 'update' : 'create';
+  if (!doc) {
+    for (const k of ['ad', 'kategori', 'birim']) if (!has(vals, k)) throw new Error(t.data_err.required_new(k));
+    if (has(vals, 'barkod') && (await barkodKullanimda(vals.barkod) || ctx.barkodlar.has(vals.barkod))) throw new Error(t.data_err.barcode_dup(vals.barkod));
+  }
+  const kategori = has(vals, 'kategori') ? vals.kategori : doc.kategori;
+  const skt = vals.skt === CLEAR ? null : (vals.skt !== undefined ? vals.skt : (doc && doc.skt));
+  const tett = vals.tett === CLEAR ? null : (vals.tett !== undefined ? vals.tett : (doc && doc.tett));
+  if (Sarf.SKT_ZORUNLU.includes(kategori) && (!skt || !tett)) throw new Error(t.sup_err_skt_required);
+  for (const k of ['miktar', 'uyariEsigi']) if (typeof vals[k] === 'number' && vals[k] < 0) throw new Error(t.sup_err_number);
+  const label = `${(has(vals, 'ad') ? vals.ad : doc.ad)} (${t['sup_cat_' + kategori] || kategori})`;
+  if (!commit) { if (vals.barkod) ctx.barkodlar.add(vals.barkod); return { action, label }; }
+
+  if (!doc) doc = new Sarf({ barkod: has(vals, 'barkod') ? vals.barkod : await KONUM.benzersizBarkod(b.org ? b.org.slug : ''), ad: vals.ad, kategori, orgId: b.org._id });
+  ctx.barkodlar.add(doc.barkod);
+  const onceki = doc.isNew ? 0 : doc.miktar;
+  malzemeUygula(doc, vals, b);
+  if (has(vals, 'kategori')) doc.kategori = vals.kategori;
+  if (has(vals, 'olcuBirimi')) doc.olcuBirimi = vals.olcuBirimi;
+  if (typeof vals.uyariEsigi === 'number') doc.uyariEsigi = vals.uyariEsigi; else if (vals.uyariEsigi === CLEAR) doc.uyariEsigi = 0;
+  if (vals.skt !== undefined) doc.skt = skt; if (vals.tett !== undefined) doc.tett = tett;
+  if (typeof vals.miktar === 'number') doc.miktar = vals.miktar;
+  await doc.save();
+  if (doc.miktar !== onceki) {
+    await SarfHareketi.create({ sarf: doc._id, tur: action === 'create' ? 'giris' : 'sayim', miktar: doc.miktar, onceki, sonraki: doc.miktar, aciklama: t.data_title });
+  }
+  return { action, label: `${label} · ${doc.barkod}` };
+}
+
+async function processAccessory(vals, ctx, commit) {
+  const b = await malzemeBaglari(vals, ctx, commit);
+  let doc = null;
+  if (has(vals, 'barkod')) doc = await Aksesuar.findOne({ barkod: vals.barkod });
+  if (!doc && has(vals, 'ad') && b.org && !b.org._pending) {
+    const f = { ad: nameRe(vals.ad), orgId: b.org._id };
+    for (const k of ['marka', 'model', 'seriNo']) if (has(vals, k)) f[k] = k === 'seriNo' ? vals[k] : nameRe(vals[k]);
+    const list = await Aksesuar.find(f).limit(2);
+    if (list.length > 1) throw new Error(t.data_err.equip_multi);
+    doc = list[0] || null;
+  }
+  const action = doc ? 'update' : 'create';
+  if (!doc) {
+    for (const k of ['ad', 'birim']) if (!has(vals, k)) throw new Error(t.data_err.required_new(k));
+    if (has(vals, 'barkod') && (await barkodKullanimda(vals.barkod) || ctx.barkodlar.has(vals.barkod))) throw new Error(t.data_err.barcode_dup(vals.barkod));
+  }
+  const label = [has(vals, 'ad') ? vals.ad : doc.ad, val(vals, 'marka'), val(vals, 'model')].filter(Boolean).join(' ');
+  if (!commit) { if (vals.barkod) ctx.barkodlar.add(vals.barkod); return { action, label }; }
+
+  if (!doc) doc = new Aksesuar({ barkod: has(vals, 'barkod') ? vals.barkod : await KONUM.benzersizBarkod(b.org ? b.org.slug : ''), ad: vals.ad, orgId: b.org._id });
+  ctx.barkodlar.add(doc.barkod);
+  malzemeUygula(doc, vals, b);
+  for (const k of ['model', 'seriNo']) setIf(doc, vals, k);
+  if (has(vals, 'durum')) doc.durum = vals.durum; else if (vals.durum === CLEAR) doc.durum = 'aktif';
+  await doc.save();
+  return { action, label: `${label} · ${doc.barkod}` };
+}
+
+const PROCESSORS = { organization: processOrganization, categories: processCategory, types: processType, locations: processLocation, equipment: processEquipment, maintenance: processMaintenance, consumables: processConsumable, accessories: processAccessory };
 
 /**
  * parsed: readFile çıktısı. commit=false önizleme yapar, veritabanına yazmaz.
@@ -774,9 +905,26 @@ async function loadRows(id) {
       .sort({ kapanisTarihi: 1 }).lean();
     return list.filter(k => k.demirbas).map(k => ({
       barkod: k.demirbas.barkod, tur: k.tur, acilisTarihi: fmtDate(k.acilisTarihi), kapanisTarihi: fmtDate(k.kapanisTarihi),
-      yapan: k.yapan || '', sonuc: k.sonuc || '', not: k.not || '',
+      yapan: k.yapan || '', sonuc: k.sonuc || '', garantiKapsaminda: boolOut(k.garantiKapsaminda), not: k.not || '',
       tipAdi: k.demirbas.ekipmanTipi ? k.demirbas.ekipmanTipi.altKategori : '', marka: k.demirbas.marka || '', model: k.demirbas.model || '',
       belge: k.belge && k.belge.ad ? k.belge.ad : '', olusturma: fmtDate(k.createdAt) }));
+  }
+  if (id === 'consumables' || id === 'accessories') {
+    const Mod = id === 'consumables' ? Sarf : Aksesuar;
+    const [list, orglar, { map, yol }] = await Promise.all([
+      Mod.find().populate('ekipmanTipleri', 'slug').populate('ekipmanlar', 'barkod').sort('ad').lean(),
+      Organization.find().select('slug ad').lean(), KONUM.yolHaritasi(),
+    ]);
+    const orgMap = new Map(orglar.map(o => [String(o._id), o]));
+    return list.map(k => {
+      const o = orgMap.get(String(k.orgId)), kn = k.konumId ? map.get(String(k.konumId)) : null;
+      const ortak = { barkod: k.barkod || '', ad: k.ad, marka: k.marka || '', birim: o ? (o.slug || o.ad) : '', konum: kn ? (kn.barkod || kn.ad) : '',
+        tipler: (k.ekipmanTipleri || []).map(x => x.slug).filter(Boolean).join('; '), ekipmanlar: (k.ekipmanlar || []).map(x => x.barkod).join('; '),
+        aciklama: k.aciklama || '', nfcId: k.nfcId || '', rfidEpc: k.rfidEpc || '', aktif: boolOut(k.aktif !== false), yol: kn ? yol(kn) : '' };
+      return id === 'consumables'
+        ? { ...ortak, kategori: k.kategori, olcuBirimi: k.olcuBirimi, miktar: k.miktar, uyariEsigi: k.uyariEsigi, skt: fmtDate(k.skt), tett: fmtDate(k.tett) }
+        : { ...ortak, model: k.model || '', seriNo: k.seriNo || '', durum: k.durum };
+    });
   }
   throw new Error(t.data_err.unknown_module);
 }
@@ -879,7 +1027,7 @@ async function buildWorkbook(ids, rowsById, refs, withExportCols) {
     fields.forEach((f, j) => {
       let rng = listRange[listCols[`${id}.${f.key}`]];
       if (!rng && refs) {
-        const refKey = (id === 'types' && f.key === 'anaKategori') ? 'anaKategori' : ((id === 'equipment' || id === 'locations') && (f.key === 'ekipmanTipi' || f.key === 'birim')) ? f.key : null;
+        const refKey = (id === 'types' && f.key === 'anaKategori') ? 'anaKategori' : ((['equipment', 'locations', 'consumables', 'accessories'].includes(id)) && (f.key === 'ekipmanTipi' || f.key === 'birim')) ? f.key : null;
         if (refKey) rng = listRange[refKey];
       }
       if (!rng) return;

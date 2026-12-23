@@ -1,0 +1,84 @@
+<%
+  const tp = demirbase.ekipmanTipi || {};
+  const tipAdi = [tp.altKategori, tp.tipNotu].filter(Boolean).join(' / ');
+  const markaModel = [demirbase.marka, demirbase.model].filter(Boolean).join(' / ');
+  const baslik = [tipAdi, markaModel].filter(Boolean).join(' - ') || demirbase.barkod;
+  const dt = v => v ? new Date(v).toLocaleDateString('tr-TR') : '';
+  const k = demirbase.tkys || {};
+  const ana = demirbase.fotograflar[0] || null;
+  const ekFoto = demirbase.fotograflar.slice(1);
+  const g = demirbase.garantiBitis ? garantiDurum(demirbase.garantiBitis) : null;
+  const satirlar = [
+    [t.equip_field_barcode, demirbase.barkod],
+    [t.equip_type_field_name, tipAdi],
+    [t.equip_field_brand_model, markaModel],
+    [t.equip_field_serial, demirbase.seriNo],
+    [t.equip_field_status, t['equip_status_' + demirbase.durum] || demirbase.durum],
+    [t.equip_field_org, demirbase.orgId ? demirbase.orgId.ad : ''],
+    [t.equip_location_field, konumYol],
+    [t.equip_field_purchase_date, dt(demirbase.satinaAlimTarihi)],
+    [t.equip_field_warranty, g ? dt(demirbase.garantiBitis) + ' (' + (g.durum === 'bitti' ? t.warranty_days_over(Math.abs(g.gun)) : t.warranty_days_left(g.gun)) + ')' : ''],
+    [t.equip_tkys_tif_no, k.tifNo],
+    [t.equip_tkys_sicil_no, k.sicilNo],
+    [t.equip_field_last_maintenance, dt(demirbase.sonBakimTarihi)],
+    [t.equip_field_next_maintenance, dt(demirbase.sonraBakimTarihi)],
+  ].filter(r => r[1]);
+  const ekler = [
+    ...ekFoto.map(f => (t.kunye_photo_extra + (f.aciklama ? ': ' + f.aciklama : '') + ' (' + (t['equip_photo_type_' + f.tip] || f.tip) + ')')),
+    ...demirbase.belgeler.map(b => (t['equip_doc_type_' + b.tip] || b.tip) + ': ' + (b.ad || '')),
+  ];
+%><!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= baslik %> — <%= t.kunye_title %></title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <style>
+    @page { size: A4; margin: 12mm; }
+    body { background: #e9ecf1; }
+    .sayfa { width: 210mm; min-height: 297mm; margin: 8px auto; background: #fff; padding: 12mm; box-shadow: 0 0 6px rgba(0,0,0,.2); font-size: 10pt; }
+    .gorsel { width: 70mm; height: 70mm; border: 1px solid #bbb; display: flex; align-items: center; justify-content: center; overflow: hidden; flex: none; color: #888; }
+    .gorsel img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .qr { width: 26mm; height: 26mm; } .qr svg { width: 100%; height: 100%; }
+    table.bilgi td { padding: 2px 6px; vertical-align: top; } table.bilgi td:first-child { width: 38%; color: #555; }
+    h1 { font-size: 16pt; } h2 { font-size: 11pt; border-bottom: 1px solid #999; padding-bottom: 2px; margin: 10px 0 6px; }
+    @media print { body { background: #fff; } .sayfa { box-shadow: none; margin: 0; padding: 0; width: auto; min-height: 0; } .no-print { display: none !important; } }
+  </style>
+</head>
+<body>
+<div class="no-print text-center py-2">
+  <button class="btn btn-primary btn-sm" onclick="window.print()"><i class="fas fa-print me-1"></i><%= t.kunye_print_btn %></button>
+  <a href="javascript:history.back()" class="btn btn-outline-secondary btn-sm"><%= t.back %></a>
+</div>
+<div class="sayfa">
+  <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
+    <div><div class="text-muted small"><%= t.kunye_title %></div><h1 class="mb-0"><%= baslik %></h1></div>
+    <div class="qr"><%- qr %></div>
+  </div>
+  <div class="d-flex gap-3 mb-2">
+    <div class="gorsel">
+      <% if (ana) { %><img src="/equipment/<%= demirbase._id %>/photos/<%= ana._id %>/file" alt=""><% } else { %><span><%= t.kunye_no_image %></span><% } %>
+    </div>
+    <div class="flex-grow-1">
+      <h2 class="mt-0"><%= t.kunye_section_info %></h2>
+      <table class="bilgi w-100"><tbody>
+        <% satirlar.forEach(r => { %><tr><td><%= r[0] %></td><td><%= r[1] %></td></tr><% }) %>
+      </tbody></table>
+    </div>
+  </div>
+  <% if (demirbase.ozellikler && demirbase.ozellikler.length) { %>
+  <h2><%= t.kunye_section_props %></h2>
+  <table class="bilgi w-100"><tbody>
+    <% demirbase.ozellikler.filter(o => o.deger !== '' && o.deger != null).forEach(o => { %><tr><td><%= o.ad %></td><td><%= o.deger %> <%= o.birim || '' %></td></tr><% }) %>
+  </tbody></table>
+  <% } %>
+  <% if (demirbase.notlar) { %><h2><%= t.equip_field_notes %></h2><div style="white-space:pre-line"><%= demirbase.notlar %></div><% } %>
+  <h2><%= t.kunye_section_attach %></h2>
+  <% if (!ekler.length) { %><div class="text-muted"><%= t.kunye_attach_none %></div><% } else { %>
+  <ul class="mb-0"><% ekler.forEach(e => { %><li><%= e %></li><% }) %></ul>
+  <% } %>
+  <div class="text-muted small mt-4"><%= t.kunye_footer(new Date().toLocaleDateString('tr-TR')) %></div>
+</div>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<%
+  const duzenle = !!kayit;
+  const baslik = duzenle ? t[kind + '_edit'] : t[kind + '_new'];
+  const v = (k, d = '') => duzenle && kayit[k] != null ? kayit[k] : d;
+  const tarihV = (k) => duzenle && kayit[k] ? new Date(kayit[k]).toISOString().slice(0, 10) : '';
+  const secili = (duzenle ? (kayit.ekipmanTipleri || []) : []).map(String);
+%>
+<%- include('../partials/header', { title: baslik }) %>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4><i class="fas <%= icon %> me-2"></i><%= baslik %></h4>
+  <a href="<%= duzenle ? base + '/' + kayit._id : base %>" class="btn btn-sm btn-outline-secondary"><%= t.back %></a>
+</div>
+<%- include('../partials/alerts') %>
+
+<form method="post" action="<%= duzenle ? base + '/' + kayit._id + '?_method=PUT' : base %>" class="card shadow-sm">
+  <div class="card-body row g-3">
+    <div class="col-md-6"><label class="form-label"><%= t.sup_field_name %></label><input type="text" name="ad" class="form-control" maxlength="200" required value="<%= v('ad') %>"></div>
+    <% if (sarfMi) { %>
+    <div class="col-md-3"><label class="form-label"><%= t.sup_field_category %></label>
+      <select name="kategori" id="kategori" class="form-select" required>
+        <option value="">—</option>
+        <% Sarf.KATEGORILER.forEach(k => { %><option value="<%= k %>" <%- v('kategori') === k ? 'selected' : '' %>><%= t['sup_cat_' + k] %></option><% }) %>
+      </select></div>
+    <div class="col-md-3"><label class="form-label"><%= t.sup_field_unit %></label>
+      <select name="olcuBirimi" class="form-select">
+        <% Sarf.OLCU_BIRIMLERI.forEach(u => { %><option value="<%= u %>" <%- v('olcuBirimi', 'adet') === u ? 'selected' : '' %>><%= t['sup_unit_' + u] %></option><% }) %>
+      </select></div>
+    <% } else { %>
+    <div class="col-md-3"><label class="form-label"><%= t.sup_field_model %></label><input type="text" name="model" class="form-control" maxlength="100" value="<%= v('model') %>"></div>
+    <div class="col-md-3"><label class="form-label"><%= t.sup_field_serial %></label><input type="text" name="seriNo" class="form-control" maxlength="100" value="<%= v('seriNo') %>"></div>
+    <% } %>
+    <div class="col-md-4"><label class="form-label"><%= t.sup_field_brand %></label><input type="text" name="marka" class="form-control" maxlength="100" value="<%= v('marka') %>"></div>
+    <div class="col-md-4"><label class="form-label"><%= t.sup_field_org %></label>
+      <select name="orgId" class="form-select" required>
+        <option value="">—</option>
+        <% orglar.forEach(o => { %><option value="<%= o._id %>" <%- String(v('orgId')) === String(o._id) ? 'selected' : '' %>><%= o.ad %></option><% }) %>
+      </select></div>
+    <div class="col-md-4"><label class="form-label"><%= t.sup_field_location %></label>
+      <select name="konumId" class="form-select">
+        <option value=""><%= t.sup_field_none %></option>
+        <% konumlar.forEach(k => { %><option value="<%= k._id %>" <%- String(v('konumId')) === String(k._id) ? 'selected' : '' %>><%= k.yol %></option><% }) %>
+      </select></div>
+
+    <% if (sarfMi) { %>
+    <% if (!duzenle) { %><div class="col-md-3"><label class="form-label"><%= t.sup_field_quantity %></label><input type="number" name="miktar" min="0" step="any" class="form-control" value="0"><div class="form-text"><%= t.sup_field_quantity_hint %></div></div><% } %>
+    <div class="col-md-3"><label class="form-label"><%= t.sup_field_threshold %></label><input type="number" name="uyariEsigi" min="0" step="any" class="form-control" value="<%= v('uyariEsigi', 0) %>"><div class="form-text"><%= t.sup_field_threshold_hint %></div></div>
+    <div class="col-md-3"><label class="form-label"><%= t.sup_field_skt %></label><input type="date" name="skt" class="form-control" value="<%= tarihV('skt') %>"></div>
+    <div class="col-md-3"><label class="form-label"><%= t.sup_field_tett %></label><input type="date" name="tett" class="form-control" value="<%= tarihV('tett') %>"></div>
+    <div class="col-12 form-text mt-0"><%= t.sup_field_skt_hint %></div>
+    <% } else { %>
+    <div class="col-md-3"><label class="form-label"><%= t.sup_field_status %></label>
+      <select name="durum" class="form-select">
+        <% Aksesuar.DURUMLAR.forEach(d => { %><option value="<%= d %>" <%- v('durum', 'aktif') === d ? 'selected' : '' %>><%= t['sup_status_' + d] %></option><% }) %>
+      </select></div>
+    <% } %>
+
+    <div class="col-md-6"><label class="form-label"><%= t.sup_field_types %></label>
+      <select name="ekipmanTipleri" multiple size="8" class="form-select">
+        <% tipler.forEach(x => { %><option value="<%= x._id %>" <%- secili.includes(String(x._id)) ? 'selected' : '' %>><%= [x.altKategori, x.tipNotu].filter(Boolean).join(' / ') %></option><% }) %>
+      </select><div class="form-text"><%= t.sup_field_types_hint %></div></div>
+    <div class="col-md-6"><label class="form-label"><%= t.sup_field_equip %></label>
+      <textarea name="ekipmanKodlari" rows="7" class="form-control font-monospace"><%= kodlar %></textarea><div class="form-text"><%= t.sup_field_equip_hint %></div></div>
+
+    <div class="col-md-4"><label class="form-label"><%= t.sup_field_nfc %></label><input type="text" name="nfcId" class="form-control" maxlength="100" value="<%= v('nfcId') %>"></div>
+    <div class="col-md-4"><label class="form-label"><%= t.sup_field_rfid %></label><input type="text" name="rfidEpc" class="form-control" maxlength="100" value="<%= v('rfidEpc') %>"></div>
+    <div class="col-12"><label class="form-label"><%= t.sup_field_note %></label><textarea name="aciklama" rows="2" class="form-control" maxlength="1000"><%= v('aciklama') %></textarea></div>
+    <div class="col-12"><button class="btn btn-primary"><i class="fas fa-save me-1"></i><%= t.save %></button></div>
+  </div>
+</form>
+<% if (sarfMi) { %>
+<script>
+const sktZorunlu = <%- JSON.stringify(Sarf.SKT_ZORUNLU) %>;
+const kat = document.getElementById('kategori');
+const sktGuncelle = () => document.querySelectorAll('input[name=skt], input[name=tett]').forEach(i => { i.required = sktZorunlu.includes(kat.value); });
+kat.addEventListener('change', sktGuncelle); sktGuncelle();
+</script>
+<% } %>
+<%- include('../partials/footer') %>

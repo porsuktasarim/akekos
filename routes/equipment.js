@@ -232,7 +232,7 @@ function tkysFromBody(body) {
 // Liste
 router.get('/', async (req, res) => {
   try {
-    const { org, tip, durum, tkys, bakim, konum, sayfa = 1 } = req.query;
+    const { org, tip, durum, tkys, bakim, konum, garanti, sayfa = 1 } = req.query;
     const filtre = {};
     if (org)   filtre.orgId = org;
     if (tip)   filtre.ekipmanTipi = tip;
@@ -242,6 +242,7 @@ router.get('/', async (req, res) => {
     if (bakim === 'gecikmis')  filtre.sonraBakimTarihi = { $lt: new Date() };
     if (bakim === 'yaklasan')  filtre.sonraBakimTarihi = { $gte: new Date(), $lte: new Date(Date.now() + 30 * 86400000) };
     if (tkys === 'var') filtre['tkys.tifNo'] = { $nin: ['', null] };
+    { const gf = GARANTI.garantiFiltre(garanti); if (gf) Object.assign(filtre, gf); }
 
     const limit = 25;
     const skip  = (parseInt(sayfa) - 1) * limit;
@@ -371,6 +372,22 @@ router.get('/:id/label', async (req, res) => {
   }
 });
 
+// A4 künye — tek sayfa yazdırılabilir özet (ana görsel + bilgiler; diğer dosyalar "Ekler" listesinde)
+router.get('/:id/kunye', async (req, res) => {
+  try {
+    const d = await Demirbase.findById(req.params.id)
+      .populate({ path: 'ekipmanTipi', populate: { path: 'anaKategori', select: 'ad' } })
+      .populate('orgId', 'ad slug').lean();
+    if (!d) { req.flash('hata', res.locals.t.equip_flash_not_found); return res.redirect('/equipment'); }
+    anaFotoAyarla(d);
+    d.belgeler = (d.belgeler || []).filter(f => f.aktif !== false);
+    res.render('equipment/kunye', {
+      demirbase: d, qr: await qrSvg(d.barkod), garantiDurum: GARANTI.garantiDurum,
+      konumYol: d.konumId ? await KONUM.yolOf(d.konumId) : '',
+    });
+  } catch (e) { req.flash('hata', e.message); res.redirect('/equipment'); }
+});
+
 // QR (SVG) — indirilebilir
 router.get('/:id/qr.svg', async (req, res) => {
   try {
@@ -485,6 +502,10 @@ router.post('/:id/docs/:did/remove', async (req, res) => {
 // ── Bakım takibi ───────────────────────────────────────────────────────────
 const tarihAl = (v) => { const d = v ? new Date(v) : null; return d && !isNaN(d) ? d : null; };
 const { bakimTarihleriniYenile } = require('../utils/bakim');
+const GARANTI = require('../utils/garanti');
+const Sarf = require('../models/Sarf');
+const Aksesuar = require('../models/Aksesuar');
+const ISTATISTIK = require('../utils/istatistik');
 
 // Bakım aç: ekipman "Bakımda" olur
 router.post('/:id/maintenance', async (req, res) => {
@@ -500,6 +521,7 @@ router.post('/:id/maintenance', async (req, res) => {
       acilisTarihi: tarihAl(req.body.acilisTarihi) || new Date(),
       yapan: (req.body.yapan || '').trim().slice(0, 150),
       not: (req.body.not || '').trim().slice(0, 1000),
+      garantiKapsaminda: req.body.garantiKapsaminda === '1',
       oncekiDurum: d.durum === 'bakimda' ? 'aktif' : d.durum,
     });
     d.durum = 'bakimda';
@@ -603,7 +625,12 @@ router.get('/:id', async (req, res) => {
     const konumYol = d.konumId ? await KONUM.yolOf(d.konumId) : '';
     const konumHareketleri = await KonumHareketi.find({ ekipman: d._id }).sort({ tarih: -1 }).limit(20).lean();
     const konumlar = await KONUM.seciliListe();
-    res.render('equipment/detail', { konumYol, konumHareketleri, konumlar, bakimlar, demirbase: d, qr: await qrSvg(d.barkod) });
+    const uyumluFiltre = { aktif: { $ne: false }, $or: [{ ekipmanTipleri: d.ekipmanTipi && d.ekipmanTipi._id }, { ekipmanlar: d._id }] };
+    const [uyumluSarf, uyumluAksesuar] = await Promise.all([
+      Sarf.find(uyumluFiltre).select('ad miktar olcuBirimi uyariEsigi skt tett').sort('ad').lean(),
+      Aksesuar.find(uyumluFiltre).select('ad marka model durum').sort('ad').lean(),
+    ]);
+    res.render('equipment/detail', { uyumluSarf, uyumluAksesuar, ozet: ISTATISTIK.ekipmanOzet(d, bakimlar), garantiDurum: GARANTI.garantiDurum, konumYol, konumHareketleri, konumlar, bakimlar, demirbase: d, qr: await qrSvg(d.barkod) });
   } catch (e) {
     req.flash('hata', e.message);
     res.redirect('/equipment');
