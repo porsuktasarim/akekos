@@ -14,6 +14,7 @@ const AnaKategori  = require('../models/AnaKategori');
 const EkipmanTipi  = require('../models/EkipmanTipi');
 const Demirbase    = require('../models/Demirbase');
 const { generateBarcode } = require('./barcode');
+const { applyKur } = require('./tcmb');
 
 const t = require('../lang/tr');
 
@@ -60,6 +61,7 @@ const STRUCTURE = {
     ['tifNo', 'N', 'text'], ['tifTarih', 'N', 'date'], ['sicilNo', 'N', 'text'], ['teslimAlan', 'N', 'text'],
     ['zimmetBelgeNo', 'N', 'text'], ['zimmetTarih', 'N', 'date'],
     ['ozellikler', 'N', 'text'], ['notlar', 'N', 'text'], ['tkysDurum', 'X', 'text'],
+    ['fiyatTL', 'X', 'number'], ['fiyatEUR', 'X', 'number'], ['fiyatUSD', 'X', 'number'], ['tcmbKurTarih', 'X', 'date'],
     ['anaKategoriAdi', 'X', 'text'], ['tipAdi', 'X', 'text'], ['birimAdi', 'X', 'text'],
     ['sonraBakimTarihi', 'X', 'date'], ['olusturma', 'X', 'date'], ['guncelleme', 'X', 'date'],
   ] },
@@ -525,6 +527,8 @@ async function processEquipment(vals, ctx, commit) {
   for (const k of ['tifTarih', 'zimmetTarih']) setIf(doc, vals, k, 'tkys.' + k, undefined);
   if (has(vals, 'fiyatTutar') && !doc.fiyat.birim) doc.set('fiyat.birim', 'TRY');
   if (ozellikler) doc.ozellikler = ozellikler;
+  const kur = await applyKur(doc.fiyat, doc.satinaAlimTarihi);
+  doc.set('fiyat', kur.fiyat);
   if (vals.sonBakimTarihi !== undefined) await doc.bakimHesapla();
   await doc.save();
   return { action, label: `${label} · ${doc.barkod}` };
@@ -611,6 +615,7 @@ async function loadRows(id) {
         sicilNo: k.sicilNo || '', teslimAlan: k.teslimAlan || '',
         zimmetBelgeNo: k.zimmetBelgeNo || '', zimmetTarih: fmtDate(k.zimmetTarih),
         ozellikler: formatOzellikler(d.ozellikler), notlar: d.notlar || '',
+        fiyatTL: f.tutarTL ?? '', fiyatEUR: f.tutarEUR ?? '', fiyatUSD: f.tutarUSD ?? '', tcmbKurTarih: fmtDate(f.tcmbKurTarih),
         tkysDurum: k.tifNo && String(k.tifNo).trim() ? t.equip_tkys_registered : t.equip_tkys_not_registered,
         anaKategoriAdi: d.ekipmanTipi && d.ekipmanTipi.anaKategori ? d.ekipmanTipi.anaKategori.ad : '',
         tipAdi: d.ekipmanTipi ? d.ekipmanTipi.altKategori : '', birimAdi: d.orgId ? d.orgId.ad : '',

@@ -4,6 +4,7 @@
   <div class="d-flex gap-2">
     <a href="/data/equipment/import" class="btn btn-outline-secondary btn-sm"><i class="fas fa-upload me-1"></i><%= t.data_import %></a>
     <a href="/data/equipment/export.xlsx" class="btn btn-outline-secondary btn-sm"><i class="fas fa-download me-1"></i><%= t.data_export %></a>
+    <form method="post" action="/equipment/recalc-kur" class="d-inline"><button class="btn btn-outline-secondary btn-sm" title="<%= t.kur_recalc_title %>"><i class="fas fa-coins me-1"></i><%= t.kur_recalc_button %></button></form>
     <a href="/equipment/new" class="btn btn-primary btn-sm">
       <i class="fas fa-plus me-1"></i><%= t.new_record %>
     </a>

@@ -25,6 +25,7 @@ Yerelde: `npm install && npm start` (MONGO_URI verilmezse `mongodb://127.0.0.1:2
 | Ekipman Tipleri | Ana kategori → tip; sistem kodu (`slug`), özellik şablonu, bakım periyodu |
 | Ekipman Envanteri | Demirbaş kaydı: barkod (`AKE-YYYYMMDD-XXXXX`), NFC/RFID, durum, INSARAG listesi, fiyat |
 | Edinme ve TKYS | Edinme şekli, fatura (KDV dahil fiyat), **TİF no/tarihi, sicil no, teslim alan, zimmet** |
+| Kur çevrimi | Fiyat TL/EUR/USD olarak, fatura (yoksa edinme) tarihindeki TCMB döviz alış kuruyla hesaplanır; hafta sonu/tatilde önceki yayın gününe gidilir. Ekipman listesindeki *Kurları Hesapla* düğmesi eski kayıtları toplu hesaplar |
 | Toplu Veri Aktarımı | Excel/CSV/JSON içe ve dışa aktarım; önizleme → onay; boş hücre değeri korur, `-` siler |
 
 ### TKYS kuralı

@@ -4,6 +4,7 @@ const router     = express.Router();
 const AnaKategori  = require('../models/AnaKategori');
 const EkipmanTipi  = require('../models/EkipmanTipi');
 const Demirbase    = require('../models/Demirbase');
+const { applyKur } = require('../utils/tcmb');
 const Organization = require('../models/Organization');
 const { generateBarcode } = require('../utils/barcode');
 
@@ -276,7 +277,8 @@ router.post('/', async (req, res) => {
       });
     }
 
-    const fiyat = fiyatFromBody(req.body);
+    const kur   = await applyKur(fiyatFromBody(req.body), satinaAlimTarihi ? new Date(satinaAlimTarihi) : null);
+    const fiyat = kur.fiyat;
     const tkys  = tkysFromBody(req.body);
 
     await Demirbase.create({
@@ -290,6 +292,7 @@ router.post('/', async (req, res) => {
       fiyat, tkys,
     });
 
+    if (kur.hata) req.flash('hata', kur.hata);
     req.flash('basarili', t.equip_flash_created(barkod));
     res.redirect('/equipment');
   } catch (e) {
@@ -351,7 +354,8 @@ router.put('/:id', async (req, res) => {
       });
     }
 
-    const fiyat = fiyatFromBody(req.body);
+    const kur   = await applyKur(fiyatFromBody(req.body), satinaAlimTarihi ? new Date(satinaAlimTarihi) : null);
+    const fiyat = kur.fiyat;
     const tkys  = tkysFromBody(req.body);
 
     const d = await Demirbase.findByIdAndUpdate(req.params.id, {
@@ -365,12 +369,31 @@ router.put('/:id', async (req, res) => {
       fiyat, tkys,
     }, { new: true });
 
+    if (kur.hata) req.flash('hata', kur.hata);
     req.flash('basarili', t.equip_flash_updated(d.barkod));
     res.redirect(`/equipment/${req.params.id}`);
   } catch (e) {
     req.flash('hata', t.equip_flash_update_err + e.message);
     res.redirect(`/equipment/${req.params.id}/edit`);
   }
+});
+
+// Fiyatı olup TCMB karşılıkları hesaplanmamış kayıtları toplu hesapla
+router.post('/recalc-kur', async (req, res) => {
+  const t = res.locals.t;
+  let ok = 0, fail = 0, ilkHata = '';
+  try {
+    const list = await Demirbase.find({ 'fiyat.tutar': { $ne: null }, $or: [{ 'fiyat.tutarTL': null }, { 'fiyat.tutarTL': { $exists: false } }] });
+    for (const d of list) {
+      const kur = await applyKur(d.fiyat, d.satinaAlimTarihi);
+      if (kur.hata) { fail++; if (!ilkHata) ilkHata = kur.hata; continue; }
+      d.set('fiyat', kur.fiyat); await d.save(); ok++;
+    }
+    req.flash(fail ? 'hata' : 'basarili', t.kur_recalc_done(ok, fail) + (ilkHata ? t.kur_recalc_fail_first(ilkHata) : ''));
+  } catch (e) {
+    req.flash('hata', e.message);
+  }
+  res.redirect('/equipment');
 });
 
 // Durum değiştir (AJAX veya form POST)

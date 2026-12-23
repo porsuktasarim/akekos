@@ -143,7 +143,11 @@
         [t.equip_tkys_acquisition, k.edinmeSekli ? t['equip_tkys_acq_' + k.edinmeSekli] : ''],
         [t.equip_field_purchase_date, demirbase.satinaAlimTarihi ? dt(demirbase.satinaAlimTarihi) : ''],
         [t.equip_field_warranty, demirbase.garantiBitis ? dt(demirbase.garantiBitis) : ''],
-        [t.equip_field_price, f.tutar ? f.tutar.toLocaleString('tr-TR') + ' ' + (f.birim || 'TRY') + (f.tutarTL && f.birim !== 'TRY' ? ' (≈ ' + f.tutarTL.toLocaleString('tr-TR') + ' ₺)' : '') : ''],
+        [t.equip_field_price, f.tutar != null ? f.tutar.toLocaleString('tr-TR') + ' ' + (f.birim || 'TRY') : ''],
+        [t.equip_price_try, f.tutarTL != null && f.birim !== 'TRY' ? f.tutarTL.toLocaleString('tr-TR') + ' ₺' : ''],
+        [t.equip_price_eur, f.tutarEUR != null && f.birim !== 'EUR' ? f.tutarEUR.toLocaleString('tr-TR') + ' €' : ''],
+        [t.equip_price_usd, f.tutarUSD != null && f.birim !== 'USD' ? f.tutarUSD.toLocaleString('tr-TR') + ' $' : ''],
+        [' ', f.tcmbKurTarih ? t.equip_price_rate(dt(f.tcmbKurTarih), f.tcmbUSDTL, f.tcmbEURTL) : ''],
         [t.equip_field_invoice_no, f.faturaNo],
         [t.equip_field_invoice_date, f.faturaTarih ? dt(f.faturaTarih) : ''],
       ];
