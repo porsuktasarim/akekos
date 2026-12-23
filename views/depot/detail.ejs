@@ -64,6 +64,11 @@
             </div>
           </div>
           <div class="col-md-2"><button class="btn btn-primary btn-sm w-100"><i class="fas fa-plus me-1"></i><%= t.depot_unit_add %></button></div>
+          <div class="col-12 row g-2 m-0 p-0 d-none" id="aracAlanlari">
+            <div class="col-md-4"><label class="form-label small mb-0"><%= t.depot_field_plate %></label><input type="text" name="plaka" maxlength="20" class="form-control form-control-sm text-uppercase"></div>
+            <div class="col-md-4"><label class="form-label small mb-0"><%= t.depot_field_brand %></label><input type="text" name="marka" maxlength="100" class="form-control form-control-sm"></div>
+            <div class="col-md-4"><label class="form-label small mb-0"><%= t.depot_field_model %></label><input type="text" name="model" maxlength="100" class="form-control form-control-sm"></div>
+          </div>
         </form>
       </div>
     </div>
@@ -149,6 +154,10 @@
           <% if (konum.sorumlu) { %><dt class="col-5 text-muted"><%= t.depot_field_manager %></dt><dd class="col-7"><%= konum.sorumlu %></dd><% } %>
           <% } else { %>
           <dt class="col-5 text-muted"><%= t.depot_title %></dt><dd class="col-7"><%= yolMetni %></dd>
+          <% if (konum.tip === 'arac') { %>
+          <dt class="col-5 text-muted"><%= t.depot_field_plate %></dt><dd class="col-7"><%= konum.plaka || '—' %><% if (!konum.plaka) { %><div class="form-text text-warning"><i class="fas fa-triangle-exclamation me-1"></i><%= t.depot_plate_missing %></div><% } %></dd>
+          <% if (konum.marka || konum.model) { %><dt class="col-5 text-muted"><%= t.depot_field_brand %> / <%= t.depot_field_model %></dt><dd class="col-7"><%= [konum.marka, konum.model].filter(Boolean).join(' ') %></dd><% } %>
+          <% } %>
           <% } %>
           <% if (konum.aciklama) { %><dt class="col-5 text-muted"><%= t.depot_field_note %></dt><dd class="col-7" style="white-space:pre-line"><%= konum.aciklama %></dd><% } %>
         </dl>
@@ -229,7 +238,9 @@ const adresKutu = document.getElementById('etiketAdresi');
 adresKutu.value = location.origin + adresKutu.dataset.path;
 document.getElementById('adresKopya').addEventListener('click', () => { navigator.clipboard && navigator.clipboard.writeText(adresKutu.value); });
 // Kutu / konteyner / çanta / set seçilince "taşınabilir" kendiliğinden işaretlensin
-const tasinirTipler = ['kutu', 'konteyner', 'canta', 'set'];
+const tasinirTipler = ['kutu', 'konteyner', 'canta', 'set', 'arac'];
+const aracGoster = () => document.getElementById('aracAlanlari').classList.toggle('d-none', document.getElementById('icTip').value !== 'arac');
+document.getElementById('icTip').addEventListener('change', aracGoster);
 document.getElementById('icTip').addEventListener('change', e => { document.getElementById('icTas').checked = tasinirTipler.includes(e.target.value); });
 document.getElementById('icTas').checked = tasinirTipler.includes(document.getElementById('icTip').value);
 </script>

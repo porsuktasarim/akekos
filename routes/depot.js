@@ -23,6 +23,7 @@ const qrSvg = (text) => QRCode.toString(String(text), { type: 'svg', margin: 0, 
 const orgSecenekleri = () => Organization.find({ kademe: { $in: ['ake', 'alt_birim'] }, aktif: true }).select('ad slug kademe').sort('ad').lean();
 const IC_TIPLER = Konum.TIPLER.filter(x => x !== 'depo');
 const metin = (v, n = 300) => String(v || '').trim().slice(0, n);
+const aracAlanlari = (tip, b) => tip === 'arac' ? { plaka: metin(b.plaka, 20).toLocaleUpperCase('tr-TR'), marka: metin(b.marka, 100), model: metin(b.model, 100) } : { plaka: '', marka: '', model: '' };
 
 // ── Liste ───────────────────────────────────────────────────────────────────
 router.get('/', async (req, res) => {
@@ -81,7 +82,7 @@ router.post('/:id/children', async (req, res) => {
     const kok = await Konum.findById(ust.depo).populate('orgId', 'slug').lean();
     const k = await Konum.create({
       ad, tip, ust: ust._id, depo: ust.depo, tasinabilir: req.body.tasinabilir === '1',
-      aciklama: metin(req.body.aciklama, 1000), barkod: await K.benzersizBarkod(kok && kok.orgId ? kok.orgId.slug : ''),
+      aciklama: metin(req.body.aciklama, 1000), ...aracAlanlari(tip, req.body), barkod: await K.benzersizBarkod(kok && kok.orgId ? kok.orgId.slug : ''),
     });
     req.flash('basarili', t.depot_flash_created(ad));
     res.redirect(`/depot/${k._id}`);
@@ -188,6 +189,7 @@ router.put('/:id', async (req, res) => {
     } else {
       if (IC_TIPLER.includes(req.body.tip)) k.tip = req.body.tip;
       k.tasinabilir = req.body.tasinabilir === '1';
+      Object.assign(k, aracAlanlari(k.tip, req.body));
     }
     await k.save();
     req.flash('basarili', t.depot_flash_updated);

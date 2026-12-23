@@ -8,8 +8,8 @@ const mongoose = require('mongoose');
  * başka depoya/konuma taşınabilir; içindeki ekipman onunla birlikte gider.
  * Kimlik sistemi ekipmanla aynıdır: barkod (sistem üretir) + nfcId + rfidEpc.
  */
-const TIPLER = ['depo', 'bolum', 'raf', 'kutu', 'konteyner', 'canta', 'set', 'diger'];
-const TASINABILIR_VARSAYILAN = ['kutu', 'konteyner', 'canta', 'set'];
+const TIPLER = ['depo', 'bolum', 'raf', 'kutu', 'konteyner', 'canta', 'set', 'arac', 'diger'];
+const TASINABILIR_VARSAYILAN = ['kutu', 'konteyner', 'canta', 'set', 'arac'];
 
 const KonumSchema = new mongoose.Schema({
   ad:    { type: String, required: true, trim: true },
@@ -24,6 +24,9 @@ const KonumSchema = new mongoose.Schema({
   adres:    { type: String, default: '', trim: true },       // yalnız depoda
   sorumlu:  { type: String, default: '', trim: true },       // Personel modülü gelene kadar serbest metin
   aciklama: { type: String, default: '', trim: true },
+  plaka:    { type: String, default: '', trim: true },       // yalnız araçta
+  marka:    { type: String, default: '', trim: true },       // yalnız araçta
+  model:    { type: String, default: '', trim: true },       // yalnız araçta
   aktif:    { type: Boolean, default: true },
 }, { timestamps: true });
 

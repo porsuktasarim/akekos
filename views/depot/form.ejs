@@ -49,6 +49,12 @@
         <label class="form-check-label" for="tasinabilir"><%= t.depot_field_movable %></label>
       </div>
     </div>
+    <div id="aracAlanlari" class="row g-3 m-0 p-0 <%= konum.tip === 'arac' ? '' : 'd-none' %>">
+      <div class="col-md-4"><label class="form-label"><%= t.depot_field_plate %></label><input type="text" name="plaka" maxlength="20" class="form-control text-uppercase" value="<%= konum.plaka || '' %>"></div>
+      <div class="col-md-4"><label class="form-label"><%= t.depot_field_brand %></label><input type="text" name="marka" maxlength="100" class="form-control" value="<%= konum.marka || '' %>"></div>
+      <div class="col-md-4"><label class="form-label"><%= t.depot_field_model %></label><input type="text" name="model" maxlength="100" class="form-control" value="<%= konum.model || '' %>"></div>
+    </div>
+    <script>document.querySelector('select[name=tip]').addEventListener('change', e => document.getElementById('aracAlanlari').classList.toggle('d-none', e.target.value !== 'arac'));</script>
     <% } %>
 
     <div class="col-12">

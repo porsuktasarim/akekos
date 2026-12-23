@@ -76,7 +76,7 @@ const STRUCTURE = {
 
 STRUCTURE.locations = { sheet: 'konumlar', listUrl: '/depot', fields: [
   ['barkod', 'N', 'text'], ['ad', 'C', 'text'], ['tip', 'C', 'enum', KONUM_TIP_OPTS], ['birim', 'C', 'text'], ['ust', 'C', 'text'],
-  ['tasinabilir', 'N', 'bool', BOOL_OPTS], ['adres', 'N', 'text'], ['sorumlu', 'N', 'text'], ['aciklama', 'N', 'text'],
+  ['tasinabilir', 'N', 'bool', BOOL_OPTS], ['plaka', 'N', 'text'], ['marka', 'N', 'text'], ['model', 'N', 'text'], ['adres', 'N', 'text'], ['sorumlu', 'N', 'text'], ['aciklama', 'N', 'text'],
   ['nfcId', 'N', 'text'], ['rfidEpc', 'N', 'text'], ['aktif', 'N', 'bool', BOOL_OPTS],
   ['yol', 'X', 'text'], ['ekipmanSayisi', 'X', 'int'],
 ] };
@@ -564,7 +564,7 @@ async function processLocation(vals, ctx, commit) {
     }
   }
   if (typeof vals.tasinabilir === 'boolean') doc.tasinabilir = vals.tasinabilir;
-  for (const k of ['adres', 'sorumlu', 'aciklama', 'nfcId', 'rfidEpc']) setIf(doc, vals, k);
+  for (const k of ['adres', 'sorumlu', 'aciklama', 'nfcId', 'rfidEpc', 'plaka', 'marka', 'model']) setIf(doc, vals, k);
   if (typeof vals.aktif === 'boolean') doc.aktif = vals.aktif;
   await doc.save();
   return { action, label: `${doc.ad} (${t['depot_type_' + doc.tip] || doc.tip}) · ${doc.barkod}` };
@@ -764,7 +764,7 @@ async function loadRows(id) {
       const o = k.orgId ? orgMap.get(String(k.orgId)) : null;
       const u = k.ust ? map.get(String(k.ust)) : null;
       return { barkod: k.barkod || '', ad: k.ad, tip: k.tip, birim: o ? (o.slug || o.ad) : '', ust: u ? (u.barkod || u.ad) : '',
-        tasinabilir: boolOut(k.tasinabilir), adres: k.adres || '', sorumlu: k.sorumlu || '', aciklama: k.aciklama || '',
+        tasinabilir: boolOut(k.tasinabilir), plaka: k.plaka || '', marka: k.marka || '', model: k.model || '', adres: k.adres || '', sorumlu: k.sorumlu || '', aciklama: k.aciklama || '',
         nfcId: k.nfcId || '', rfidEpc: k.rfidEpc || '', aktif: boolOut(k.aktif !== false), yol: y, ekipmanSayisi: say.get(String(k._id)) || 0 };
     });
   }
