@@ -1,0 +1,81 @@
+<%
+  const h = (typeof ham !== 'undefined' && ham) || {};
+  const v = (k, d) => (h[k] !== undefined ? h[k] : (b && b[k] !== undefined && b[k] !== null ? b[k] : d));
+  const gg = x => (x ? new Date(x).toLocaleDateString('tr-TR', { timeZone: 'UTC' }) : '');
+  const tarihDeger = k => (h[k] !== undefined ? h[k] : gg(b && b[k]));
+  const turId = String(secili || '');
+  const aktifDosya = b ? (b.dosyalar || []).filter(f => f.aktif !== false) : [];
+%>
+<%- include('../partials/header', { title: baslik }) %>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4><i class="fas fa-file-circle-plus me-2"></i><%= baslik %> <span class="text-muted fs-6">— <%= p.ad %> <%= p.soyad %></span></h4>
+  <a href="/personnel/<%= p._id %>#belgeler" class="btn btn-outline-secondary btn-sm"><%= t.back %></a>
+</div>
+<%- include('../partials/alerts') %>
+<div class="card p-4" style="max-width:760px">
+  <form action="<%= b ? '/personnel/' + p._id + '/docs/' + b._id + '?_method=PUT' : '/personnel/' + p._id + '/docs' %>" method="POST" enctype="multipart/form-data">
+    <div class="row g-3">
+      <div class="col-md-8">
+        <label class="form-label fw-semibold"><%= t.pdoc_f_type %> <span class="text-danger">*</span></label>
+        <select name="tur" class="form-select" required <%= b ? 'disabled' : '' %>>
+          <option value="">—</option>
+          <% turler.forEach(x => { %><option value="<%= x._id %>" <%- String(x._id) === turId ? 'selected' : '' %>><%= x.ad %><%= x.zorunlu ? ' (' + t.pdoc_required_badge + ')' : '' %></option><% }) %>
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label"><%= t.pdoc_f_no %></label>
+        <input type="text" name="belgeNo" class="form-control" maxlength="80" value="<%= v('belgeNo', '') %>">
+      </div>
+      <div class="col-12">
+        <label class="form-label"><%= t.pdoc_f_title %></label>
+        <input type="text" name="baslik" class="form-control" maxlength="150" value="<%= v('baslik', '') %>">
+        <div class="form-text"><%= t.pdoc_f_title_note %></div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label"><%= t.pdoc_f_issued %></label>
+        <input type="text" name="verilisTarihi" class="form-control" placeholder="GG.AA.YYYY" value="<%= tarihDeger('verilisTarihi') %>">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label"><%= t.pdoc_f_valid %></label>
+        <input type="text" name="gecerlilik" class="form-control" placeholder="GG.AA.YYYY" value="<%= tarihDeger('gecerlilik') %>">
+        <div class="form-text"><%= t.pdoc_f_valid_note %></div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label"><%= t.pdoc_f_fit %></label>
+        <select name="uygunluk" class="form-select">
+          <option value=""><%= t.pdoc_fit_none %></option>
+          <% U.forEach(k => { %><option value="<%= k %>" <%- v('uygunluk', '') === k ? 'selected' : '' %>><%= t['pdoc_fit_' + k] %></option><% }) %>
+        </select>
+        <div class="form-text"><%= t.pdoc_f_fit_note %></div>
+      </div>
+      <div class="col-12">
+        <label class="form-label"><%= t.pdoc_f_note %></label>
+        <textarea name="not" rows="2" class="form-control" maxlength="1000"><%= v('not', '') %></textarea>
+      </div>
+      <% if (aktifDosya.length) { %>
+      <div class="col-12">
+        <label class="form-label"><%= t.pdoc_files_current %></label>
+        <ul class="list-group">
+          <% aktifDosya.forEach(f => { %>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <span><i class="fas <%= f.tip === 'pdf' ? 'fa-file-pdf text-danger' : 'fa-file-image text-primary' %> me-2"></i><a href="/personnel/<%= p._id %>/docs/<%= b._id %>/files/<%= f._id %>" target="_blank" rel="noopener"><%= f.ad %></a> <span class="text-muted small">(<%= (f.boyut / 1048576).toFixed(2) %> MB)</span></span>
+            <button type="submit" class="btn btn-sm btn-outline-danger" formaction="/personnel/<%= p._id %>/docs/<%= b._id %>/files/<%= f._id %>/remove" formmethod="post" formenctype="application/x-www-form-urlencoded" formnovalidate onclick="return confirm('<%= t.pdoc_confirm_file %>')"><i class="fas fa-xmark"></i></button>
+          </li>
+          <% }) %>
+        </ul>
+      </div>
+      <% } %>
+      <div class="col-12">
+        <label class="form-label"><%= t.pdoc_f_files %></label>
+        <input type="file" name="belge" class="form-control" multiple accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png">
+        <div class="form-text"><%= t.pdoc_f_files_note(maxMb) %></div>
+      </div>
+    </div>
+    <div class="d-flex gap-2 mt-4">
+      <button class="btn btn-primary"><i class="fas fa-save me-1"></i><%= t.save %></button>
+      <a href="/personnel/<%= p._id %>#belgeler" class="btn btn-outline-secondary"><%= t.cancel %></a>
+      <% if (b) { %><button type="submit" class="btn btn-outline-danger ms-auto" formaction="/personnel/<%= p._id %>/docs/<%= b._id %>/remove" formmethod="post" formenctype="application/x-www-form-urlencoded" formnovalidate onclick="return confirm('<%= t.pdoc_confirm_remove %>')"><i class="fas fa-trash me-1"></i><%= t.pdoc_remove %></button><% } %>
+    </div>
+  </form>
+</div>
+<%- include('../partials/footer') %>

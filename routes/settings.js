@@ -4,6 +4,7 @@ const BirimTuru = require('../models/BirimTuru');
 const Org = require('../models/Organization');
 const BelgeTuru = require('../models/BelgeTuru');
 const HizmetAlani = require('../models/HizmetAlani');
+const Ayar = require('../models/Ayar');
 
 function kodUret(ad) {
   return String(ad).toLocaleLowerCase('tr-TR').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u')
@@ -168,6 +169,24 @@ router.post('/service-areas/:id/toggle', async (req, res) => {
   const x = await HizmetAlani.findById(req.params.id);
   if (x) { x.aktif = !x.aktif; await x.save(); req.flash('basarili', res.locals.t.set_toggled(x.ad, x.aktif)); }
   res.redirect('/settings/service-areas');
+});
+
+// ─── Genel ayarlar ────────────────────────────────────────────────────────────
+router.get('/general', async (req, res) => {
+  const V = Ayar.VARSAYILAN;
+  res.render('settings/general', { baslik: res.locals.t.set_gen_title, maxMb: await Ayar.al('belgeMaxMb', V.belgeMaxMb), uyariGun: await Ayar.al('belgeUyariGun', V.belgeUyariGun), S: Ayar.SINIR });
+});
+router.put('/general', async (req, res) => {
+  const t = res.locals.t, S = Ayar.SINIR;
+  try {
+    const mb = Number(String(req.body.belgeMaxMb || '').replace(',', '.')), gun = parseInt(req.body.belgeUyariGun, 10);
+    if (!(mb >= S.belgeMaxMb[0] && mb <= S.belgeMaxMb[1])) throw new Error(t.set_gen_err_range(t.set_gen_max_mb, S.belgeMaxMb[0], S.belgeMaxMb[1]));
+    if (!(gun >= S.belgeUyariGun[0] && gun <= S.belgeUyariGun[1])) throw new Error(t.set_gen_err_range(t.set_gen_warn_days, S.belgeUyariGun[0], S.belgeUyariGun[1]));
+    await Ayar.yaz('belgeMaxMb', mb);
+    await Ayar.yaz('belgeUyariGun', gun);
+    req.flash('basarili', t.set_gen_saved);
+  } catch (e) { req.flash('hata', e.message); }
+  res.redirect('/settings/general');
 });
 
 module.exports = router;

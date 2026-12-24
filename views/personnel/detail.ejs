@@ -50,6 +50,42 @@
       <div class="small text-muted"><%= ac.telefon || '' %></div>
     </div>
   </div>
+  <div class="col-12" id="belgeler">
+    <div class="card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <h6 class="mb-0"><i class="fas fa-file-shield me-1"></i><%= t.pdoc_title %></h6>
+        <a href="/personnel/documents" class="small text-decoration-none"><%= t.nav_personnel_docs %></a>
+      </div>
+      <div class="small text-muted mb-2"><%= t.pdoc_hint %></div>
+      <% const RENK = { eksik: 'danger', bekliyor: 'warning', gecmis: 'danger', yaklasiyor: 'warning', tamam: 'success', yok: 'secondary' };
+         const uyari = t.pdoc_summary_warn(belge.eksik, belge.bekleyen, belge.gecmis, belge.yaklasan); %>
+      <% if (!belge.satirlar.length) { %><div class="text-muted"><%= t.pdoc_none %></div>
+      <% } else { %>
+      <% if (uyari) { %><div class="alert alert-warning py-2 small mb-2"><i class="fas fa-triangle-exclamation me-1"></i><%= uyari %></div><% } else { %><div class="alert alert-success py-2 small mb-2"><%= t.pdoc_summary_ok %></div><% } %>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <tbody>
+        <% belge.satirlar.forEach(s => { %>
+          <tr>
+            <td style="width:30%"><span class="fw-semibold"><%= s.tur.ad %></span><% if (s.tur.zorunlu) { %> <span class="badge bg-light text-muted border"><%= t.pdoc_required_badge %></span><% } %></td>
+            <td style="width:16%"><span class="badge bg-<%= RENK[s.durum] %>"><%= t['pdoc_status_' + s.durum] %></span></td>
+            <td>
+              <% s.kayitlar.forEach(k => { const b = k.b; %>
+                <div class="mb-1">
+                  <a href="/personnel/<%= p._id %>/docs/<%= b._id %>/edit" class="text-decoration-none"><%= [b.baslik, b.belgeNo].filter(Boolean).join(' · ') || t.edit %></a>
+                  <% if (b.gecerlilik) { %><span class="small <%= k.sure.durum === 'gecmis' ? 'text-danger' : (k.sure.durum === 'yaklasiyor' ? 'text-warning' : 'text-muted') %>">· <%= d(b.gecerlilik) %> (<%= k.sure.gun < 0 ? t.pdoc_days_over(k.sure.gun) : t.pdoc_days_left(k.sure.gun) %>)</span><% } else if (b.verilisTarihi || b.baslik || b.belgeNo) { %><span class="small text-muted">· <%= t.pdoc_perpetual %></span><% } %>
+                  <% if (b.uygunluk) { %><span class="badge bg-<%= b.uygunluk === 'uygun' ? 'success' : 'danger' %>-subtle text-<%= b.uygunluk === 'uygun' ? 'success' : 'danger' %>"><%= t['pdoc_fit_' + b.uygunluk] %></span><% } %>
+                  <% (b.dosyalar || []).filter(f => f.aktif !== false).forEach(f => { %><a href="/personnel/<%= p._id %>/docs/<%= b._id %>/files/<%= f._id %>" target="_blank" rel="noopener" class="ms-2 small" title="<%= f.ad %>"><i class="fas <%= f.tip === 'pdf' ? 'fa-file-pdf text-danger' : 'fa-file-image text-primary' %>"></i></a><% }) %>
+                </div>
+              <% }) %>
+            </td>
+            <td class="text-end text-nowrap" style="width:1%"><a href="/personnel/<%= p._id %>/docs/new?tur=<%= s.tur._id %>" class="btn btn-sm btn-outline-secondary"><i class="fas fa-plus me-1"></i><%= t.pdoc_add %></a></td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table></div>
+      <% } %>
+    </div>
+  </div>
   <% if (p.notlar) { %><div class="col-12"><div class="card p-3"><h6><%= t.pers_f_notes %></h6><div style="white-space:pre-wrap"><%= p.notlar %></div></div></div><% } %>
 </div>
 <script>

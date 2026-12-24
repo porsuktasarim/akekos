@@ -1,0 +1,29 @@
+<%- include('../partials/head') %>
+<%- include('../partials/sidebar') %>
+<div id="main">
+  <%- include('../partials/topbar') %>
+  <div class="content">
+    <%- include('../partials/alerts') %>
+    <div class="card p-4" style="max-width:620px">
+      <h5 class="mb-1"><%= baslik %></h5>
+      <p class="text-muted small mb-4"><%= t.set_gen_hint %></p>
+      <form action="/settings/general?_method=PUT" method="POST">
+        <h6 class="mb-3"><%= t.set_gen_sec_docs %></h6>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold"><%= t.set_gen_max_mb %></label>
+            <input type="number" name="belgeMaxMb" class="form-control" min="<%= S.belgeMaxMb[0] %>" max="<%= S.belgeMaxMb[1] %>" step="1" required value="<%= maxMb %>">
+            <div class="form-text"><%= t.set_gen_max_mb_note %></div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold"><%= t.set_gen_warn_days %></label>
+            <input type="number" name="belgeUyariGun" class="form-control" min="<%= S.belgeUyariGun[0] %>" max="<%= S.belgeUyariGun[1] %>" step="1" required value="<%= uyariGun %>">
+            <div class="form-text"><%= t.set_gen_warn_days_note %></div>
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-4"><button class="btn btn-primary"><i class="fas fa-save me-1"></i><%= t.save %></button></div>
+      </form>
+    </div>
+  </div>
+</div>
+<%- include('../partials/foot') %>

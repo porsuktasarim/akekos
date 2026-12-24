@@ -1,0 +1,44 @@
+<%- include('../partials/header', { title: baslik }) %>
+<%
+  const d = x => x ? new Date(x).toLocaleDateString('tr-TR', { timeZone: 'UTC' }) : '—';
+  const RENK = { eksik: 'danger', bekliyor: 'warning', gecmis: 'danger', yaklasiyor: 'warning', tamam: 'success', yok: 'secondary' };
+%>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4><i class="fas fa-file-shield me-2"></i><%= t.pdoc_track_title %></h4>
+  <div class="d-flex gap-2">
+    <a href="/data/personnel_docs/import" class="btn btn-outline-secondary btn-sm"><i class="fas fa-upload me-1"></i><%= t.data_import %></a>
+    <a href="/data/personnel_docs/export.xlsx" class="btn btn-outline-secondary btn-sm"><i class="fas fa-download me-1"></i><%= t.data_export %></a>
+    <a href="/personnel" class="btn btn-outline-secondary btn-sm"><%= t.back %></a>
+  </div>
+</div>
+<%- include('../partials/alerts') %>
+<p class="text-muted small"><%= t.pdoc_track_hint(uyariGun) %></p>
+<form method="get" class="row g-2 mb-3 align-items-center">
+  <div class="col-auto"><select name="durum" class="form-select form-select-sm" onchange="this.form.submit()">
+    <option value="sorun" <%- filtre.durum === 'sorun' ? 'selected' : '' %>><%= t.pdoc_track_problems %></option>
+    <% ['eksik', 'bekliyor', 'gecmis', 'yaklasiyor'].forEach(k => { %><option value="<%= k %>" <%- filtre.durum === k ? 'selected' : '' %>><%= t['pdoc_status_' + k] %></option><% }) %>
+    <option value="hepsi" <%- filtre.durum === 'hepsi' ? 'selected' : '' %>><%= t.pdoc_track_all %></option>
+  </select></div>
+  <div class="col-auto"><select name="org" class="form-select form-select-sm" onchange="this.form.submit()"><option value=""><%= t.pdoc_all_units %></option><% orglar.forEach(o => { %><option value="<%= o._id %>" <%- filtre.org === String(o._id) ? 'selected' : '' %>><%= o.ad %></option><% }) %></select></div>
+  <div class="col-auto"><select name="tur" class="form-select form-select-sm" onchange="this.form.submit()"><option value=""><%= t.pdoc_all_types %></option><% turler.forEach(x => { %><option value="<%= x._id %>" <%- filtre.tur === String(x._id) ? 'selected' : '' %>><%= x.ad %></option><% }) %></select></div>
+  <div class="col-auto d-flex gap-1"><% ['gecmis', 'eksik', 'bekliyor', 'yaklasiyor'].forEach(k => { if (sayac[k]) { %><span class="badge bg-<%= RENK[k] %>"><%= t['pdoc_status_' + k] %>: <%= sayac[k] %></span><% } }) %></div>
+</form>
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+  <thead class="table-light"><tr><th><%= t.pdoc_track_col_person %></th><th><%= t.pdoc_track_col_unit %></th><th><%= t.pdoc_track_col_type %></th><th><%= t.pdoc_track_col_status %></th><th><%= t.pdoc_track_col_valid %></th></tr></thead>
+  <tbody>
+  <% if (!satirlar.length) { %><tr><td colspan="5" class="text-muted text-center py-4"><%= t.pdoc_track_empty %></td></tr><% } %>
+  <% satirlar.forEach(s => { %>
+    <tr>
+      <td><a href="/personnel/<%= s.k._id %>#belgeler" class="text-decoration-none fw-semibold"><%= s.k.ad %> <%= s.k.soyad %></a><% if (s.k.yedek) { %> <span class="badge bg-info-subtle text-info"><%= t.pers_reserve_badge %></span><% } %></td>
+      <td><%= s.k.orgId ? s.k.orgId.ad : '—' %></td>
+      <td><%= s.tur.ad %><% if (s.tur.zorunlu) { %> <span class="badge bg-light text-muted border"><%= t.pdoc_required_badge %></span><% } %></td>
+      <td><span class="badge bg-<%= RENK[s.durum] %>"><%= t['pdoc_status_' + s.durum] %></span></td>
+      <td class="small"><% if (s.sure && s.sure.gun !== null) { %><%= s.sure.gun < 0 ? t.pdoc_days_over(s.sure.gun) : t.pdoc_days_left(s.sure.gun) %><% } else { %>—<% } %></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>
+<% if (kesildi) { %><div class="alert alert-info"><%= t.pdoc_track_cut %></div><% } %>
+<%- include('../partials/footer') %>

@@ -36,7 +36,8 @@ app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
 app.use('/public',  express.static(path.join(__dirname, 'public')));
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Statik sunum: uploads/_ozel (personel belgeleri) hiçbir yazımla (kodlanmış, büyük/küçük harf, ../ ile) statik verilmez; yalnız kimlik doğrulamalı rotalardan sunulur
+app.use('/uploads', require('./utils/ozelEngel'), express.static(path.join(__dirname, 'uploads')));
 
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 app.use(express.json({ limit: '20mb' }));
@@ -80,6 +81,7 @@ app.use('/',             require('./routes/auth'));
 app.use('/',             require('./routes/dashboard'));
 app.use('/organization', require('./routes/organization'));
 app.use('/settings',     require('./routes/settings'));
+app.use('/personnel',    require('./routes/personnelDocs'));   // /personnel/documents ve belge rotaları, /:id'den önce
 app.use('/personnel',    require('./routes/personnel'));
 app.use('/equipment',    require('./routes/equipment'));
 app.use('/depot',        require('./routes/depot'));
