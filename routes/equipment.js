@@ -398,6 +398,9 @@ router.get('/:id/kunye', async (req, res) => {
         c = c.ust ? map.get(String(c.ust)) : null;
       }
       if (!ilAd) ilAd = ilkUst;
+      // Birim adı zaten il adıyla başlıyorsa üst satırı tekrar yazma
+      const tr = x => String(x || '').toLocaleLowerCase('tr-TR');
+      if (ilAd && tr(d.orgId.ad).startsWith(tr(ilAd))) ilAd = '';
     }
     res.render('equipment/kunye', {
       logolar, ilAd, demirbase: d, qr: await qrSvg(d.barkod), garantiDurum: GARANTI.garantiDurum,
