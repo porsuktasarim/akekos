@@ -137,7 +137,7 @@ STRUCTURE.personnel_docs = { sheet: 'personel_belgeleri', listUrl: '/personnel/d
 
 STRUCTURE.personnel_kkd = { sheet: 'personel_kkd', listUrl: '/personnel', fields: [
   ['tc', 'C', 'text'], ['ad', 'C', 'text'], ['soyad', 'C', 'text'], ['dogumTarihi', 'N', 'date'],
-  ['kalem', 'Y', 'text'], ['beden', 'C', 'text'], ['adet', 'N', 'int'], ['teslimTarihi', 'N', 'date'], ['iadeTarihi', 'N', 'date'],
+  ['kalem', 'Y', 'text'], ['beden', 'C', 'text'], ['marka', 'N', 'text'], ['model', 'N', 'text'], ['renk', 'N', 'text'], ['adet', 'N', 'int'], ['teslimTarihi', 'N', 'date'], ['iadeTarihi', 'N', 'date'],
   ['not', 'N', 'text'], ['aktif', 'N', 'bool', BOOL_OPTS], ['birim', 'X', 'text'],
 ] };
 
@@ -1007,6 +1007,7 @@ async function processPersonnelKkd(vals, ctx, commit) {
 
   if (!doc) doc = new KkdZimmet({ personel: kisi._id, kalem: kalem._id, beden });
   if (has(vals, 'adet')) doc.adet = vals.adet;
+  for (const k of ['marka', 'model', 'renk']) if (vals[k] !== undefined) doc.set(k, val(vals, k));
   if (has(vals, 'teslimTarihi')) doc.teslimTarihi = vals.teslimTarihi;
   if (vals.iadeTarihi === CLEAR) doc.iadeTarihi = null; else if (vals.iadeTarihi) doc.iadeTarihi = vals.iadeTarihi;
   if (vals.not !== undefined) doc.set('not', val(vals, 'not'));
@@ -1191,7 +1192,7 @@ async function loadRows(id) {
       .sort((a, c) => `${a.k.ad} ${a.k.soyad}`.localeCompare(`${c.k.ad} ${c.k.soyad}`, 'tr'))
       .map(({ z, k }) => {
         const o = k.orgId ? om.get(String(k.orgId)) : null, kl = lm.get(String(z.kalem));
-        return { ad: k.ad, soyad: k.soyad, dogumTarihi: fmtDate(k.dogumTarihi), kalem: kl ? kl.ad : '', beden: z.beden || '', adet: z.adet || 1,
+        return { ad: k.ad, soyad: k.soyad, dogumTarihi: fmtDate(k.dogumTarihi), kalem: kl ? kl.ad : '', beden: z.beden || '', marka: z.marka || '', model: z.model || '', renk: z.renk || '', adet: z.adet || 1,
           teslimTarihi: fmtDate(z.teslimTarihi), iadeTarihi: fmtDate(z.iadeTarihi), not: z.not || '', aktif: boolOut(z.aktif !== false), birim: o ? (o.slug || o.ad) : '' };
       });
   }

@@ -236,8 +236,26 @@ async function kkdKalemBul(req, res) {
 }
 router.get('/kkd/:id/stock', async (req, res) => {
   const x = await kkdKalemBul(req, res); if (!x) return;
-  const girisler = await KkdStok.find({ kalem: x._id }).sort({ tarih: -1, createdAt: -1 }).lean();
-  res.render('settings/kkd-stock', { baslik: res.locals.t.set_kkd_stock_title(x.ad), x, girisler });
+  const [girisler, zimmetler] = await Promise.all([
+    KkdStok.find({ kalem: x._id }).sort({ tarih: -1, createdAt: -1 }).lean(),
+    KkdZimmet.find({ kalem: x._id, aktif: true }).populate('personel', 'ad soyad').lean(),
+  ]);
+  // her girişten çıkan (iade edilmemiş) adet; girişe bağlı olmayan çıkışlar yalnız toplama girer
+  const cikan = new Map();
+  zimmetler.filter(z => !z.iadeTarihi && z.stok).forEach(z => cikan.set(String(z.stok), (cikan.get(String(z.stok)) || 0) + (z.adet || 1)));
+  girisler.forEach(g => { g.cikan = cikan.get(String(g._id)) || 0; });
+  const girisToplam = girisler.filter(g => g.aktif).reduce((s, g) => s + g.miktar, 0);
+  const cikisToplam = zimmetler.filter(z => !z.iadeTarihi).reduce((s, z) => s + (z.adet || 1), 0);
+  // hareketler: giriş (alım), çıkış (zimmet), iade
+  const hareketler = [];
+  girisler.forEach(g => hareketler.push({ tur: 'giris', tarih: g.tarih || g.createdAt, adet: g.miktar, ayrinti: [g.marka, g.model, g.renk].filter(Boolean).join(' / '), kim: g.faturaNo ? `${res.locals.t.set_kkd_stock_invoice}: ${g.faturaNo}` : '', pasif: !g.aktif }));
+  zimmetler.forEach(z => {
+    const ad = z.personel ? `${z.personel.ad} ${z.personel.soyad}` : '—', ayr = [z.beden, z.marka, z.model, z.renk].filter(Boolean).join(' / ');
+    hareketler.push({ tur: 'cikis', tarih: z.teslimTarihi, adet: z.adet || 1, ayrinti: ayr, kim: ad, kisiId: z.personel && z.personel._id });
+    if (z.iadeTarihi) hareketler.push({ tur: 'iade', tarih: z.iadeTarihi, adet: z.adet || 1, ayrinti: ayr, kim: ad, kisiId: z.personel && z.personel._id });
+  });
+  hareketler.sort((a, b) => new Date(b.tarih || 0) - new Date(a.tarih || 0));
+  res.render('settings/kkd-stock', { baslik: res.locals.t.set_kkd_stock_title(x.ad), x, girisler, hareketler, girisToplam, cikisToplam });
 });
 router.post('/kkd/:id/stock', async (req, res) => {
   const t = res.locals.t;
@@ -247,7 +265,7 @@ router.post('/kkd/:id/stock', async (req, res) => {
     if (!Number.isInteger(miktar) || miktar < 1 || miktar > 1000000) throw new Error(t.set_kkd_err_qty);
     const tarih = tarihOku(req.body.tarih);
     if (tarih === undefined) throw new Error(t.pdoc_err_date(req.body.tarih));
-    await KkdStok.create({ kalem: x._id, miktar, tarih, marka: String(req.body.marka || '').trim().slice(0, 100), model: String(req.body.model || '').trim().slice(0, 100), faturaNo: String(req.body.faturaNo || '').trim().slice(0, 80), not: String(req.body.not || '').trim().slice(0, 500) });
+    await KkdStok.create({ kalem: x._id, miktar, tarih, marka: String(req.body.marka || '').trim().slice(0, 100), model: String(req.body.model || '').trim().slice(0, 100), renk: String(req.body.renk || '').trim().slice(0, 100), faturaNo: String(req.body.faturaNo || '').trim().slice(0, 80), not: String(req.body.not || '').trim().slice(0, 500) });
     req.flash('basarili', t.set_kkd_stock_saved);
   } catch (e) { req.flash('hata', e.message); }
   res.redirect('/settings/kkd/' + req.params.id + '/stock');

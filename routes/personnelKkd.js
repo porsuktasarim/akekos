@@ -12,6 +12,7 @@ const mongoose = require('mongoose');
 const Personel = require('../models/Personel');
 const KkdKalemi = require('../models/KkdKalemi');
 const KkdZimmet = require('../models/KkdZimmet');
+const KkdStok = require('../models/KkdStok');
 const LOGO = require('../utils/logo');
 const ANTET = require('../utils/antet');
 const { tarihOku } = require('../utils/belge');
@@ -43,18 +44,27 @@ async function oku(body, t, p) {
   if (!(adet >= 1 && adet <= 99)) return { hata: t.kkd_err_qty };
   const teslim = tarihOku(body.teslimTarihi);
   if (teslim === undefined) return { hata: t.pdoc_err_date(body.teslimTarihi) };
-  return { kalem, alanlar: { personel: p._id, kalem: kalem._id, beden, adet, teslimTarihi: teslim || new Date(), not: metin(body.not, 500) } };
+  // stok girişi seçildiyse kalemine ait olmalı; marka/model/renk girilmemişse girişten alınır
+  let stok = null;
+  if (body.stok) {
+    stok = gecerliId(body.stok) ? await KkdStok.findOne({ _id: body.stok, kalem: kalem._id, aktif: true }).lean() : null;
+    if (!stok) return { hata: t.kkd_err_stock };
+  }
+  const al = (k) => (body[k] !== undefined && String(body[k]).trim() !== '' ? metin(body[k], 100) : (stok ? stok[k] || '' : ''));
+  return { kalem, alanlar: { personel: p._id, kalem: kalem._id, stok: stok ? stok._id : null, beden, marka: al('marka'), model: al('model'), renk: al('renk'), adet, teslimTarihi: teslim || new Date(), not: metin(body.not, 500) } };
 }
 
 const kalemler = () => KkdKalemi.find({ aktif: true }).sort({ sira: 1, ad: 1 }).lean();
 
 router.get('/:id/kkd', async (req, res) => {
   const p = await kisiBul(req, res); if (!p) return;
-  const [liste, kayitlar] = await Promise.all([
+  const [liste, kayitlar, girisler] = await Promise.all([
     kalemler(),
     KkdZimmet.find({ personel: p._id, aktif: true }).populate('kalem', 'ad').sort('-teslimTarihi').lean(),
+    KkdStok.find({ aktif: true }).sort({ tarih: -1 }).lean(),
   ]);
-  res.render('personnel/kkd', { baslik: res.locals.t.kkd_title, p, kalemler: liste, mevcut: kayitlar.filter(x => !x.iadeTarihi), gecmis: kayitlar.filter(x => x.iadeTarihi), KK: KkdKalemi });
+  const grup = {}; girisler.forEach(g => { (grup[String(g.kalem)] = grup[String(g.kalem)] || []).push({ id: String(g._id), marka: g.marka || '', model: g.model || '', renk: g.renk || '', tarih: g.tarih, faturaNo: g.faturaNo || '' }); });
+  res.render('personnel/kkd', { baslik: res.locals.t.kkd_title, p, kalemler: liste, girisGrup: grup, mevcut: kayitlar.filter(x => !x.iadeTarihi), gecmis: kayitlar.filter(x => x.iadeTarihi), KK: KkdKalemi });
 });
 
 router.post('/:id/kkd', async (req, res) => {
@@ -114,9 +124,12 @@ router.get('/:id/kkd/tutanak', async (req, res) => {
       const bedenler = [...new Set(z.map(x => x.beden).filter(Boolean))];
       sat.push({ ad: kl.ad, var: z.length > 0, beden: bedenler.join(', '), adet: toplam });
     });
+    const ad = new Map(liste.map(x => [String(x._id), x.ad]));
+    const detay = kayitlar.map(z => ({ ad: ad.get(String(z.kalem)) || '', beden: z.beden || '', marka: z.marka || '', model: z.model || '', renk: z.renk || '', adet: z.adet || 1 }))
+      .sort((a, b) => a.ad.localeCompare(b.ad, 'tr'));
     const yari = Math.ceil(sat.length / 2);
     const [logolar, adlar] = await Promise.all([LOGO.cikti('tutanak', p.orgId && p.orgId._id), ANTET.baslikAdlari(p.orgId && p.orgId._id)]);
-    res.render('personnel/kkd-tutanak', { p, sol: sat.slice(0, yari), sag: sat.slice(yari), satirSayisi: yari, logolar, ilAd: adlar.ilAd, birimAd: adlar.birimAd });
+    res.render('personnel/kkd-tutanak', { p, detay, sol: sat.slice(0, yari), sag: sat.slice(yari), satirSayisi: yari, logolar, ilAd: adlar.ilAd, birimAd: adlar.birimAd });
   } catch (e) { req.flash('hata', e.message); res.redirect('/personnel/' + req.params.id + '/kkd'); }
 });
 

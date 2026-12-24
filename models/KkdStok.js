@@ -5,6 +5,7 @@ const KkdStokSchema = new mongoose.Schema({
   kalem:   { type: mongoose.Schema.Types.ObjectId, ref: 'KkdKalemi', required: true, index: true },
   marka:   { type: String, trim: true, default: '' },
   model:   { type: String, trim: true, default: '' },
+  renk:    { type: String, trim: true, default: '' },
   miktar:  { type: Number, required: true, min: 1 },
   tarih:   { type: Date, default: null },
   faturaNo:{ type: String, trim: true, default: '' },

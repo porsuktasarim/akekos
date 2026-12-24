@@ -26,6 +26,7 @@
     .taahhut { text-align: justify; margin-top: 6mm; line-height: 1.45; text-indent: 10mm; }
     .imza { display: flex; justify-content: space-between; margin-top: 14mm; text-align: center; }
     .imza > div { width: 70mm; } .imza .cizgi { border-top: 1px solid #333; margin-top: 18mm; padding-top: 2px; }
+    .sayfa2 { page-break-before: always; break-before: page; margin-top: 8px; }
     @media print { body { background: #fff; } .sayfa { box-shadow: none; margin: 0; padding: 0; width: auto; min-height: 0; } .no-print { display: none !important; } }
   </style>
 </head>
@@ -72,5 +73,16 @@
     <div><div>&nbsp;</div><div class="cizgi"><%= t.kkd_doc_giver %><br><span class="text-muted small"><%= t.kkd_doc_sign %></span></div></div>
   </div>
 </div>
+<% if (detay && detay.length) { %>
+<div class="sayfa sayfa2">
+  <div class="text-center mb-3"><div class="fw-bold" style="font-size:12pt"><%= t.kkd_doc_title %> — <%= t.kkd_doc_page2 %></div><div><%= p.ad %> <%= p.soyad %></div></div>
+  <table class="kalemler">
+    <thead><tr><th><%= t.kkd_doc_item %></th><th><%= t.kkd_col_size %></th><th><%= t.set_kkd_stock_brand %></th><th><%= t.set_kkd_stock_model %></th><th><%= t.set_kkd_stock_color %></th><th class="var"><%= t.kkd_col_qty %></th></tr></thead>
+    <tbody>
+    <% detay.forEach(z => { %><tr><td><%= z.ad %></td><td><%= z.beden %></td><td><%= z.marka %></td><td><%= z.model %></td><td><%= z.renk %></td><td class="var"><%= z.adet %></td></tr><% }) %>
+    </tbody>
+  </table>
+</div>
+<% } %>
 </body>
 </html>

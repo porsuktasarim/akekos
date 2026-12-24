@@ -16,12 +16,12 @@
       <h6><%= t.kkd_current %> <span class="text-muted">(<%= mevcut.length %>)</span></h6>
       <% if (!mevcut.length) { %><div class="text-muted"><%= t.kkd_none %></div><% } else { %>
       <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-        <thead><tr><th><%= t.kkd_col_item %></th><th><%= t.kkd_col_size %></th><th><%= t.kkd_col_qty %></th><th><%= t.kkd_col_given %></th><th></th></tr></thead>
+        <thead><tr><th><%= t.kkd_col_item %></th><th><%= t.kkd_col_size %></th><th><%= t.kkd_col_brandmodel %></th><th><%= t.kkd_col_qty %></th><th><%= t.kkd_col_given %></th><th></th></tr></thead>
         <tbody>
         <% mevcut.forEach(z => { %>
           <tr>
             <td class="fw-semibold"><%= z.kalem ? z.kalem.ad : '—' %><% if (z.not) { %><div class="small text-muted fw-normal"><%= z.not %></div><% } %></td>
-            <td><%= z.beden || '—' %></td><td><%= z.adet %></td><td><%= d(z.teslimTarihi) %></td>
+            <td><%= z.beden || '—' %></td><td><%= [z.marka, z.model, z.renk].filter(Boolean).join(' / ') || '—' %></td><td><%= z.adet %></td><td><%= d(z.teslimTarihi) %></td>
             <td class="text-end text-nowrap">
               <form action="/personnel/<%= p._id %>/kkd/<%= z._id %>/return" method="POST" class="d-inline" onsubmit="return confirm('<%= t.kkd_confirm_return %>')"><button class="btn btn-sm btn-outline-secondary" title="<%= t.kkd_return_hint %>"><i class="fas fa-rotate-left me-1"></i><%= t.kkd_return %></button></form>
               <form action="/personnel/<%= p._id %>/kkd/<%= z._id %>/remove" method="POST" class="d-inline" onsubmit="return confirm('<%= t.kkd_confirm_remove %>')"><button class="btn btn-sm btn-outline-danger" title="<%= t.kkd_remove_hint %>"><i class="fas fa-xmark"></i></button></form>
@@ -36,8 +36,8 @@
     <div class="card p-3">
       <h6><%= t.kkd_history %></h6>
       <div class="table-responsive"><table class="table table-sm align-middle mb-0 text-muted">
-        <thead><tr><th><%= t.kkd_col_item %></th><th><%= t.kkd_col_size %></th><th><%= t.kkd_col_qty %></th><th><%= t.kkd_col_given %></th><th><%= t.kkd_col_returned %></th></tr></thead>
-        <tbody><% gecmis.forEach(z => { %><tr><td><%= z.kalem ? z.kalem.ad : '—' %></td><td><%= z.beden || '—' %></td><td><%= z.adet %></td><td><%= d(z.teslimTarihi) %></td><td><%= d(z.iadeTarihi) %></td></tr><% }) %></tbody>
+        <thead><tr><th><%= t.kkd_col_item %></th><th><%= t.kkd_col_size %></th><th><%= t.kkd_col_brandmodel %></th><th><%= t.kkd_col_qty %></th><th><%= t.kkd_col_given %></th><th><%= t.kkd_col_returned %></th></tr></thead>
+        <tbody><% gecmis.forEach(z => { %><tr><td><%= z.kalem ? z.kalem.ad : '—' %></td><td><%= z.beden || '—' %></td><td><%= [z.marka, z.model, z.renk].filter(Boolean).join(' / ') || '—' %></td><td><%= z.adet %></td><td><%= d(z.teslimTarihi) %></td><td><%= d(z.iadeTarihi) %></td></tr><% }) %></tbody>
       </table></div>
     </div>
     <% } %>
@@ -56,6 +56,12 @@
           <div class="col-6" id="bedenKutu" style="display:none"><label class="form-label"><%= t.kkd_col_size %></label><select name="beden" id="bedenSec" class="form-select"></select></div>
           <div class="col-6"><label class="form-label"><%= t.kkd_col_qty %></label><input type="number" name="adet" class="form-control" min="1" max="99" value="1"></div>
         </div>
+        <div class="mb-2" id="stokKutu" style="display:none"><label class="form-label"><%= t.kkd_f_stock %></label><select name="stok" id="stokSec" class="form-select"></select><div class="form-text"><%= t.kkd_f_stock_note %></div></div>
+        <div class="row g-2 mb-2">
+          <div class="col-4"><label class="form-label"><%= t.set_kkd_stock_brand %></label><input type="text" name="marka" id="markaIn" class="form-control" maxlength="100"></div>
+          <div class="col-4"><label class="form-label"><%= t.set_kkd_stock_model %></label><input type="text" name="model" id="modelIn" class="form-control" maxlength="100"></div>
+          <div class="col-4"><label class="form-label"><%= t.set_kkd_stock_color %></label><input type="text" name="renk" id="renkIn" class="form-control" maxlength="100"></div>
+        </div>
         <div class="mb-2"><label class="form-label"><%= t.kkd_col_given %></label><input type="text" name="teslimTarihi" class="form-control" placeholder="GG.AA.YYYY"><div class="form-text"><%= t.kkd_date_note %></div></div>
         <div class="mb-3"><label class="form-label"><%= t.pdoc_f_note %></label><input type="text" name="not" class="form-control" maxlength="500"></div>
         <button class="btn btn-primary"><i class="fas fa-plus me-1"></i><%= t.kkd_give_btn %></button>
@@ -66,16 +72,28 @@
   </div>
 </div>
 <script>
+var GIRIS = <%- JSON.stringify(girisGrup).replace(/</g, '\\u003c') %>;
 (function () {
   var s = document.getElementById('kalemSec'); if (!s) return;
   var kutu = document.getElementById('bedenKutu'), b = document.getElementById('bedenSec');
   s.addEventListener('change', function () {
+    var gl = GIRIS[s.value] || [], sk = document.getElementById('stokSec'), sku = document.getElementById('stokKutu');
+    sk.innerHTML = '';
+    if (gl.length) {
+      var o0 = document.createElement('option'); o0.value = ''; o0.textContent = '—'; sk.appendChild(o0);
+      gl.forEach(function (g) { var op = document.createElement('option'); op.value = g.id; op.textContent = [g.marka, g.model, g.renk].filter(Boolean).join(' / ') + (g.tarih ? ' — ' + new Date(g.tarih).toLocaleDateString('tr-TR', { timeZone: 'UTC' }) : '') + (g.faturaNo ? ' (' + g.faturaNo + ')' : ''); op.dataset.m = g.marka; op.dataset.o = g.model; op.dataset.r = g.renk; sk.appendChild(op); });
+      sku.style.display = '';
+    } else sku.style.display = 'none';
     var v = (s.selectedOptions[0] && s.selectedOptions[0].dataset.bedenler) || '';
     b.innerHTML = '';
     if (!v) { kutu.style.display = 'none'; b.removeAttribute('required'); return; }
     var o = document.createElement('option'); o.value = ''; o.textContent = '—'; b.appendChild(o);
     v.split('|').forEach(function (x) { var op = document.createElement('option'); op.value = x; op.textContent = x; b.appendChild(op); });
     kutu.style.display = ''; b.setAttribute('required', 'required');
+  });
+  document.getElementById('stokSec').addEventListener('change', function (e) {
+    var op = e.target.selectedOptions[0]; if (!op || !op.value) return;
+    document.getElementById('markaIn').value = op.dataset.m || ''; document.getElementById('modelIn').value = op.dataset.o || ''; document.getElementById('renkIn').value = op.dataset.r || '';
   });
 })();
 </script>
