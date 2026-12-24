@@ -12,6 +12,8 @@ const IL_KODLARI    = () => Org.IL_KODLARI;
 // ---------- Ağaç yardımcısı ----------
 async function buildTree() {
   const all  = await Org.find().sort({ kademe: 1, ad: 1 }).lean();
+  const turAd = new Map((await BirimTuru.find().select('ad').lean()).map(x => [String(x._id), x.ad]));
+  all.forEach(o => { o.turAd = turAd.get(String(o.birimTuru)) || ''; });
   const map  = {};
   all.forEach(o => { o.children = []; map[o._id.toString()] = o; });
   const roots = [];

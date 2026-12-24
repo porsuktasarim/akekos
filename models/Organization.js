@@ -157,6 +157,7 @@ async function _ilKoduBul(Org, ilOrg, merkezIl) {
 
 OrgSchema.statics.IL_KODLARI    = IL_KODLARI;
 OrgSchema.statics.KADEME        = KADEME;
+OrgSchema.statics.KADEME_ETIKET = KADEME_ETIKET;
 
 /**
  * Resmî birim adı = ad + türün soneki. turMap: Map(birimTuruId → tür). antetAdi doluysa aynen o kullanılır.
