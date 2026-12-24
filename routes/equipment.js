@@ -386,19 +386,14 @@ router.get('/:id/kunye', async (req, res) => {
     let ilAd = '';
     if (d.orgId) {
       const Org = require('../models/Organization');
-      const hepsi = await Org.find().select('ad kademe ust').lean();
+      const hepsi = await Org.find().select('ad kisaAd kademe tur ust').lean();
       const map = new Map(hepsi.map(o => [String(o._id), o]));
       let c = map.get(String(d.orgId._id)), g = 0;
-      let ilkUst = '';
+      // AKE'nin bağlı olduğu il / bölge / enstitü kaydının resmî adı
       while (c && g++ < 20) {
-        if (String(c._id) !== String(d.orgId._id) && c.kademe !== 'bakanlik') {
-          if (c.kademe === 'il_bolge') { ilAd = c.ad; break; }
-          if (!ilkUst) ilkUst = c.ad;
-        }
+        if (String(c._id) !== String(d.orgId._id) && (c.kademe === 'il_bolge' || (c.kademe === 'tasra' && c.tur === 'enstitu'))) { ilAd = Org.resmiAd(c, map); break; }
         c = c.ust ? map.get(String(c.ust)) : null;
       }
-      if (!ilAd) ilAd = ilkUst;
-      // Birim adı zaten il adıyla başlıyorsa üst satırı tekrar yazma
       const tr = x => String(x || '').toLocaleLowerCase('tr-TR');
       if (ilAd && tr(d.orgId.ad).startsWith(tr(ilAd))) ilAd = '';
     }

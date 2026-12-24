@@ -28,6 +28,15 @@
             <% } %>
           </div>
 
+          <!-- Tür (Genel Müdürlük/Taşra/Enstitü ya da İl/Bölge/Enstitü) -->
+          <div class="col-md-6" id="turRow" style="display:none">
+            <label class="form-label fw-semibold"><%= t.org_field_type %></label>
+            <select name="tur" id="turSelect" class="form-select">
+              <option value=""><%= t.org_type_auto %></option>
+            </select>
+            <small class="text-muted"><%= t.org_type_note %></small>
+          </div>
+
           <!-- Üst birim -->
           <div class="col-md-6" id="parentRow">
             <label class="form-label fw-semibold">
@@ -131,6 +140,18 @@ const levelSelect    = document.getElementById('levelSelect');
 const parentSelect   = document.getElementById('parentSelect');
 const centerIlSelect = document.getElementById('centerIlSelect');
 
+const TURLER = <%- JSON.stringify(TURLER) %>;
+const TUR_ETIKET = <%- JSON.stringify(TUR_ETIKET) %>;
+const mevcutTur = '<%= org && org.tur ? org.tur : "" %>';
+function updateTur(level) {
+  const row = document.getElementById('turRow'), sel = document.getElementById('turSelect');
+  const list = TURLER[level];
+  row.style.display = list ? '' : 'none';
+  if (!list) { sel.value = ''; return; }
+  sel.innerHTML = '<option value=""><%= t.org_type_auto %></option>' + list.map(k => `<option value="${k}"${k === mevcutTur ? ' selected' : ''}>${TUR_ETIKET[k]}</option>`).join('');
+}
+updateTur('<%= selectedLevel || "" %>');
+
 const centerRequiredLevels = ['il_bolge', 'ake', 'alt_birim'];
 const previousParent = '<%= selectedParent || "" %>';
 
@@ -155,6 +176,7 @@ if (levelSelect) {
     const level = this.value;
 
     updateCenterIl(level);
+    updateTur(level);
 
     if (!level || level === 'bakanlik') {
       parentSelect.innerHTML = '<option value=""><%= t.none %></option>';

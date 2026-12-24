@@ -64,8 +64,7 @@ router.get('/new', async (req, res) => {
     if (selectedLevel) {
       const idx = levels.indexOf(selectedLevel);
       if (idx > 0) {
-        const parentLevel = levels[idx - 1];
-        parents = await Org.find({ kademe: parentLevel, aktif: true }).sort({ ad: 1 }).lean();
+        parents = await Org.find(Org.ustFiltresi(selectedLevel)).sort({ ad: 1 }).lean();
       }
     } else {
       parents = await Org.find({ aktif: true }).sort({ kademe: 1, ad: 1 }).lean();
@@ -79,6 +78,8 @@ router.get('/new', async (req, res) => {
       selectedLevel,
       KADEME:        KADEME_LIST(),
       KADEME_ETIKET: KADEME_ETIKET(),
+      TUR_ETIKET:    Org.TUR_ETIKET,
+      TURLER:        Org.TURLER,
       IL_KODLARI:    IL_KODLARI(),
     });
   } catch (err) {
@@ -91,7 +92,7 @@ router.get('/new', async (req, res) => {
 router.post('/', async (req, res) => {
   const t = res.locals.t;
   try {
-    const { ad, kisaAd, kademe, ust, merkezIl, adres, telefon, email, aciklama } = req.body;
+    const { ad, kisaAd, tur, kademe, ust, merkezIl, adres, telefon, email, aciklama } = req.body;
 
     if (kademe !== 'bakanlik' && !ust) {
       req.flash('hata', t.org_flash_no_parent);
@@ -102,6 +103,7 @@ router.post('/', async (req, res) => {
       ad:       ad.trim(),
       kisaAd:   (kisaAd || '').trim() || undefined,
       kademe,
+      tur:      (['tasra', 'il_bolge'].includes(kademe) && tur) ? tur : undefined,
       ust:      ust || null,
       merkezIl: merkezIl || undefined,
       adres, telefon, email, aciklama,
@@ -175,6 +177,7 @@ router.get('/:id', async (req, res) => {
       baslik:        org.ad,
       org,
       children,
+      TUR_ETIKET:    Org.TUR_ETIKET,
       KADEME_ETIKET: KADEME_ETIKET(),
     });
   } catch (err) {
@@ -200,6 +203,8 @@ router.get('/:id/edit', async (req, res) => {
       selectedLevel:  org.kademe,
       KADEME:        KADEME_LIST(),
       KADEME_ETIKET: KADEME_ETIKET(),
+      TUR_ETIKET:    Org.TUR_ETIKET,
+      TURLER:        Org.TURLER,
       IL_KODLARI:    IL_KODLARI(),
     });
   } catch (err) {
@@ -212,13 +217,14 @@ router.get('/:id/edit', async (req, res) => {
 router.put('/:id', async (req, res) => {
   const t = res.locals.t;
   try {
-    const { ad, kisaAd, ust, merkezIl, adres, telefon, email, aciklama } = req.body;
+    const { ad, kisaAd, tur, ust, merkezIl, adres, telefon, email, aciklama } = req.body;
 
     const org = await Org.findById(req.params.id);
     if (!org) { req.flash('hata', t.org_flash_not_found); return res.redirect('/organization'); }
 
     org.ad       = ad.trim();
     org.kisaAd   = (kisaAd || '').trim() || undefined;
+    if (['tasra', 'il_bolge'].includes(org.kademe)) org.tur = tur || undefined;
     org.ust      = ust || null;
     org.merkezIl = merkezIl || undefined;
     org.adres    = adres;
@@ -297,13 +303,11 @@ router.delete('/:id', async (req, res) => {
 // ---------- API: Kademeye göre üst listesi ----------
 router.get('/api/parents/:level', async (req, res) => {
   try {
-    const levels = KADEME_LIST();
-    const idx    = levels.indexOf(req.params.level);
-    if (idx <= 0) return res.json([]);
-    const parentLevel = levels[idx - 1];
-    const list = await Org.find({ kademe: parentLevel, aktif: true })
+    const filtre = Org.ustFiltresi(req.params.level);
+    if (!filtre) return res.json([]);
+    const list = await Org.find(filtre)
       .sort({ ad: 1 })
-      .select('ad merkezIl slug _id')
+      .select('ad merkezIl slug tur _id')
       .lean();
     res.json(list);
   } catch (err) {

@@ -30,11 +30,17 @@ const KADEME = ['bakanlik', 'tasra', 'il_bolge', 'ake', 'alt_birim'];
 
 const KADEME_ETIKET = {
   bakanlik:  'Bakanlık',
-  tasra:     'Genel Müdürlük / Taşra',
-  il_bolge:  'İl / Bölge',
+  tasra:     'Genel Müdürlük / Taşra / Enstitü',
+  il_bolge:  'İl / Bölge / Enstitü',
   ake:       'AKE (Arama Kurtarma Ekibi)',
   alt_birim: 'Alt Birim',
 };
+
+// Tür: tasra kademesi → genel_mudurluk | tasra | enstitu ; il_bolge kademesi → il | bolge | enstitu
+const TUR_ETIKET = {
+  genel_mudurluk: 'Genel Müdürlük', tasra: 'Taşra (İl Müdürlükleri)', enstitu: 'Enstitü', il: 'İl', bolge: 'Bölge',
+};
+const TURLER = { tasra: ['genel_mudurluk', 'tasra', 'enstitu'], il_bolge: ['il', 'bolge', 'enstitu'] };
 
 const OrgSchema = new mongoose.Schema({
   ad:        { type: String, required: true, trim: true },
@@ -58,6 +64,7 @@ const OrgSchema = new mongoose.Schema({
   // Slug: sadece AKE (kademe 3) ve Alt Birim (kademe 4) için otomatik atanır
   slug:      { type: String, trim: true, unique: true, sparse: true },
 
+  tur:       { type: String, enum: ['genel_mudurluk', 'tasra', 'enstitu', 'il', 'bolge'] },
   kisaAd:    { type: String, trim: true },   // kısa ad (ör. İSTAR); ad alanı tam addır
   adres:     { type: String, trim: true },
   telefon:   { type: String, trim: true },
@@ -66,6 +73,22 @@ const OrgSchema = new mongoose.Schema({
   logo:      { yol: { type: String, default: '' }, tarih: { type: Date } },   // uploads/logos/ altındaki dosya adı
   aktif:     { type: Boolean, default: true },
 }, { timestamps: true });
+
+// Tür boşsa üst birimden çıkar: İl Müdürlükleri altı → il, Genel Müdürlük altı → bölge
+OrgSchema.pre('validate', async function(next) {
+  try {
+    if (this.kademe === 'tasra') {
+      if (!this.tur) this.tur = 'tasra';
+    } else if (this.kademe === 'il_bolge') {
+      if (!this.tur) {
+        const ust = this.ust ? await this.constructor.findById(this.ust).select('tur').lean() : null;
+        this.tur = ust && ust.tur === 'genel_mudurluk' ? 'bolge' : 'il';
+      }
+    } else { this.tur = undefined; }
+    if (this.tur && !(TURLER[this.kademe] || []).includes(this.tur)) return next(new Error('Bu kademe için geçersiz tür.'));
+    next();
+  } catch (e) { next(e); }
+});
 
 // ---------- Otomatik slug üretimi ----------
 OrgSchema.pre('save', async function(next) {
@@ -122,7 +145,7 @@ async function _ustildenIlBul(Org, ustId) {
   if (!ustId) return null;
   const ust = await Org.findById(ustId);
   if (!ust) return null;
-  if (ust.kademe === 'il_bolge') return ust;
+  if (ust.kademe === 'il_bolge' || (ust.kademe === 'tasra' && ust.tur === 'enstitu')) return ust;
   return _ustildenIlBul(Org, ust.ust);
 }
 
@@ -134,6 +157,36 @@ async function _ilKoduBul(Org, ilOrg, merkezIl) {
 
 OrgSchema.statics.IL_KODLARI    = IL_KODLARI;
 OrgSchema.statics.KADEME        = KADEME;
+OrgSchema.statics.TUR_ETIKET    = TUR_ETIKET;
+OrgSchema.statics.TURLER        = TURLER;
+
+/** AKE'nin üstü il/bölge/enstitü kademesi olabilir; doğrudan Bakanlığa bağlı enstitü de olabilir. */
+OrgSchema.statics.ustFiltresi = function (kademe) {
+  const i = KADEME.indexOf(kademe);
+  if (i <= 0) return null;
+  if (kademe === 'ake') return { $or: [{ kademe: 'il_bolge' }, { kademe: 'tasra', tur: 'enstitu' }], aktif: true };
+  return { kademe: KADEME[i - 1], aktif: true };
+};
+
+/** Resmî birim adı: il → "<ad> İl Tarım ve Orman Müdürlüğü"; bölge → "<GM kısa/ad> <bölge adı>"; diğerleri adıyla. */
+OrgSchema.statics.resmiAd = function (org, map) {
+  if (!org) return '';
+  const ad = org.ad || '';
+  // Türü kayıtlı olmayan eski il/bölge kayıtları: üstü Genel Müdürlük ise bölge, değilse il say
+  let tur = org.tur;
+  if (!tur && org.kademe === 'il_bolge') {
+    const u = org.ust && map ? map.get(String(org.ust)) : null;
+    tur = u && u.tur === 'genel_mudurluk' ? 'bolge' : 'il';
+  }
+  org = Object.assign({}, org, { tur });
+  if (org.tur === 'il' && !/Müdürlüğü/i.test(ad)) return `${ad} İl Tarım ve Orman Müdürlüğü`;
+  if (org.tur === 'bolge') {
+    const gm = org.ust && map ? map.get(String(org.ust)) : null;
+    const on = gm ? (gm.kisaAd || gm.ad) : '';
+    return on && !ad.toLowerCase().includes(String(on).toLowerCase()) ? `${on} ${ad}` : ad;
+  }
+  return ad;
+};
 OrgSchema.statics.KADEME_ETIKET = KADEME_ETIKET;
 
 module.exports = mongoose.model('Organization', OrgSchema);

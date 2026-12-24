@@ -41,6 +41,9 @@ module.exports = {
   org_field_parent:      'Üst Birim',
   org_field_name:        'Tam ad',
   org_field_name_ph:     'Birimin tam adı (ör. İstanbul İl Tarım ve Orman Müdürlüğü İSTAR Arama Kurtarma Ekibi)',
+  org_field_type:        'Tür',
+  org_type_auto:         'Otomatik (üst birime göre)',
+  org_type_note:         'İl Müdürlükleri altındaki kayıt “İl”, Genel Müdürlük altındaki kayıt “Bölge” olur. Enstitü ise burada seçilir; Bakanlığa ya da Genel Müdürlüğe bağlı olabilir.',
   org_field_short_name:  'Kısa ad',
   org_field_short_name_ph: 'Kısa ad (ör. İSTAR)',
   org_field_center_il:   'Merkez Adres İli',
@@ -695,6 +698,7 @@ module.exports = {
       fields: {
         slug:       ['Slug', '6 hane (ör. 340100)', 'Yalnız AKE ve alt birimlerde bulunur. Yeni kayıtta boş bırakılır, sistem otomatik verir. Var olan bir kaydı güncellemek için doldurulur.', ''],
         ad:         ['Tam ad', 'Metin', 'Birimin tam adı; resmî çıktılarda (künye vb.) bu ad yer alır.', 'İSTAR Arama Kurtarma Ekibi'],
+        tur:        ['Tür', 'Seçenek', 'Yalnız Genel Müdürlük/Taşra/Enstitü ve İl/Bölge/Enstitü kademelerinde. Boşsa üst birime göre otomatik (İl Müdürlükleri altı: İl, Genel Müdürlük altı: Bölge).', 'enstitu'],
         kisaAd:     ['Kısa ad', 'Metin', 'Birimin kısa adı; listelerde ve dar alanlarda kullanılır.', 'İSTAR'],
         kademe:     ['Kademe', 'Listeden', 'Sıra: bakanlik → tasra → il_bolge → ake → alt_birim. Var olan kaydın kademesi değiştirilemez.', 'ake'],
         ust:        ['Üst birim', 'Üst birimin slug\'ı veya tam adı', 'bakanlik dışındaki tüm kademelerde zorunlu. Üst birim bir önceki kademede olmalıdır (alt_birim → ake).', 'İstanbul İl Tarım ve Orman Müdürlüğü'],
