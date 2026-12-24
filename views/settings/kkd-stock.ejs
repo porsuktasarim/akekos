@@ -1,0 +1,44 @@
+<%- include('../partials/head') %>
+<%- include('../partials/sidebar') %>
+<div id="main">
+  <%- include('../partials/topbar') %>
+  <div class="content">
+    <%- include('../partials/alerts') %>
+    <%
+      const d = v => v ? new Date(v).toLocaleDateString('tr-TR', { timeZone: 'UTC' }) : '—';
+      const toplam = girisler.filter(g => g.aktif).reduce((s, g) => s + g.miktar, 0);
+    %>
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h5 class="mb-0"><%= baslik %> <span class="badge bg-secondary"><%= t.set_kkd_stock_total(toplam) %></span></h5>
+      <a href="/settings/kkd" class="btn btn-outline-secondary btn-sm"><%= t.set_kkd_stock_back %></a>
+    </div>
+    <p class="text-muted small"><%= t.set_kkd_stock_hint %></p>
+    <div class="card p-3 mb-3">
+      <h6><%= t.set_kkd_stock_add %></h6>
+      <form action="/settings/kkd/<%= x._id %>/stock" method="POST" class="row g-2 align-items-end">
+        <div class="col-md-2"><label class="form-label"><%= t.set_kkd_stock_brand %></label><input type="text" name="marka" class="form-control" maxlength="100"></div>
+        <div class="col-md-2"><label class="form-label"><%= t.set_kkd_stock_model %></label><input type="text" name="model" class="form-control" maxlength="100"></div>
+        <div class="col-md-1"><label class="form-label"><%= t.set_kkd_stock_qty %></label><input type="number" name="miktar" class="form-control" min="1" step="1" required></div>
+        <div class="col-md-2"><label class="form-label"><%= t.set_kkd_stock_date %></label><input type="text" name="tarih" class="form-control" placeholder="GG.AA.YYYY"></div>
+        <div class="col-md-2"><label class="form-label"><%= t.set_kkd_stock_invoice %></label><input type="text" name="faturaNo" class="form-control" maxlength="80"></div>
+        <div class="col-md-2"><label class="form-label"><%= t.pdoc_f_note %></label><input type="text" name="not" class="form-control" maxlength="500"></div>
+        <div class="col-md-1"><button class="btn btn-primary w-100"><i class="fas fa-plus"></i></button></div>
+      </form>
+    </div>
+    <div class="card p-0"><div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th><%= t.set_kkd_stock_date %></th><th><%= t.set_kkd_stock_brand %></th><th><%= t.set_kkd_stock_model %></th><th class="text-end"><%= t.set_kkd_stock_qty %></th><th><%= t.set_kkd_stock_invoice %></th><th><%= t.pdoc_f_note %></th><th></th></tr></thead>
+        <tbody>
+        <% girisler.forEach(g => { %>
+          <tr class="<%= g.aktif ? '' : 'text-muted text-decoration-line-through' %>">
+            <td><%= d(g.tarih) %></td><td><%= g.marka || '—' %></td><td><%= g.model || '—' %></td><td class="text-end"><%= g.miktar %></td><td><%= g.faturaNo || '—' %></td><td><%= g.not %></td>
+            <td class="text-end"><form action="/settings/kkd/<%= x._id %>/stock/<%= g._id %>/toggle" method="POST"><button class="btn btn-sm btn-outline-secondary" title="<%= g.aktif ? t.set_ut_deactivate : t.set_ut_activate %>"><i class="fas <%= g.aktif ? 'fa-eye-slash' : 'fa-eye' %>"></i></button></form></td>
+          </tr>
+        <% }) %>
+        <% if (!girisler.length) { %><tr><td colspan="7" class="text-muted text-center py-4"><%= t.set_kkd_stock_empty %></td></tr><% } %>
+        </tbody>
+      </table>
+    </div></div>
+  </div>
+</div>
+<%- include('../partials/foot') %>

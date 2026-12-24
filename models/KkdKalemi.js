@@ -7,9 +7,6 @@ const mongoose = require('mongoose');
 const KkdKalemiSchema = new mongoose.Schema({
   ad:       { type: String, required: true, unique: true, trim: true },
   bedenler: { type: String, default: '', trim: true },
-  marka:    { type: String, default: '', trim: true },
-  model:    { type: String, default: '', trim: true },
-  miktar:   { type: Number, default: null, min: 0 },   // eldeki toplam adet (sayım); boş = sayılmadı
   sira:     { type: Number, default: 100 },
   aktif:    { type: Boolean, default: true },
 }, { timestamps: true });

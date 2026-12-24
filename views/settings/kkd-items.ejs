@@ -16,12 +16,13 @@
           <tr class="<%= x.aktif ? '' : 'text-muted' %>">
             <td class="fw-semibold"><%= x.ad %><% if (!x.aktif) { %> <span class="badge badge-pasif"><%= t.set_ut_passive %></span><% } %></td>
             <td><%= x.bedenler || t.set_kkd_no_size %></td>
-            <td><%= [x.marka, x.model].filter(Boolean).join(' / ') || '—' %></td>
+            <td><%= x.markalar.join(', ') || '—' %></td>
             <% const sayildi = x.miktar !== null && x.miktar !== undefined; const kalan = sayildi ? x.miktar - x.zimmetli : null; %>
             <td class="text-end"><%= sayildi ? x.miktar : '—' %></td>
             <td class="text-end"><%= x.zimmetli %></td>
             <td class="text-end <%= kalan !== null && kalan < 0 ? 'text-danger fw-bold' : '' %>" <%- kalan !== null && kalan < 0 ? 'title="' + t.set_kkd_negative + '"' : '' %>><%= sayildi ? kalan : '—' %></td>
             <td class="text-end text-nowrap">
+              <a href="/settings/kkd/<%= x._id %>/stock" class="btn btn-sm btn-outline-primary" title="<%= t.set_kkd_stock_btn %>"><i class="fas fa-boxes-stacked me-1"></i><%= x.girisSayisi %></a>
               <a href="/settings/kkd/<%= x._id %>/edit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-pen"></i></a>
               <form action="/settings/kkd/<%= x._id %>/toggle" method="POST" class="d-inline"><button class="btn btn-sm btn-outline-secondary" title="<%= x.aktif ? t.set_ut_deactivate : t.set_ut_activate %>"><i class="fas <%= x.aktif ? 'fa-eye-slash' : 'fa-eye' %>"></i></button></form>
             </td>
