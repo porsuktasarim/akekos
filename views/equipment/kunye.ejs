@@ -49,14 +49,12 @@
     .qr { width: 26mm; height: 26mm; } .qr svg { width: 100%; height: 100%; }
     table.bilgi td { padding: 2px 6px; vertical-align: top; } table.bilgi td:first-child { width: 38%; color: #555; }
     h1 { font-size: 16pt; } h2 { font-size: 11pt; border-bottom: 1px solid #999; padding-bottom: 2px; margin: 10px 0 6px; }
-    .logo-bant { display: flex; justify-content: space-between; align-items: center; gap: 8mm; padding-bottom: 3mm; margin-bottom: 3mm; border-bottom: 1px solid #999; }
-    .logo-bant .bos { width: <%= (logolar && logolar.kural.bakanlikGenislikMm) || 50 %>mm; height: <%= (logolar && logolar.kural.azamiYukseklikMm) || 26 %>mm; }
-    .logo-bant img { width: 100%; height: 100%; object-fit: contain; filter: none; }
-    .logo-bant .bos:first-child img { object-position: left center; } .logo-bant .bos:last-child img { object-position: right center; }
-    .logo-bant .bos { flex: none; }
-    .baslik-orta { flex: 1; text-align: center; }
-    .baslik-orta .birim-ad { font-weight: 700; font-size: 12pt; }
-    .baslik-orta .kunye-ad { font-size: 11pt; letter-spacing: .5px; }
+    .logo-bant { display: flex; justify-content: space-between; align-items: center; gap: <%= (logolar && logolar.kural.guvenliAlanMm) || 5 %>mm; padding-bottom: 3mm; margin-bottom: 3mm; border-bottom: 1px solid #999; }
+    .logo-bant .bos { flex: none; height: <%= (logolar && logolar.kural.azamiYukseklikMm) || 26 %>mm; display: flex; align-items: center; }
+    .logo-bant img { height: 100%; width: auto; max-width: <%= (logolar && logolar.kural.azamiGenislikMm) || 50 %>mm; object-fit: contain; filter: none; }
+    .baslik-orta { flex: 1 1 0; min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; }
+    .baslik-orta .birim-ad { font-weight: 700; font-size: 12pt; line-height: 1.25; }
+    .baslik-orta .kunye-ad { font-size: 11pt; letter-spacing: .5px; line-height: 1.25; }
     @media print { body { background: #fff; } .sayfa { box-shadow: none; margin: 0; padding: 0; width: auto; min-height: 0; } .no-print { display: none !important; } }
   </style>
 </head>
@@ -70,7 +68,7 @@
   <% if (logolar && (logolar.bakanlik || logolar.birim)) { %>
   <div class="logo-bant">
     <div class="bos"><% if (logolar.bakanlik) { %><img src="/organization/<%= logolar.bakanlik._id %>/logo" alt="<%= logolar.bakanlik.ad %>"><% } %></div>
-    <div class="baslik-orta"><% if (ilAd) { %><div class="birim-ad"><%= ilAd %></div><% } %><div class="birim-ad"><%= birimAd %></div><div class="kunye-ad"><%= t.kunye_title %></div></div>
+    <div class="baslik-orta"><% if (ilAd) { %><div class="birim-ad fit"><%= ilAd %></div><% } %><div class="birim-ad fit"><%= birimAd %></div><div class="kunye-ad"><%= t.kunye_title %></div></div>
     <div class="bos"><% if (logolar.birim) { %><img src="/organization/<%= logolar.birim._id %>/logo" alt="<%= logolar.birim.ad %>"><% } %></div>
   </div>
   <% } %>
@@ -110,5 +108,20 @@
   <% } %>
   <div class="text-muted small mt-4"><%= t.kunye_footer(new Date().toLocaleDateString('tr-TR')) %></div>
 </div>
+<script>
+// Antet satırları tek satır kalır: sığmayan satırın yazı boyutu, sığana kadar küçültülür (en az 7 pt)
+function anteti_sigdir() {
+  document.querySelectorAll('.baslik-orta .fit').forEach(el => {
+    el.style.fontSize = '';
+    let pt = parseFloat(getComputedStyle(el).fontSize) * 0.75;
+    el.style.display = 'inline-block';
+    const kap = el.parentElement;
+    while (el.scrollWidth > kap.clientWidth && pt > 7) { pt -= 0.25; el.style.fontSize = pt + 'pt'; }
+    el.style.display = '';
+  });
+}
+window.addEventListener('load', anteti_sigdir);
+window.addEventListener('beforeprint', anteti_sigdir);
+</script>
 </body>
 </html>
