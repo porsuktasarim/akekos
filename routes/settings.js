@@ -6,6 +6,7 @@ const BelgeTuru = require('../models/BelgeTuru');
 const HizmetAlani = require('../models/HizmetAlani');
 const Ayar = require('../models/Ayar');
 const KkdKalemi = require('../models/KkdKalemi');
+const KkdZimmet = require('../models/KkdZimmet');
 
 function kodUret(ad) {
   return String(ad).toLocaleLowerCase('tr-TR').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u')
@@ -174,8 +175,19 @@ router.post('/service-areas/:id/toggle', async (req, res) => {
 
 // ─── KKD kalemleri ────────────────────────────────────────────────────────────
 const bedenSatiri = s => KkdKalemi.bedenListesi(s).join(', ');
+// marka / model / miktar (boş miktar = sayılmadı); geçersizse hata verir
+function kkdAlanlar(b, t) {
+  const ham = String(b.miktar === undefined ? '' : b.miktar).trim();
+  let miktar = null;
+  if (ham !== '') { miktar = Number(ham.replace(',', '.')); if (!Number.isInteger(miktar) || miktar < 0 || miktar > 1000000) throw new Error(t.set_kkd_err_qty); }
+  return { marka: String(b.marka || '').trim().slice(0, 100), model: String(b.model || '').trim().slice(0, 100), miktar };
+}
 router.get('/kkd', async (req, res) => {
   const liste = await KkdKalemi.find().sort({ sira: 1, ad: 1 }).lean();
+  // zimmetli adet: iade edilmemiş, aktif kayıtların adet toplamı
+  const toplam = await KkdZimmet.aggregate([{ $match: { aktif: true, iadeTarihi: null } }, { $group: { _id: '$kalem', adet: { $sum: '$adet' } } }]);
+  const zm = new Map(toplam.map(x => [String(x._id), x.adet]));
+  liste.forEach(x => { x.zimmetli = zm.get(String(x._id)) || 0; });
   res.render('settings/kkd-items', { baslik: res.locals.t.set_kkd_items, liste });
 });
 router.get('/kkd/new', (req, res) => res.render('settings/kkd-item-form', { baslik: res.locals.t.set_kkd_new, x: null }));
@@ -185,7 +197,7 @@ router.post('/kkd', async (req, res) => {
     const ad = String(req.body.ad || '').trim();
     if (!ad) throw new Error(t.set_kkd_err_name);
     if (await KkdKalemi.exists({ ad })) throw new Error(t.set_kkd_err_dup);
-    await KkdKalemi.create({ ad, bedenler: bedenSatiri(req.body.bedenler), sira: Number(req.body.sira) || 100 });
+    await KkdKalemi.create({ ad, bedenler: bedenSatiri(req.body.bedenler), sira: Number(req.body.sira) || 100, ...kkdAlanlar(req.body, t) });
     req.flash('basarili', t.set_kkd_saved);
     res.redirect('/settings/kkd');
   } catch (e) { req.flash('hata', e.message); res.redirect('/settings/kkd/new'); }
@@ -203,7 +215,7 @@ router.put('/kkd/:id', async (req, res) => {
     const ad = String(req.body.ad || '').trim();
     if (!ad) throw new Error(t.set_kkd_err_name);
     if (await KkdKalemi.exists({ ad, _id: { $ne: x._id } })) throw new Error(t.set_kkd_err_dup);
-    Object.assign(x, { ad, bedenler: bedenSatiri(req.body.bedenler), sira: Number(req.body.sira) || 100 });
+    Object.assign(x, { ad, bedenler: bedenSatiri(req.body.bedenler), sira: Number(req.body.sira) || 100, ...kkdAlanlar(req.body, t) });
     await x.save();
     req.flash('basarili', t.set_kkd_saved);
     res.redirect('/settings/kkd');

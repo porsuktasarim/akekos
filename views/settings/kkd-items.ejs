@@ -10,19 +10,24 @@
     </div>
     <div class="card p-0"><div class="table-responsive">
       <table class="table table-hover align-middle mb-0">
-        <thead><tr><th><%= t.set_kkd_col_name %></th><th><%= t.set_kkd_col_sizes %></th><th></th></tr></thead>
+        <thead><tr><th><%= t.set_kkd_col_name %></th><th><%= t.set_kkd_col_sizes %></th><th><%= t.set_kkd_col_brand %></th><th class="text-end"><%= t.set_kkd_col_qty %></th><th class="text-end"><%= t.set_kkd_col_assigned %></th><th class="text-end"><%= t.set_kkd_col_left %></th><th></th></tr></thead>
         <tbody>
         <% liste.forEach(x => { %>
           <tr class="<%= x.aktif ? '' : 'text-muted' %>">
             <td class="fw-semibold"><%= x.ad %><% if (!x.aktif) { %> <span class="badge badge-pasif"><%= t.set_ut_passive %></span><% } %></td>
             <td><%= x.bedenler || t.set_kkd_no_size %></td>
+            <td><%= [x.marka, x.model].filter(Boolean).join(' / ') || '—' %></td>
+            <% const sayildi = x.miktar !== null && x.miktar !== undefined; const kalan = sayildi ? x.miktar - x.zimmetli : null; %>
+            <td class="text-end"><%= sayildi ? x.miktar : '—' %></td>
+            <td class="text-end"><%= x.zimmetli %></td>
+            <td class="text-end <%= kalan !== null && kalan < 0 ? 'text-danger fw-bold' : '' %>" <%- kalan !== null && kalan < 0 ? 'title="' + t.set_kkd_negative + '"' : '' %>><%= sayildi ? kalan : '—' %></td>
             <td class="text-end text-nowrap">
               <a href="/settings/kkd/<%= x._id %>/edit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-pen"></i></a>
               <form action="/settings/kkd/<%= x._id %>/toggle" method="POST" class="d-inline"><button class="btn btn-sm btn-outline-secondary" title="<%= x.aktif ? t.set_ut_deactivate : t.set_ut_activate %>"><i class="fas <%= x.aktif ? 'fa-eye-slash' : 'fa-eye' %>"></i></button></form>
             </td>
           </tr>
         <% }) %>
-        <% if (!liste.length) { %><tr><td colspan="3" class="text-muted text-center py-4"><%= t.set_kkd_empty %></td></tr><% } %>
+        <% if (!liste.length) { %><tr><td colspan="7" class="text-muted text-center py-4"><%= t.set_kkd_empty %></td></tr><% } %>
         </tbody>
       </table>
     </div></div>
