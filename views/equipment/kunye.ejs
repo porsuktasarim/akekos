@@ -89,14 +89,6 @@
       </tbody></table>
     </div>
   </div>
-  <h2><%= t.kunye_section_tkys %></h2>
-  <% if (tkysSatirlar.length) { %>
-  <table class="bilgi w-100"><tbody>
-    <% tkysSatirlar.forEach(r => { %><tr><td><%= r[0] %></td><td><%= r[1] %></td></tr><% }) %>
-  </tbody></table>
-  <% } else { %>
-  <div class="damga"><%= t.kunye_tkys_none %></div>
-  <% } %>
   <% if (demirbase.ozellikler && demirbase.ozellikler.length) { %>
   <h2><%= t.kunye_section_props %></h2>
   <table class="bilgi w-100"><tbody>
@@ -104,6 +96,14 @@
   </tbody></table>
   <% } %>
   <% if (demirbase.notlar) { %><h2><%= t.equip_field_notes %></h2><div style="white-space:pre-line"><%= demirbase.notlar %></div><% } %>
+  <h2><%= t.kunye_section_tkys %></h2>
+  <% if (tkysSatirlar.length) { %>
+  <table class="bilgi w-100"><tbody>
+    <% tkysSatirlar.forEach(r => { %><tr><td><%= r[0] %></td><td><%= r[1] %></td></tr><% }) %>
+  </tbody></table>
+  <% } else { %>
+  <div class="text-center"><div class="damga"><%= t.kunye_tkys_none %></div></div>
+  <% } %>
   <h2><%= t.kunye_section_attach %></h2>
   <% if (!ekler.length) { %><div class="text-muted"><%= t.kunye_attach_none %></div><% } else { %>
   <ul class="mb-0"><% ekler.forEach(e => { %><li><%= e %></li><% }) %></ul>
