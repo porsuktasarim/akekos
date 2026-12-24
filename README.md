@@ -21,7 +21,8 @@ Yerelde: `npm install && npm start` (MONGO_URI verilmezse `mongodb://127.0.0.1:2
 
 | Modül | Açıklama |
 |---|---|
-| Organizasyon | Bakanlık → taşra → il/bölge → AKE → alt birim ağacı; slug otomatik (AKE: `[plaka][sıra]00`) |
+| Organizasyon | Bakanlık → (genel müdürlük / il müdürlükleri / enstitü) → (il / bölge / enstitü) → AKE → alt birim ağacı; slug otomatik (AKE: `[plaka][sıra]00`). Her birimin tam adı, kısa adı ve isteğe bağlı antet adı vardır; logo yüklenebilir (Kurumsal Kimlik Kılavuzu'na göre: en az 30 mm, güvenli alan, oran/renk değişmez) |
+| Ayarlar › Birim Türleri | Hiyerarşi türleri (`BirimTuru`): ad, son ek (resmî adın sonuna eklenir, ör. "İl Tarım ve Orman Müdürlüğü"), ekleyen kişiye uyarı, bağlanabileceği üst türler (isteğe bağlı). Organizasyon formu, Excel aktarımı ve künye anteti buna göre çalışır |
 | Ekipman Tipleri | Ana kategori → tip; sistem kodu (`slug`), özellik şablonu, bakım periyodu |
 | Ekipman Envanteri | Demirbaş kaydı: barkod (`<birim slug>-XXXXX`, ön ek kayıt anındaki birimin slug'ıdır ve devirde değişmez; açılışta eski biçimli barkodlar otomatik çevrilir), NFC/RFID, durum, INSARAG listesi, fiyat |
 | Edinme ve TKYS | Edinme şekli, fatura (KDV dahil fiyat), **TİF no/tarihi, sicil no, teslim alan, zimmet** |
@@ -34,7 +35,7 @@ Yerelde: `npm install && npm start` (MONGO_URI verilmezse `mongodb://127.0.0.1:2
 | Sarf/aksesuar ↔ ekipman | Çoka çok: ekipman tipine (tipteki tüm ekipmanda görünür) ve/veya tek tek ekipmana (barkodla) bağlanır; ekipman sayfasında "Uyumlu Sarf ve Aksesuar" olarak listelenir |
 | Garanti takibi | `garantiBitis`; ekipman sayfasında kalan/geçen gün, listede Garanti süzgeci, ana sayfada "yakında bitecek" (60 gün) ve "bitmiş" sayaçları; bakım kaydında "garanti kapsamında" işareti |
 | İstatistik blokları | Ana sayfa: durum dağılımı, kategoriye ve depolara göre ekipman; ekipman sayfası: bakım sayısı, bakımda geçen süre, envanterde kalma süresi; depo sayfası: durum özeti |
-| A4 künye | `/equipment/:id/kunye`: ana görsel + ekipman bilgileri + özellikler, diğer fotoğraf/belgeler "Ekler" listesinde; tek sayfa yazdırılır |
+| A4 künye | `/equipment/:id/kunye`: Bakanlık + birim logosu, il müdürlüğü / AKE adı / "Ekipman Künyesi" anteti, Ekipman Bilgileri (solda görsel, sağda bilgiler), özellikler, TKYS/TİF bölümü (kayıt yoksa damga), Ekler; tek sayfa yazdırılır. Logo kuralları `utils/logo.js` |
 | Toplu Veri Aktarımı | Excel/CSV/JSON içe ve dışa aktarım; önizleme → onay; boş hücre değeri korur, `-` siler |
 
 ### TKYS kuralı

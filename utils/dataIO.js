@@ -50,7 +50,7 @@ const OZELLIK_TIPLERI = ['text', 'number', 'boolean', 'select', 'date'];
 
 const STRUCTURE = {
   organization: { sheet: 'organizasyon', listUrl: '/organization', fields: [
-    ['slug', 'C', 'text'], ['ad', 'Y', 'text'], ['kisaAd', 'N', 'text'], ['antetAdi', 'N', 'text'], ['tur', 'N', 'enum', () => Object.entries(Organization.TUR_ETIKET)], ['kademe', 'Y', 'enum', KADEME_OPTS], ['ust', 'C', 'text'],
+    ['slug', 'C', 'text'], ['ad', 'Y', 'text'], ['kisaAd', 'N', 'text'], ['antetAdi', 'N', 'text'], ['birimTuru', 'C', 'text'], ['kademe', 'C', 'enum', KADEME_OPTS], ['ust', 'C', 'text'],
     ['merkezIl', 'C', 'enum', IL_OPTS], ['adres', 'N', 'text'], ['telefon', 'N', 'text'], ['email', 'N', 'text'],
     ['aciklama', 'N', 'text'], ['aktif', 'N', 'bool', BOOL_OPTS], ['olusturma', 'X', 'date'], ['guncelleme', 'X', 'date'],
   ] },
@@ -410,24 +410,45 @@ async function cascadeDeactivate(parentId) {
   for (const c of children) { c.aktif = false; await c.save(); await cascadeDeactivate(c._id); }
 }
 
+const LEGACY_TUR = { bakanlik: 'bakanlik', tasra: 'il_mudurlukleri', il_bolge: 'il', ake: 'ake', alt_birim: 'alt_birim' };
+
 async function processOrganization(vals, ctx, commit) {
-  const KADEME = Organization.KADEME;
+  const BirimTuru = require('../models/BirimTuru');
   let doc = null;
   if (has(vals, 'slug')) {
     doc = await Organization.findOne({ slug: vals.slug });
     if (!doc) throw new Error(t.data_err.org_slug_none(vals.slug));
   }
-  const kademe = vals.kademe || (doc && doc.kademe);
-  if (!kademe) throw new Error(t.data_err.required('kademe'));
-  if (doc && vals.kademe && vals.kademe !== doc.kademe) throw new Error(t.data_err.org_kademe_lock);
+
+  // Birim türü: kod ya da ad; verilmediyse eski dosyalar için kademeden varsayılan tür
+  let tur = null;
+  if (has(vals, 'birimTuru')) {
+    const v = String(vals.birimTuru).trim();
+    tur = await BirimTuru.findOne({ kod: v }) || await BirimTuru.findOne({ ad: nameRe(v) });
+    if (!tur) throw new Error(t.data_err.org_type_none(vals.birimTuru));
+  } else if (doc && doc.birimTuru) {
+    tur = await BirimTuru.findById(doc.birimTuru);
+  } else if (vals.kademe || (doc && doc.kademe)) {
+    tur = await BirimTuru.findOne({ kod: LEGACY_TUR[vals.kademe || doc.kademe] });
+  }
+  if (!tur) throw new Error(t.data_err.required('birimTuru'));
+  if (doc && doc.birimTuru && String(doc.birimTuru) !== String(tur._id) && ['ake', 'alt_birim'].includes(doc.kademe)) throw new Error(t.data_err.org_kademe_lock);
 
   let parent = null;
-  const idx = KADEME.indexOf(kademe);
   if (has(vals, 'ust')) {
-    if (kademe === 'bakanlik') throw new Error(t.data_err.org_root_parent);
-    parent = await findOrgRef(vals.ust, ctx, kademe === 'ake' ? ['il_bolge', 'tasra'] : [KADEME[idx - 1]]);
-    if (!parent) throw new Error(t.data_err.org_parent_none(vals.ust, KADEME[idx - 1]));
+    if (tur.rol === 'bakanlik') throw new Error(t.data_err.org_root_parent);
+    parent = await findOrgRef(vals.ust, ctx, null);
+    if (!parent) throw new Error(t.data_err.org_parent_none(vals.ust, tur.ust && tur.ust.length ? '' : ''));
+  } else if (doc && doc.ust) {
+    parent = await Organization.findById(doc.ust);
   }
+  // Üst birimin türü bu türün izin verdiği üst türlerden olmalı
+  if (parent && !parent._pending && tur.ust && tur.ust.length && !tur.ust.some(id => String(id) === String(parent.birimTuru))) {
+    throw new Error(t.data_err.org_type_parent(tur.ad, parent.ad));
+  }
+
+  const kademe = tur.rol === 'bakanlik' ? 'bakanlik' : tur.rol === 'ake' ? 'ake' : tur.rol === 'alt_birim' ? 'alt_birim'
+    : (parent && parent.kademe === 'bakanlik' ? 'tasra' : 'il_bolge');
 
   if (!doc) {
     if (!has(vals, 'ad')) throw new Error(t.data_err.required('ad'));
@@ -444,13 +465,13 @@ async function processOrganization(vals, ctx, commit) {
   const label = has(vals, 'ad') ? vals.ad : doc.ad;
 
   if (!commit) {
-    if (action === 'create') ctx.pendingOrg.push({ _pending: true, _id: null, ad: vals.ad, kademe, slug: null });
+    if (action === 'create') ctx.pendingOrg.push({ _pending: true, _id: null, ad: vals.ad, kademe, birimTuru: tur._id, slug: null });
     return { action, label };
   }
   if (!doc) doc = new Organization({ kademe });
   if (vals.ad !== undefined && vals.ad !== CLEAR) doc.ad = vals.ad;
   if (parent) doc.ust = parent._id;
-  if (has(vals, 'tur') && vals.tur !== CLEAR && ['tasra', 'il_bolge'].includes(kademe)) doc.tur = vals.tur;
+  doc.birimTuru = tur._id;
   for (const k of ['kisaAd', 'antetAdi', 'merkezIl', 'adres', 'telefon', 'email', 'aciklama']) setIf(doc, vals, k, k, undefined);
   const deactivate = vals.aktif === false && doc.aktif !== false;
   if (typeof vals.aktif === 'boolean') doc.aktif = vals.aktif;
@@ -838,11 +859,12 @@ async function loadRows(id) {
   if (id === 'organization') {
     const all = await Organization.find().lean();
     const byId = new Map(all.map(o => [String(o._id), o]));
+    const turKod = new Map((await require('../models/BirimTuru').find().select('kod').lean()).map(x => [String(x._id), x.kod]));
     const K = Organization.KADEME;
     all.sort((a, b) => K.indexOf(a.kademe) - K.indexOf(b.kademe) || String(a.slug || '').localeCompare(String(b.slug || '')) || a.ad.localeCompare(b.ad, 'tr'));
     return all.map(o => {
       const p = o.ust ? byId.get(String(o.ust)) : null;
-      return { slug: o.slug || '', ad: o.ad, kisaAd: o.kisaAd || '', antetAdi: o.antetAdi || '', tur: o.tur || '', kademe: o.kademe, ust: p ? (p.slug || p.ad) : '',
+      return { slug: o.slug || '', ad: o.ad, kisaAd: o.kisaAd || '', antetAdi: o.antetAdi || '', birimTuru: o.birimTuru ? (turKod.get(String(o.birimTuru)) || '') : '', kademe: o.kademe, ust: p ? (p.slug || p.ad) : '',
         merkezIl: o.merkezIl || '', adres: o.adres || '', telefon: o.telefon || '', email: o.email || '',
         aciklama: o.aciklama || '', aktif: boolOut(o.aktif !== false), olusturma: fmtDate(o.createdAt), guncelleme: fmtDate(o.updatedAt) };
     });

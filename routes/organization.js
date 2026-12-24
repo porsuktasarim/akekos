@@ -42,45 +42,40 @@ router.get('/', async (req, res) => {
   }
 });
 
+// ---------- Birim türü yardımcıları ----------
+const BirimTuru = require('../models/BirimTuru');
+async function turListesi() { return BirimTuru.find({ aktif: true }).sort({ sira: 1, ad: 1 }).lean(); }
+async function turParents(turId, haric) {
+  const tur = await BirimTuru.findById(turId).lean();
+  if (!tur || tur.rol === 'bakanlik') return [];
+  const filtre = { aktif: true };
+  if (tur.ust && tur.ust.length) filtre.birimTuru = { $in: tur.ust };
+  if (haric) filtre._id = { $ne: haric };
+  const list = await Org.find(filtre).sort({ ad: 1 }).select('ad merkezIl slug birimTuru').lean();
+  const turler = await BirimTuru.find().select('rol').lean();
+  const rolMap = new Map(turler.map(x => [String(x._id), x.rol]));
+  return list.map(o => ({ ...o, turRol: rolMap.get(String(o.birimTuru)) || '' }));
+}
+
 // ---------- Yeni kayıt formu ----------
 router.get('/new', async (req, res) => {
   const t = res.locals.t;
   try {
-    const levels = KADEME_LIST();
-    let selectedParent = req.query.parent || null;
-    let selectedLevel  = req.query.level  || null;
-
-    if (selectedParent && selectedLevel) {
-      const idx = levels.indexOf(selectedLevel);
-      if (idx >= 0 && idx < levels.length - 1) {
-        selectedLevel = levels[idx + 1];
-      } else {
-        req.flash('hata', t.org_flash_no_sub_possible);
-        return res.redirect('/organization/' + selectedParent);
-      }
-    }
-
+    const selectedParent = req.query.parent || null;
+    const turler = await turListesi();
+    let selectedTur = req.query.tur || null;
     let parents = [];
-    if (selectedLevel) {
-      const idx = levels.indexOf(selectedLevel);
-      if (idx > 0) {
-        parents = await Org.find(Org.ustFiltresi(selectedLevel)).sort({ ad: 1 }).lean();
-      }
-    } else {
-      parents = await Org.find({ aktif: true }).sort({ kademe: 1, ad: 1 }).lean();
+    let uygunTurler = turler;
+    if (selectedParent) {
+      const p = await Org.findById(selectedParent).select('birimTuru').lean();
+      uygunTurler = turler.filter(x => p && p.birimTuru && (x.ust || []).some(id => String(id) === String(p.birimTuru)));
+      if (!uygunTurler.length) { req.flash('hata', t.org_flash_no_sub_possible); return res.redirect('/organization/' + selectedParent); }
+      if (!selectedTur && uygunTurler.length === 1) selectedTur = String(uygunTurler[0]._id);
     }
-
+    if (selectedTur) parents = await turParents(selectedTur);
     res.render('organization/form', {
-      baslik:        t.org_new,
-      org:           null,
-      parents,
-      selectedParent,
-      selectedLevel,
-      KADEME:        KADEME_LIST(),
-      KADEME_ETIKET: KADEME_ETIKET(),
-      TUR_ETIKET:    Org.TUR_ETIKET,
-      TURLER:        Org.TURLER,
-      IL_KODLARI:    IL_KODLARI(),
+      baslik: t.org_new, org: null, parents, selectedParent, selectedTur,
+      turler: uygunTurler, KADEME_ETIKET: KADEME_ETIKET(), IL_KODLARI: IL_KODLARI(),
     });
   } catch (err) {
     req.flash('hata', err.message);
@@ -92,21 +87,21 @@ router.get('/new', async (req, res) => {
 router.post('/', async (req, res) => {
   const t = res.locals.t;
   try {
-    const { ad, kisaAd, antetAdi, tur, kademe, ust, merkezIl, adres, telefon, email, aciklama } = req.body;
-
-    if (kademe !== 'bakanlik' && !ust) {
+    const { ad, kisaAd, antetAdi, birimTuru, ust, merkezIl, adres, telefon, email, aciklama } = req.body;
+    const tur = await BirimTuru.findById(birimTuru).lean();
+    if (!tur) { req.flash('hata', t.org_flash_no_type); return res.redirect('/organization/new'); }
+    if (tur.rol !== 'bakanlik' && !ust) {
       req.flash('hata', t.org_flash_no_parent);
       return res.redirect('/organization/new');
     }
 
     const org = new Org({
-      ad:       ad.trim(),
-      kisaAd:   (kisaAd || '').trim() || undefined,
-      antetAdi: (antetAdi || '').trim() || undefined,
-      kademe,
-      tur:      (['tasra', 'il_bolge'].includes(kademe) && tur) ? tur : undefined,
-      ust:      ust || null,
-      merkezIl: merkezIl || undefined,
+      ad:        ad.trim(),
+      kisaAd:    (kisaAd || '').trim() || undefined,
+      antetAdi:  (antetAdi || '').trim() || undefined,
+      birimTuru: tur._id,
+      ust:       tur.rol === 'bakanlik' ? null : ust,
+      merkezIl:  merkezIl || undefined,
       adres, telefon, email, aciklama,
     });
 
@@ -178,7 +173,7 @@ router.get('/:id', async (req, res) => {
       baslik:        org.ad,
       org,
       children,
-      TUR_ETIKET:    Org.TUR_ETIKET,
+      turAd:         org.birimTuru ? ((await BirimTuru.findById(org.birimTuru).select('ad').lean()) || {}).ad : '',
       KADEME_ETIKET: KADEME_ETIKET(),
     });
   } catch (err) {
@@ -194,19 +189,16 @@ router.get('/:id/edit', async (req, res) => {
     const org = await Org.findById(req.params.id).lean();
     if (!org) { req.flash('hata', t.org_flash_not_found); return res.redirect('/organization'); }
 
-    const parents = await Org.find({ aktif: true, _id: { $ne: org._id } }).sort({ kademe: 1, ad: 1 }).lean();
+    const turler = await turListesi();
+    const parents = org.birimTuru ? await turParents(org.birimTuru, org._id) : [];
 
     res.render('organization/form', {
-      baslik:        t.org_edit_prefix + org.ad,
-      org,
-      parents,
+      baslik:         t.org_edit_prefix + org.ad,
+      org, parents, turler,
       selectedParent: org.ust ? org.ust.toString() : null,
-      selectedLevel:  org.kademe,
-      KADEME:        KADEME_LIST(),
-      KADEME_ETIKET: KADEME_ETIKET(),
-      TUR_ETIKET:    Org.TUR_ETIKET,
-      TURLER:        Org.TURLER,
-      IL_KODLARI:    IL_KODLARI(),
+      selectedTur:    org.birimTuru ? String(org.birimTuru) : null,
+      KADEME_ETIKET:  KADEME_ETIKET(),
+      IL_KODLARI:     IL_KODLARI(),
     });
   } catch (err) {
     req.flash('hata', err.message);
@@ -218,7 +210,7 @@ router.get('/:id/edit', async (req, res) => {
 router.put('/:id', async (req, res) => {
   const t = res.locals.t;
   try {
-    const { ad, kisaAd, antetAdi, tur, ust, merkezIl, adres, telefon, email, aciklama } = req.body;
+    const { ad, kisaAd, antetAdi, birimTuru, ust, merkezIl, adres, telefon, email, aciklama } = req.body;
 
     const org = await Org.findById(req.params.id);
     if (!org) { req.flash('hata', t.org_flash_not_found); return res.redirect('/organization'); }
@@ -226,7 +218,7 @@ router.put('/:id', async (req, res) => {
     org.ad       = ad.trim();
     org.kisaAd   = (kisaAd || '').trim() || undefined;
     org.antetAdi = (antetAdi || '').trim() || undefined;
-    if (['tasra', 'il_bolge'].includes(org.kademe)) org.tur = tur || undefined;
+    if (birimTuru) org.birimTuru = birimTuru;
     org.ust      = ust || null;
     org.merkezIl = merkezIl || undefined;
     org.adres    = adres;
@@ -303,15 +295,9 @@ router.delete('/:id', async (req, res) => {
 });
 
 // ---------- API: Kademeye göre üst listesi ----------
-router.get('/api/parents/:level', async (req, res) => {
+router.get('/api/parents/:turId', async (req, res) => {
   try {
-    const filtre = Org.ustFiltresi(req.params.level);
-    if (!filtre) return res.json([]);
-    const list = await Org.find(filtre)
-      .sort({ ad: 1 })
-      .select('ad merkezIl slug tur _id')
-      .lean();
-    res.json(list);
+    res.json(await turParents(req.params.turId));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

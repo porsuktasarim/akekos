@@ -31,7 +31,7 @@
         <%= KADEME_ETIKET[node.kademe] || node.kademe %>
       </span>
       <div class="ms-auto d-flex gap-1">
-        <a href="/organization/new?parent=<%= node._id %>&level=<%= node.kademe %>"
+        <a href="/organization/new?parent=<%= node._id %>"
            class="btn btn-xs btn-outline-secondary" title="<%= t.add_sub_unit %>">
           <i class="fas fa-plus fa-xs"></i>
         </a>

@@ -1,0 +1,49 @@
+<%- include('../partials/head') %>
+<%- include('../partials/sidebar') %>
+<div id="main">
+  <%- include('../partials/topbar') %>
+  <div class="content">
+    <%- include('../partials/alerts') %>
+    <div class="card p-4" style="max-width:680px">
+      <h5 class="mb-4"><%= baslik %></h5>
+      <% if (tur && tur.sistem) { %><div class="alert alert-info py-2 small"><%= t.set_ut_system_note %></div><% } %>
+      <form action="<%= tur ? '/settings/unit-types/' + tur._id + '?_method=PUT' : '/settings/unit-types' %>" method="POST">
+        <div class="row g-3">
+          <div class="col-md-8">
+            <label class="form-label fw-semibold"><%= t.set_ut_f_name %> <span class="text-danger">*</span></label>
+            <input type="text" name="ad" class="form-control" required value="<%= tur ? tur.ad : '' %>">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label"><%= t.set_ut_f_order %></label>
+            <input type="number" name="sira" class="form-control" value="<%= tur ? tur.sira : 100 %>">
+          </div>
+          <div class="col-12">
+            <label class="form-label"><%= t.set_ut_f_suffix %></label>
+            <input type="text" name="sonek" class="form-control" value="<%= tur ? (tur.sonek || '') : '' %>" placeholder="<%= t.set_ut_f_suffix_ph %>">
+          </div>
+          <div class="col-12">
+            <label class="form-label"><%= t.set_ut_f_warn %></label>
+            <input type="text" name="uyari" class="form-control" value="<%= tur ? (tur.uyari || '') : '' %>" placeholder="<%= t.set_ut_f_warn_ph %>">
+          </div>
+          <div class="col-12">
+            <label class="form-label"><%= t.set_ut_f_up %></label>
+            <div class="border rounded p-2" style="max-height:220px;overflow:auto">
+              <% diger.forEach(d => { const secili = tur && (tur.ust || []).some(id => String(id) === String(d._id)); %>
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="ust" value="<%= d._id %>" id="u<%= d._id %>" <%= secili ? 'checked' : '' %>>
+                  <label class="form-check-label" for="u<%= d._id %>"><%= d.ad %></label>
+                </div>
+              <% }) %>
+            </div>
+            <small class="text-muted"><%= t.set_ut_f_up_note %></small>
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+          <button class="btn btn-primary"><i class="fas fa-save me-1"></i><%= t.save %></button>
+          <a href="/settings/unit-types" class="btn btn-outline-secondary"><%= t.cancel %></a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<%- include('../partials/foot') %>

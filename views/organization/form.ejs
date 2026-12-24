@@ -12,49 +12,26 @@
 
         <div class="row g-3">
 
-          <!-- Kademe -->
+          <!-- Birim türü -->
           <div class="col-md-6">
-            <label class="form-label fw-semibold"><%= t.org_field_level %> <span class="text-danger">*</span></label>
-            <% if (org) { %>
-              <input type="text" class="form-control" readonly value="<%= KADEME_ETIKET[org.kademe] %>">
-              <small class="text-muted"><%= t.org_field_level_note %></small>
-            <% } else { %>
-              <select name="kademe" id="levelSelect" class="form-select" required>
-                <option value=""><%= t.select %></option>
-                <% KADEME.forEach(k => { %>
-                  <option value="<%= k %>" <%= selectedLevel === k ? 'selected' : '' %>><%= KADEME_ETIKET[k] %></option>
-                <% }) %>
-              </select>
-            <% } %>
-          </div>
-
-          <div class="col-12">
-            <label class="form-label fw-semibold"><%= t.org_field_letterhead %></label>
-            <input type="text" name="antetAdi" class="form-control" value="<%= org ? (org.antetAdi||'') : '' %>" placeholder="<%= t.org_field_letterhead_ph %>">
-            <small class="text-muted"><%= t.org_field_letterhead_note %></small>
-          </div>
-
-          <!-- Tür (Genel Müdürlük/Taşra/Enstitü ya da İl/Bölge/Enstitü) -->
-          <div class="col-md-6" id="turRow" style="display:none">
-            <label class="form-label fw-semibold"><%= t.org_field_type %></label>
-            <select name="tur" id="turSelect" class="form-select">
-              <option value=""><%= t.org_type_auto %></option>
+            <label class="form-label fw-semibold"><%= t.org_field_type %> <span class="text-danger">*</span></label>
+            <select name="birimTuru" id="turSelect" class="form-select" required <%= (org && ['ake','alt_birim'].includes(org.kademe)) ? 'disabled' : '' %>>
+              <option value=""><%= t.select %></option>
+              <% turler.forEach(tu => { %>
+                <option value="<%= tu._id %>" <%= selectedTur && String(selectedTur) === String(tu._id) ? 'selected' : '' %>><%= tu.ad %></option>
+              <% }) %>
             </select>
+            <% if (org && ['ake','alt_birim'].includes(org.kademe)) { %><input type="hidden" name="birimTuru" value="<%= selectedTur %>"><% } %>
             <small class="text-muted"><%= t.org_type_note %></small>
           </div>
 
           <!-- Üst birim -->
           <div class="col-md-6" id="parentRow">
-            <label class="form-label fw-semibold">
-              <%= t.org_field_parent %>
-              <% if (selectedLevel && selectedLevel !== 'bakanlik') { %><span class="text-danger">*</span><% } %>
-            </label>
-            <select name="ust" id="parentSelect" class="form-select"
-              <%= (selectedLevel && selectedLevel !== 'bakanlik') ? 'required' : '' %>>
+            <label class="form-label fw-semibold"><%= t.org_field_parent %> <span class="text-danger" id="parentStar">*</span></label>
+            <select name="ust" id="parentSelect" class="form-select">
               <option value=""><%= t.select %></option>
               <% parents.forEach(u => { %>
-                <option value="<%= u._id %>"
-                  <%= (selectedParent && selectedParent.toString() === u._id.toString()) ? 'selected' : '' %>>
+                <option value="<%= u._id %>" <%= (selectedParent && selectedParent.toString() === u._id.toString()) ? 'selected' : '' %>>
                   <%= u.ad %><%= u.merkezIl ? ' (' + u.merkezIl + ')' : '' %><%= u.slug ? ' [' + u.slug + ']' : '' %>
                 </option>
               <% }) %>
@@ -66,15 +43,22 @@
             <label class="form-label fw-semibold"><%= t.org_field_name %> <span class="text-danger">*</span></label>
             <input type="text" name="ad" class="form-control" required
                    value="<%= org ? org.ad : '' %>" placeholder="<%= t.org_field_name_ph %>">
+            <div class="form-text text-warning-emphasis" id="turUyari"></div>
+            <div class="form-text" id="adOnizleme"></div>
           </div>
           <div class="col-12">
             <label class="form-label fw-semibold"><%= t.org_field_short_name %></label>
             <input type="text" name="kisaAd" class="form-control" value="<%= org ? (org.kisaAd||'') : '' %>" placeholder="<%= t.org_field_short_name_ph %>">
           </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold"><%= t.org_field_letterhead %></label>
+            <input type="text" name="antetAdi" class="form-control" value="<%= org ? (org.antetAdi||'') : '' %>" placeholder="<%= t.org_field_letterhead_ph %>">
+            <small class="text-muted"><%= t.org_field_letterhead_note %></small>
+          </div>
 
           <!-- Merkez İl -->
           <%
-            const centerRequired = ['il_bolge','ake','alt_birim'].includes(selectedLevel || (org && org.kademe));
+            const centerRequired = ['il_bolge','ake','alt_birim'].includes(org && org.kademe);
             const centerSelected = (org && org.merkezIl) || '';
           %>
           <div class="col-md-6" id="centerIlRow">
@@ -142,74 +126,69 @@
 <%- include('../partials/foot') %>
 
 <script>
-const levelSelect    = document.getElementById('levelSelect');
-const parentSelect   = document.getElementById('parentSelect');
+const TURLER = <%- JSON.stringify(turler.map(x => ({ id: String(x._id), ad: x.ad, sonek: x.sonek || '', uyari: x.uyari || '', rol: x.rol, ust: (x.ust || []).map(String) }))) %>;
+const turSelect = document.getElementById('turSelect');
+const parentSelect = document.getElementById('parentSelect');
 const centerIlSelect = document.getElementById('centerIlSelect');
+const adInput = document.querySelector('input[name="ad"]');
+let previousParent = '<%= selectedParent || "" %>';
 
-const TURLER = <%- JSON.stringify(TURLER) %>;
-const TUR_ETIKET = <%- JSON.stringify(TUR_ETIKET) %>;
-const mevcutTur = '<%= org && org.tur ? org.tur : "" %>';
-function updateTur(level) {
-  const row = document.getElementById('turRow'), sel = document.getElementById('turSelect');
-  const list = TURLER[level];
-  row.style.display = list ? '' : 'none';
-  if (!list) { sel.value = ''; return; }
-  sel.innerHTML = '<option value=""><%= t.org_type_auto %></option>' + list.map(k => `<option value="${k}"${k === mevcutTur ? ' selected' : ''}>${TUR_ETIKET[k]}</option>`).join('');
+function turBul(id) { return TURLER.find(x => x.id === id); }
+
+function adOnizle() {
+  const tu = turBul(turSelect.value), el = document.getElementById('adOnizleme');
+  const ad = adInput.value.trim();
+  if (!tu || !tu.sonek || !ad) { el.textContent = ''; return; }
+  const kucuk = x => x.toLocaleLowerCase('tr-TR');
+  el.textContent = '<%= t.org_name_preview %>' + (kucuk(ad).endsWith(kucuk(tu.sonek)) ? ad : ad + ' ' + tu.sonek);
 }
-updateTur('<%= selectedLevel || "" %>');
 
-const centerRequiredLevels = ['il_bolge', 'ake', 'alt_birim'];
-const previousParent = '<%= selectedParent || "" %>';
-
-function updateCenterIl(level) {
+function merkezIlZorunlu(zorunlu) {
   if (!centerIlSelect) return;
-  const required = centerRequiredLevels.includes(level);
-  centerIlSelect.required = required;
-  const label  = centerIlSelect.closest('.col-md-6').querySelector('label');
-  const star   = label.querySelector('.required-star');
-  if (required && !star) {
-    const s = document.createElement('span');
-    s.className   = 'text-danger required-star';
-    s.textContent = ' *';
-    label.appendChild(s);
-  } else if (!required && star) {
-    star.remove();
-  }
+  centerIlSelect.required = zorunlu;
+  const label = centerIlSelect.closest('.col-md-6').querySelector('label');
+  const star = label.querySelector('.required-star');
+  if (zorunlu && !star) { const s = document.createElement('span'); s.className = 'text-danger required-star'; s.textContent = ' *'; label.appendChild(s); }
+  else if (!zorunlu && star) star.remove();
 }
 
-if (levelSelect) {
-  levelSelect.addEventListener('change', async function() {
-    const level = this.value;
-
-    updateCenterIl(level);
-    updateTur(level);
-
-    if (!level || level === 'bakanlik') {
-      parentSelect.innerHTML = '<option value=""><%= t.none %></option>';
-      parentSelect.required  = false;
-      return;
-    }
-
-    parentSelect.innerHTML = '<option value=""><%= t.loading %></option>';
-    parentSelect.required  = true;
-
-    try {
-      const r    = await fetch('/organization/api/parents/' + level);
-      const list = await r.json();
-      let opts   = '<option value=""><%= t.select %></option>';
-      list.forEach(u => {
-        let label = u.ad;
-        if (u.merkezIl) label += ' (' + u.merkezIl + ')';
-        if (u.slug)     label += ' [' + u.slug + ']';
-        const sel = previousParent && previousParent === u._id ? ' selected' : '';
-        opts += `<option value="${u._id}"${sel}>${label}</option>`;
-      });
-      parentSelect.innerHTML = opts;
-    } catch(e) {
-      parentSelect.innerHTML = '<option value=""><%= t.retry %></option>';
-    }
-  });
-
-  if (levelSelect.value) updateCenterIl(levelSelect.value);
+async function turDegisti() {
+  const tu = turBul(turSelect.value);
+  document.getElementById('turUyari').textContent = tu ? tu.uyari : '';
+  adOnizle();
+  const kok = tu && tu.rol === 'bakanlik';
+  parentSelect.required = !!tu && !kok;
+  document.getElementById('parentStar').style.display = kok ? 'none' : '';
+  if (!tu) { parentSelect.innerHTML = '<option value=""><%= t.select %></option>'; return; }
+  if (kok) { parentSelect.innerHTML = '<option value=""><%= t.none %></option>'; merkezIlZorunlu(false); return; }
+  parentSelect.innerHTML = '<option value=""><%= t.loading %></option>';
+  try {
+    const list = await (await fetch('/organization/api/parents/' + tu.id)).json();
+    let opts = '<option value=""><%= t.select %></option>';
+    list.forEach(u => {
+      let label = u.ad;
+      if (u.merkezIl) label += ' (' + u.merkezIl + ')';
+      if (u.slug) label += ' [' + u.slug + ']';
+      opts += `<option value="${u._id}" data-rol="${u.turRol || ''}"${previousParent === u._id ? ' selected' : ''}>${label}</option>`;
+    });
+    parentSelect.innerHTML = opts;
+    merkezIlGuncelle();
+  } catch (e) { parentSelect.innerHTML = '<option value=""><%= t.retry %></option>'; }
 }
+
+// Merkez il: AKE ve alt birimde, ayrıca Bakanlığın doğrudan altında olmayan birimlerde zorunlu
+const PARENT_ROLES = {};
+function merkezIlGuncelle() {
+  const tu = turBul(turSelect.value);
+  if (!tu) return merkezIlZorunlu(false);
+  if (tu.rol === 'ake' || tu.rol === 'alt_birim') return merkezIlZorunlu(true);
+  const opt = parentSelect.selectedOptions[0];
+  const ustRol = opt && opt.dataset ? opt.dataset.rol : '';
+  merkezIlZorunlu(tu.rol === 'birim' && !!parentSelect.value && ustRol !== 'bakanlik');
+}
+
+turSelect.addEventListener('change', () => { previousParent = ''; turDegisti(); });
+parentSelect.addEventListener('change', merkezIlGuncelle);
+adInput.addEventListener('input', adOnizle);
+if (turSelect.value) turDegisti();
 </script>

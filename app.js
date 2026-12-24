@@ -20,6 +20,7 @@ connectDB().then(async () => {
       await Organization.create({ ad: 'Tarım ve Orman Bakanlığı', kademe: 'bakanlik' });
       console.log('[Seed] Bakanlık oluşturuldu.');
     }
+    await require('./seeds/birimTuru')();
     await seedAnaKategoriler();
     const seedEkipmanTipleri = require('./seeds/ekipmanTipi');
     await seedEkipmanTipleri();
@@ -77,6 +78,7 @@ app.use((req, res, next) => {
 app.use('/',             require('./routes/auth'));
 app.use('/',             require('./routes/dashboard'));
 app.use('/organization', require('./routes/organization'));
+app.use('/settings',     require('./routes/settings'));
 app.use('/equipment',    require('./routes/equipment'));
 app.use('/depot',        require('./routes/depot'));
 app.use('/consumables',  require('./routes/supply').sarf);
