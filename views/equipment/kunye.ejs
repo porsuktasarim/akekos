@@ -44,7 +44,7 @@
     table.bilgi td { padding: 2px 6px; vertical-align: top; } table.bilgi td:first-child { width: 38%; color: #555; }
     h1 { font-size: 16pt; } h2 { font-size: 11pt; border-bottom: 1px solid #999; padding-bottom: 2px; margin: 10px 0 6px; }
     .logo-bant { display: flex; justify-content: space-between; align-items: center; gap: 8mm; padding-bottom: 3mm; margin-bottom: 3mm; border-bottom: 1px solid #999; }
-    .logo-bant img { max-height: <%= (logolar && logolar.kural.azamiYukseklikMm) || 18 %>mm; max-width: 60mm; width: auto; height: auto; object-fit: contain; filter: none; }
+    .logo-bant img { max-height: <%= (logolar && logolar.kural.azamiYukseklikMm) || 18 %>mm; max-width: 60mm; min-width: 30mm; padding: 5mm 0; width: <%= (logolar && logolar.kural.bakanlikGenislikMm) || 40 %>mm; height: auto; object-fit: contain; filter: none; }
     .logo-bant .bos { min-width: 1px; }
     @media print { body { background: #fff; } .sayfa { box-shadow: none; margin: 0; padding: 0; width: auto; min-height: 0; } .no-print { display: none !important; } }
   </style>

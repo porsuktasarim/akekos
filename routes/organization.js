@@ -133,7 +133,11 @@ router.post('/:id/logo', uploadLogo.single('logo'), async (req, res) => {
     if (!o) { req.flash('hata', t.org_flash_not_found); return res.redirect('/organization'); }
     if (!req.file) { req.flash('hata', t.logo_flash_no_file); return res.redirect(geri); }
     let ad;
-    try { ad = await LOGO.saveLogo(o._id, req.file.buffer); }
+    try {
+      const m = await require('sharp')(req.file.buffer).metadata();
+      if ((m.width || 0) < 354) req.flash('hata', t.logo_flash_small);
+      ad = await LOGO.saveLogo(o._id, req.file.buffer);
+    }
     catch (e) { req.flash('hata', t.logo_flash_bad_image); return res.redirect(geri); }
     const eski = o.logo && o.logo.yol;
     o.logo = { yol: ad, tarih: new Date() };

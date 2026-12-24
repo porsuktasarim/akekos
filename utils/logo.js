@@ -6,8 +6,12 @@
  *   md. 17(1): Bakanlık birimlerinin yayınlarında Bakanlık adı ve logosu, Bakanlık kurumsal kimliğine uygun biçimde yer alır.
  *   md. 24: Bakanlık dışındaki kişi/kuruluşların Bakanlık logosunu kullanması yazılı izne tabidir;
  *           logo Bakanlık Kurumsal Kimlik Kılavuzu'ndaki esaslara göre kullanılır.
- * Kılavuzun ayrıntıları (yerleşim, boşluk, renk) BİLİNEN değerlerle değil, aşağıdaki KURALLAR tablosuyla yönetilir;
- * kılavuz elimize geçince yalnız bu dosya güncellenir.
+ * Kaynak: T.C. Tarım ve Orman Bakanlığı Kurumsal Kimlik Kılavuzu (TOBKurumsalKimlik2023):
+ *  - 1.3 güvenli alan: logonun çevresi boş bırakılır, grafik öge konmaz (en az 2a; a = amblemdeki yıldız birimi) → burada ≥ 5 mm boşluk
+ *  - 1.9 yanlış kullanım: yer, oran, renk değiştirilemez; farklı renk/font/zemin kullanılamaz
+ *  - 1.11 minimum boyut: amblem 2 cm, amblem+yazı 2,5 cm, yatay logotype 3 cm genişlik → burada en az 30 mm genişlik
+ *  - 4.2 antetli kâğıt: logo sol üstte, sayfa kenarından 1,5 cm içeride; Bakanlık logosu kırmızı (Pantone 199C) / siyah-beyaz
+ * Ölçüler aşağıdaki KURALLAR tablosunda tutulur; değişirse yalnız bu dosya güncellenir.
  *
  * Genel ilkeler (her çıktıda): logo oranı bozulmaz, kırpılmaz, renk/efekt uygulanmaz, üstüne yazı bindirilmez,
  * çevresinde boşluk bırakılır; yalnız yüklenen özgün dosya kullanılır (boyutlandırma dışında değiştirilmez).
@@ -18,6 +22,7 @@ const crypto = require('crypto');
 const sharp = require('sharp');
 const Organization = require('../models/Organization');
 
+const ASGARI_PIKSEL = 354; // 30 mm @ 300 dpi
 const ROOT = path.join(__dirname, '..', 'uploads', 'logos');
 
 /**
@@ -27,9 +32,9 @@ const ROOT = path.join(__dirname, '..', 'uploads', 'logos');
  *  konum:    kâğıt üzerindeki yerleşim
  */
 const KURALLAR = {
-  kunye:  { bakanlik: 'zorunlu', birim: 'varsa', bakanlikKonum: 'ust-sol', birimKonum: 'ust-sag', azamiYukseklikMm: 18 },
-  tutanak: { bakanlik: 'zorunlu', birim: 'varsa', bakanlikKonum: 'ust-sol', birimKonum: 'ust-sag', azamiYukseklikMm: 18 },
-  rapor:  { bakanlik: 'zorunlu', birim: 'varsa', bakanlikKonum: 'ust-sol', birimKonum: 'ust-sag', azamiYukseklikMm: 18 },
+  kunye:  { bakanlik: 'zorunlu', birim: 'varsa', bakanlikKonum: 'ust-sol', birimKonum: 'ust-sag', azamiYukseklikMm: 18, bakanlikGenislikMm: 40, azamiGenislikMm: 60, asgariGenislikMm: 30, guvenliAlanMm: 5, kenarMm: 15 },
+  tutanak: { bakanlik: 'zorunlu', birim: 'varsa', bakanlikKonum: 'ust-sol', birimKonum: 'ust-sag', azamiYukseklikMm: 18, bakanlikGenislikMm: 40, azamiGenislikMm: 60, asgariGenislikMm: 30, guvenliAlanMm: 5, kenarMm: 15 },
+  rapor:  { bakanlik: 'zorunlu', birim: 'varsa', bakanlikKonum: 'ust-sol', birimKonum: 'ust-sag', azamiYukseklikMm: 18, bakanlikGenislikMm: 40, azamiGenislikMm: 60, asgariGenislikMm: 30, guvenliAlanMm: 5, kenarMm: 15 },
   etiket: { bakanlik: 'yok', birim: 'yok' },            // küçük barkod/QR etiketi: logo yer almaz
   liste:  { bakanlik: 'yok', birim: 'yok' },            // ekran listeleri ve Excel dışa aktarımı
 };
