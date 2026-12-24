@@ -20,6 +20,8 @@ const Demirbase    = require('../models/Demirbase');
 const Sarf         = require('../models/Sarf');
 const SarfHareketi = require('../models/SarfHareketi');
 const Aksesuar     = require('../models/Aksesuar');
+const Personel     = require('../models/Personel');
+const Gizli        = require('./gizli');
 const { generateBarcode, prefixOf } = require('./barcode');
 const { applyKur } = require('./tcmb');
 
@@ -40,6 +42,11 @@ const SARF_KAT_OPTS  = () => Sarf.KATEGORILER.map(k => [k, t['sup_cat_' + k]]);
 const SARF_BIRIM_OPTS = () => Sarf.OLCU_BIRIMLERI.map(k => [k, t['sup_unit_' + k]]);
 const AKS_DURUM_OPTS = () => Aksesuar.DURUMLAR.map(k => [k, t['sup_status_' + k]]);
 const EDINME_OPTS = () => Demirbase.EDINME_SEKLI.map(k => [k, t['equip_tkys_acq_' + k]]);
+const PERS_TUR_OPTS = () => Personel.TURLER.map(k => [k, t['pers_type_' + k]]);
+const PERS_SEKTOR_OPTS = () => Personel.SEKTORLER.map(k => [k, t['pers_sector_' + k]]);
+const PERS_OGRENIM_OPTS = () => Personel.OGRENIM.map(k => [k, t['pers_edu_' + k]]);
+const PERS_KAN_OPTS = () => Personel.KAN_GRUPLARI.map(k => [k, k]);
+const EVET_HAYIR_OPTS = () => [['evet', t.yes], ['hayir', t.no]];
 const IL_OPTS     = () => Object.keys(Organization.IL_KODLARI).map(i => [i, i]);
 const OZELLIK_TIPLERI = ['text', 'number', 'boolean', 'select', 'date'];
 
@@ -104,6 +111,18 @@ STRUCTURE.accessories = { sheet: 'aksesuarlar', listUrl: '/accessories', fields:
   ['aciklama', 'N', 'text'], ['nfcId', 'N', 'text'], ['rfidEpc', 'N', 'text'], ['aktif', 'N', 'bool', BOOL_OPTS], ['yol', 'X', 'text'],
 ] };
 
+STRUCTURE.personnel = { sheet: 'personel', listUrl: '/personnel', fields: [
+  ['tc', 'C', 'text'], ['ad', 'C', 'text'], ['soyad', 'C', 'text'], ['dogumTarihi', 'N', 'date'],
+  ['tur', 'N', 'enum', PERS_TUR_OPTS], ['sektor', 'N', 'enum', PERS_SEKTOR_OPTS], ['calistigiYer', 'N', 'text'], ['yedek', 'N', 'bool', BOOL_OPTS],
+  ['birim', 'C', 'text'], ['unvan', 'N', 'text'], ['ogrenim', 'N', 'enum', PERS_OGRENIM_OPTS], ['kanGrubu', 'N', 'enum', PERS_KAN_OPTS],
+  ['telefon', 'N', 'text'], ['eposta', 'N', 'text'], ['adres', 'N', 'text'],
+  ['acilAd', 'N', 'text'], ['acilYakinlik', 'N', 'text'], ['acilTelefon', 'N', 'text'],
+  ['pasaportTur', 'N', 'text'], ['pasaportNo', 'N', 'text'], ['pasaportGecerlilik', 'N', 'date'],
+  ['ilDegisikligi', 'N', 'enum', EVET_HAYIR_OPTS], ['ehliyetler', 'N', 'text'],
+  ['deneyimli', 'N', 'text'], ['deneyimliTarih', 'N', 'date'], ['kullaniciAdi', 'N', 'text'], ['notlar', 'N', 'text'],
+  ['aktif', 'N', 'bool', BOOL_OPTS], ['tcMaske', 'X', 'text'], ['olusturma', 'X', 'date'],
+] };
+
 const ENTITIES = {};
 for (const [id, st] of Object.entries(STRUCTURE)) {
   const txt = t.data_entities[id];
@@ -116,7 +135,7 @@ for (const [id, st] of Object.entries(STRUCTURE)) {
   };
 }
 
-const ORDER = ['organization', 'categories', 'types', 'locations', 'equipment', 'maintenance', 'consumables', 'accessories'];
+const ORDER = ['organization', 'categories', 'types', 'locations', 'equipment', 'maintenance', 'consumables', 'accessories', 'personnel'];
 const REQ_LABEL = t.data_req_label;
 
 function optionsOf(f) {
@@ -818,14 +837,124 @@ async function processAccessory(vals, ctx, commit) {
   return { action, label: `${label} · ${doc.barkod}` };
 }
 
-const PROCESSORS = { organization: processOrganization, categories: processCategory, types: processType, locations: processLocation, equipment: processEquipment, maintenance: processMaintenance, consumables: processConsumable, accessories: processAccessory };
+
+// ─── Personel ────────────────────────────────────────────────────────────────
+
+const adAnahtari = (ad, soyad) => trLower(`${ad} ${soyad}`).replace(/\s+/g, ' ');
+
+async function personelBul(ref, ctx, commit) {
+  const s = String(ref).trim();
+  let list = await Personel.find({ kullaniciAdi: s.toLowerCase() }).select('_id').limit(2);
+  if (!list.length) {
+    const parcalar = s.split(/\s+/);
+    if (parcalar.length >= 2) {
+      const soyad = parcalar.pop(); const ad = parcalar.join(' ');
+      list = await Personel.find({ ad: nameRe(ad), soyad: nameRe(soyad) }).select('_id').limit(2);
+    }
+  }
+  if (list.length > 1) throw new Error(t.data_err.pers_multi(s));
+  if (list.length) return list[0]._id;
+  if (!commit && ctx.pendingPers.has(trLower(s))) return null;
+  throw new Error(t.data_err.pers_none(s));
+}
+
+function ehliyetAyristir(text) {
+  return String(text).split(';').map(x => x.trim()).filter(Boolean).map(part => {
+    const [ad, tr] = part.split('|').map(x => x.trim());
+    let gecerlilik = null;
+    if (tr) { try { gecerlilik = parseDate(tr); } catch (e) { throw new Error(t.pers_err_date(tr)); } }
+    return { ad: ad.slice(0, 100), gecerlilik };
+  });
+}
+
+async function processPersonnel(vals, ctx, commit) {
+  let doc = null;
+  if (has(vals, 'tc')) {
+    if (!Gizli.tcGecerli(vals.tc)) throw new Error(t.pers_err_tc);
+    if (!Gizli.hazir()) throw new Error(t.pers_err_key);
+    doc = await Personel.findOne({ tcHmac: Gizli.izle(vals.tc) });
+  }
+  if (!doc && has(vals, 'ad') && has(vals, 'soyad')) {
+    const f = { ad: nameRe(vals.ad), soyad: nameRe(vals.soyad) };
+    if (has(vals, 'dogumTarihi')) f.dogumTarihi = vals.dogumTarihi;
+    const list = await Personel.find(f).limit(2);
+    if (list.length > 1) throw new Error(t.data_err.pers_multi(`${vals.ad} ${vals.soyad}`));
+    doc = list[0] || null;
+  }
+  const action = doc ? 'update' : 'create';
+  const tur = has(vals, 'tur') ? vals.tur : (doc ? doc.tur : 'ic');
+  let org = null;
+  if (has(vals, 'birim')) {
+    org = await findOrgRef(vals.birim, ctx, ['ake', 'alt_birim']);
+    if (!org) throw new Error(t.data_err.unit_none(vals.birim));
+    if (org._pending && commit) throw new Error(t.data_err.unit_pending(vals.birim));
+  }
+  if (!doc) {
+    for (const k of ['ad', 'soyad']) if (!has(vals, k)) throw new Error(t.data_err.required_new(k));
+    if (tur === 'ic' && !org) throw new Error(t.pers_err_org_required);
+  }
+  if (has(vals, 'kullaniciAdi')) {
+    if (!/^[a-z0-9._-]{3,}$/.test(vals.kullaniciAdi.toLowerCase())) throw new Error(t.pers_err_username);
+    const u = vals.kullaniciAdi.toLowerCase();
+    const var_ = await Personel.findOne({ kullaniciAdi: u }).select('_id');
+    if ((var_ && (!doc || String(var_._id) !== String(doc._id))) || ctx.kullanicilar.has(u)) throw new Error(t.pers_err_username_dup);
+    ctx.kullanicilar.add(u);
+  }
+  let mentorId;
+  if (vals.deneyimli === CLEAR) mentorId = null;
+  else if (has(vals, 'deneyimli')) {
+    mentorId = await personelBul(vals.deneyimli, ctx, commit);
+    if (mentorId && doc && String(mentorId) === String(doc._id)) throw new Error(t.pers_err_mentor);
+  }
+  let ehliyetler;
+  if (vals.ehliyetler === CLEAR) ehliyetler = []; else if (has(vals, 'ehliyetler')) ehliyetler = ehliyetAyristir(vals.ehliyetler);
+  const ad = has(vals, 'ad') ? vals.ad : doc.ad, soyad = has(vals, 'soyad') ? vals.soyad : doc.soyad;
+  const label = `${ad} ${soyad}`;
+  ctx.pendingPers.add(adAnahtari(ad, soyad));
+  if (has(vals, 'kullaniciAdi')) ctx.pendingPers.add(trLower(vals.kullaniciAdi));
+  if (!commit) return { action, label };
+
+  if (!doc) doc = new Personel({ ad, soyad });
+  for (const k of ['ad', 'soyad', 'calistigiYer', 'unvan', 'telefon', 'eposta', 'adres', 'notlar']) if (has(vals, k) || vals[k] === CLEAR) setIf(doc, vals, k);
+  if (has(vals, 'tur')) doc.tur = vals.tur;
+  if (has(vals, 'sektor')) doc.sektor = vals.sektor;
+  if (has(vals, 'ogrenim')) doc.ogrenim = vals.ogrenim; else if (vals.ogrenim === CLEAR) doc.ogrenim = '';
+  if (has(vals, 'kanGrubu')) doc.kanGrubu = vals.kanGrubu; else if (vals.kanGrubu === CLEAR) doc.kanGrubu = '';
+  if (has(vals, 'ilDegisikligi')) doc.ilDegisikligi = vals.ilDegisikligi; else if (vals.ilDegisikligi === CLEAR) doc.ilDegisikligi = '';
+  if (typeof vals.yedek === 'boolean') doc.yedek = vals.yedek;
+  if (typeof vals.aktif === 'boolean') doc.aktif = vals.aktif;
+  if (vals.dogumTarihi === CLEAR) doc.dogumTarihi = null; else if (vals.dogumTarihi) doc.dogumTarihi = vals.dogumTarihi;
+  if (org) doc.orgId = org._id;
+  if (has(vals, 'kullaniciAdi')) doc.kullaniciAdi = vals.kullaniciAdi.toLowerCase(); else if (vals.kullaniciAdi === CLEAR) doc.kullaniciAdi = undefined;
+  doc.set('acilKisi.ad', has(vals, 'acilAd') ? vals.acilAd : (vals.acilAd === CLEAR ? '' : doc.acilKisi.ad));
+  doc.set('acilKisi.yakinlik', has(vals, 'acilYakinlik') ? vals.acilYakinlik : (vals.acilYakinlik === CLEAR ? '' : doc.acilKisi.yakinlik));
+  doc.set('acilKisi.telefon', has(vals, 'acilTelefon') ? vals.acilTelefon : (vals.acilTelefon === CLEAR ? '' : doc.acilKisi.telefon));
+  if (has(vals, 'pasaportTur') || vals.pasaportTur === CLEAR) doc.set('pasaport.tur', val(vals, 'pasaportTur'));
+  if (vals.pasaportGecerlilik === CLEAR) doc.set('pasaport.gecerlilik', null); else if (vals.pasaportGecerlilik) doc.set('pasaport.gecerlilik', vals.pasaportGecerlilik);
+  if (vals.pasaportNo === CLEAR) { doc.set('pasaport.noSifreli', ''); doc.set('pasaport.noMaske', ''); }
+  else if (has(vals, 'pasaportNo')) {
+    if (!Gizli.hazir()) throw new Error(t.pers_err_key);
+    doc.set('pasaport.noSifreli', Gizli.sifrele(vals.pasaportNo)); doc.set('pasaport.noMaske', Gizli.maske(vals.pasaportNo));
+  }
+  if (vals.tc === CLEAR) { doc.tcSifreli = ''; doc.tcHmac = ''; doc.tcMaske = ''; }
+  else if (has(vals, 'tc')) { doc.tcSifreli = Gizli.sifrele(vals.tc); doc.tcHmac = Gizli.izle(vals.tc); doc.tcMaske = Gizli.maske(vals.tc); }
+  if (ehliyetler) doc.ehliyetler = ehliyetler;
+  if (mentorId !== undefined) {
+    doc.deneyimli = mentorId;
+    doc.deneyimliTarih = mentorId ? (vals.deneyimliTarih && vals.deneyimliTarih !== CLEAR ? vals.deneyimliTarih : (doc.deneyimliTarih || new Date())) : null;
+  } else if (vals.deneyimliTarih && vals.deneyimliTarih !== CLEAR) doc.deneyimliTarih = vals.deneyimliTarih;
+  await doc.save();
+  return { action, label };
+}
+
+const PROCESSORS = { organization: processOrganization, categories: processCategory, types: processType, locations: processLocation, equipment: processEquipment, maintenance: processMaintenance, consumables: processConsumable, accessories: processAccessory, personnel: processPersonnel };
 
 /**
  * parsed: readFile çıktısı. commit=false önizleme yapar, veritabanına yazmaz.
  * Dönüş: { [id]: { results: [{satir, action, label, errors}], counts, unknown } }
  */
 async function runImport(parsed, commit) {
-  const ctx = { pendingOrg: [], pendingCat: [], pendingType: [], pendingKonum: [], barkodlar: new Set() };
+  const ctx = { pendingOrg: [], pendingCat: [], pendingType: [], pendingKonum: [], barkodlar: new Set(), pendingPers: new Set(), kullanicilar: new Set() };
   const report = {};
   for (const id of ORDER) {
     if (!parsed[id]) continue;
@@ -949,6 +1078,23 @@ async function loadRows(id) {
         : { ...ortak, model: k.model || '', seriNo: k.seriNo || '', durum: k.durum };
     });
   }
+  if (id === 'personnel') {
+    const [list, orglar] = await Promise.all([
+      Personel.find().populate('deneyimli', 'ad soyad kullaniciAdi').sort('ad soyad').collation({ locale: 'tr' }).lean(),
+      Organization.find().select('slug ad').lean(),
+    ]);
+    const orgMap = new Map(orglar.map(o => [String(o._id), o]));
+    const ehl = e => (e || []).map(x => x.ad + (x.gecerlilik ? '|' + fmtDate(x.gecerlilik) : '')).join('; ');
+    return list.map(p => {
+      const o = p.orgId ? orgMap.get(String(p.orgId)) : null, ac = p.acilKisi || {}, ps = p.pasaport || {};
+      return { tcMaske: p.tcMaske || '', ad: p.ad, soyad: p.soyad, dogumTarihi: fmtDate(p.dogumTarihi), tur: p.tur, sektor: p.sektor, calistigiYer: p.calistigiYer || '',
+        yedek: boolOut(!!p.yedek), birim: o ? (o.slug || o.ad) : '', unvan: p.unvan || '', ogrenim: p.ogrenim || '', kanGrubu: p.kanGrubu || '',
+        telefon: p.telefon || '', eposta: p.eposta || '', adres: p.adres || '', acilAd: ac.ad || '', acilYakinlik: ac.yakinlik || '', acilTelefon: ac.telefon || '',
+        pasaportTur: ps.tur || '', pasaportGecerlilik: fmtDate(ps.gecerlilik), ilDegisikligi: p.ilDegisikligi || '', ehliyetler: ehl(p.ehliyetler),
+        deneyimli: p.deneyimli ? (p.deneyimli.kullaniciAdi || `${p.deneyimli.ad} ${p.deneyimli.soyad}`) : '', deneyimliTarih: fmtDate(p.deneyimliTarih),
+        kullaniciAdi: p.kullaniciAdi || '', notlar: p.notlar || '', aktif: boolOut(p.aktif !== false), olusturma: fmtDate(p.createdAt) };
+    });
+  }
   throw new Error(t.data_err.unknown_module);
 }
 
@@ -1050,7 +1196,7 @@ async function buildWorkbook(ids, rowsById, refs, withExportCols) {
     fields.forEach((f, j) => {
       let rng = listRange[listCols[`${id}.${f.key}`]];
       if (!rng && refs) {
-        const refKey = (id === 'types' && f.key === 'anaKategori') ? 'anaKategori' : ((['equipment', 'locations', 'consumables', 'accessories'].includes(id)) && (f.key === 'ekipmanTipi' || f.key === 'birim')) ? f.key : null;
+        const refKey = (id === 'types' && f.key === 'anaKategori') ? 'anaKategori' : ((['equipment', 'locations', 'consumables', 'accessories', 'personnel'].includes(id)) && (f.key === 'ekipmanTipi' || f.key === 'birim')) ? f.key : null;
         if (refKey) rng = listRange[refKey];
       }
       if (!rng) return;

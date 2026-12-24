@@ -1,0 +1,25 @@
+<%- include('../partials/head') %>
+<%- include('../partials/sidebar') %>
+<div id="main">
+  <%- include('../partials/topbar') %>
+  <div class="content">
+    <%- include('../partials/alerts') %>
+    <div class="card p-4" style="max-width:620px">
+      <h5 class="mb-4"><%= baslik %></h5>
+      <form action="<%= x ? '/settings/doc-types/' + x._id + '?_method=PUT' : '/settings/doc-types' %>" method="POST">
+        <div class="row g-3">
+          <div class="col-md-9"><label class="form-label fw-semibold"><%= t.set_dt_col_name %> <span class="text-danger">*</span></label><input type="text" name="ad" class="form-control" required value="<%= x ? x.ad : '' %>"></div>
+          <div class="col-md-3"><label class="form-label"><%= t.set_ut_f_order %></label><input type="number" name="sira" class="form-control" value="<%= x ? x.sira : 100 %>"></div>
+          <div class="col-12">
+            <div class="form-check"><input class="form-check-input" type="checkbox" name="zorunlu" id="z" <%= x && x.zorunlu ? 'checked' : '' %>><label class="form-check-label" for="z"><%= t.set_dt_f_required %></label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" name="sureli" id="s" <%= x && x.sureli ? 'checked' : '' %>><label class="form-check-label" for="s"><%= t.set_dt_f_timed %></label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" name="ic" id="i" <%= !x || x.ic ? 'checked' : '' %>><label class="form-check-label" for="i"><%= t.set_dt_f_ic %></label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" name="dis" id="d" <%= x && x.dis ? 'checked' : '' %>><label class="form-check-label" for="d"><%= t.set_dt_f_dis %></label></div>
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-4"><button class="btn btn-primary"><i class="fas fa-save me-1"></i><%= t.save %></button><a href="/settings/doc-types" class="btn btn-outline-secondary"><%= t.cancel %></a></div>
+      </form>
+    </div>
+  </div>
+</div>
+<%- include('../partials/foot') %>

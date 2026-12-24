@@ -1,0 +1,52 @@
+<%
+  const q = (ek) => '?' + new URLSearchParams({ q: filtre.q || '', org: filtre.org || '', tur: filtre.tur || '', durum: filtre.durum || '', yedek: filtre.yedek || '', ...ek }).toString();
+%>
+<%- include('../partials/header', { title: baslik }) %>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4><i class="fas fa-users me-2"></i><%= t.pers_title %> <span class="text-muted fs-6">(<%= toplam %>)</span></h4>
+  <div class="d-flex gap-2">
+    <a href="/data/personnel/import" class="btn btn-outline-secondary btn-sm"><i class="fas fa-upload me-1"></i><%= t.data_import %></a>
+    <a href="/data/personnel/export.xlsx" class="btn btn-outline-secondary btn-sm"><i class="fas fa-download me-1"></i><%= t.data_export %></a>
+    <a href="/personnel/new" class="btn btn-primary btn-sm"><i class="fas fa-plus me-1"></i><%= t.pers_new %></a>
+  </div>
+</div>
+<%- include('../partials/alerts') %>
+<form method="get" class="row g-2 mb-3 align-items-center">
+  <div class="col-auto"><input type="text" name="q" value="<%= filtre.q || '' %>" class="form-control form-control-sm" placeholder="<%= t.pers_search %>"></div>
+  <div class="col-auto"><select name="org" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">— <%= t.pers_f_org %>: <%= t.sup_filter_all %> —</option><% orglar.forEach(o => { %><option value="<%= o._id %>" <%- filtre.org === String(o._id) ? 'selected' : '' %>><%= o.ad %></option><% }) %></select></div>
+  <div class="col-auto"><select name="tur" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">— <%= t.pers_f_type %>: <%= t.sup_filter_all %> —</option><option value="ic" <%- filtre.tur === 'ic' ? 'selected' : '' %>><%= t.pers_type_ic %></option><option value="dis" <%- filtre.tur === 'dis' ? 'selected' : '' %>><%= t.pers_type_dis %></option></select></div>
+  <div class="col-auto"><select name="durum" class="form-select form-select-sm" onchange="this.form.submit()"><option value="aktif" <%- filtre.durum === 'aktif' ? 'selected' : '' %>><%= t.pers_status_active %></option><option value="pasif" <%- filtre.durum === 'pasif' ? 'selected' : '' %>><%= t.pers_status_passive %></option><option value="hepsi" <%- filtre.durum === 'hepsi' ? 'selected' : '' %>><%= t.sup_filter_all %></option></select></div>
+  <div class="col-auto"><div class="form-check"><input class="form-check-input" type="checkbox" name="yedek" value="1" id="yf" <%- filtre.yedek === '1' ? 'checked' : '' %> onchange="this.form.submit()"><label class="form-check-label small" for="yf"><%= t.pers_f_reserve %></label></div></div>
+  <div class="col-auto"><button class="btn btn-sm btn-outline-primary"><i class="fas fa-search"></i></button> <a href="/personnel" class="btn btn-outline-secondary btn-sm"><i class="fas fa-times"></i></a></div>
+</form>
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+  <thead class="table-light"><tr><th><%= t.pers_col_name %></th><th><%= t.pers_f_title %></th><th><%= t.pers_f_org %></th><th><%= t.pers_f_type %></th><th><%= t.pers_f_phone %></th></tr></thead>
+  <tbody>
+  <% if (!liste.length) { %><tr><td colspan="5" class="text-muted text-center py-4"><%= t.pers_none %></td></tr><% } %>
+  <% liste.forEach(x => { %>
+    <tr class="satir-link" data-href="/personnel/<%= x._id %>" style="cursor:pointer">
+      <td><a href="/personnel/<%= x._id %>" class="text-decoration-none fw-semibold"><%= x.ad %> <%= x.soyad %></a>
+        <% if (x.yedek) { %><span class="badge bg-info-subtle text-info ms-1"><%= t.pers_reserve_badge %></span><% } %>
+        <% if (x.aktif === false) { %><span class="badge bg-secondary ms-1"><%= t.sup_inactive_badge %></span><% } %></td>
+      <td class="small"><%= x.unvan || '—' %></td>
+      <td class="small"><%= x.orgId ? x.orgId.ad : (x.calistigiYer || '—') %></td>
+      <td class="small"><%= t['pers_type_' + x.tur] %> · <%= t['pers_sector_' + x.sektor] %></td>
+      <td class="small"><%= x.telefon || '—' %></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>
+<% if (sayfaSayisi > 1) { %>
+<nav><ul class="pagination pagination-sm">
+  <% for (let i = 1; i <= sayfaSayisi; i++) { %><li class="page-item <%= i === sayfa ? 'active' : '' %>"><a class="page-link" href="<%= q({ sayfa: i }) %>"><%= i %></a></li><% } %>
+</ul></nav>
+<% } %>
+<script>
+document.querySelectorAll('tr.satir-link').forEach(tr => tr.addEventListener('click', e => {
+  if (e.target.closest('a, button, input, select, label, form')) return;
+  location.href = tr.dataset.href;
+}));
+</script>
+<%- include('../partials/footer') %>

@@ -1,0 +1,204 @@
+'use strict';
+/**
+ * Personel (aşama 1): /personnel
+ *   GET /                liste (arama, birim, tür, durum)    GET /new, POST /   yeni
+ *   GET /:id             detay                               GET /:id/edit, PUT /:id   düzenle
+ *   POST /:id/status     pasife al / aktif yap               GET /:id/tc, /:id/passport   şifreli alanı göster (JSON)
+ * TC kimlik ve pasaport no şifreli saklanır; listelerde maskeli görünür, tam hâli yalnız "göster" ile açılır ve günlüğe yazılır.
+ */
+const express = require('express');
+const mongoose = require('mongoose');
+const Organization = require('../models/Organization');
+const Personel = require('../models/Personel');
+const G = require('../utils/gizli');
+
+const router = express.Router();
+const LIMIT = 30;
+const metin = (v, n = 300) => String(v || '').trim().slice(0, n);
+const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const tarih = (v) => {
+  const s = String(v || '').trim(); if (!s) return null;
+  let m = s.match(/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})$/);
+  const d = m ? new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])) : new Date(s);
+  return isNaN(d) ? undefined : d;
+};
+const orgSecenekleri = () => Organization.find({ kademe: { $in: ['ake', 'alt_birim'] }, aktif: true }).select('ad slug').sort('ad').lean();
+const kisiSecenekleri = (haric) => Personel.find({ aktif: true, ...(haric ? { _id: { $ne: haric } } : {}) }).select('ad soyad unvan').sort('ad soyad').collation({ locale: 'tr' }).lean();
+const log = (req, ne, id) => console.log(`[personel] ${new Date().toISOString()} kullanıcı=${(req.session.user || {}).kullanici || '?'} ${ne} id=${id}`);
+
+/** "Ad; GG.AA.YYYY" satırlarını ehliyet listesine çevirir. Hata varsa { hata } döner. */
+function ehliyetOku(text, t) {
+  const out = [];
+  for (const satir of String(text || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean)) {
+    const [ad, tr] = satir.split(';').map(x => x.trim());
+    const d = tr ? tarih(tr) : null;
+    if (d === undefined) return { hata: t.pers_err_date(satir) };
+    out.push({ ad: ad.slice(0, 100), gecerlilik: d });
+  }
+  return { liste: out };
+}
+const ehliyetYaz = (list) => (list || []).map(e => e.ad + (e.gecerlilik ? '; ' + new Date(e.gecerlilik).toISOString().slice(0, 10) : '')).join('\n');
+
+/** Formu doğrular ve belge alanlarını üretir. mevcut = düzenlemede kayıt. */
+async function oku(b, t, mevcut) {
+  const a = {
+    ad: metin(b.ad, 100), soyad: metin(b.soyad, 100),
+    tur: Personel.TURLER.includes(b.tur) ? b.tur : 'ic',
+    sektor: Personel.SEKTORLER.includes(b.sektor) ? b.sektor : 'kamu',
+    calistigiYer: metin(b.calistigiYer, 200), yedek: b.yedek === 'on',
+    kanGrubu: Personel.KAN_GRUPLARI.includes(b.kanGrubu) ? b.kanGrubu : '',
+    telefon: metin(b.telefon, 40), eposta: metin(b.eposta, 150), adres: metin(b.adres, 500),
+    unvan: metin(b.unvan, 100), ogrenim: Personel.OGRENIM.includes(b.ogrenim) ? b.ogrenim : '',
+    ilDegisikligi: ['evet', 'hayir'].includes(b.ilDegisikligi) ? b.ilDegisikligi : '',
+    notlar: metin(b.notlar, 1000),
+    acilKisi: { ad: metin(b.acilAd, 100), yakinlik: metin(b.acilYakinlik, 50), telefon: metin(b.acilTelefon, 40) },
+  };
+  if (!a.ad || !a.soyad) return { hata: t.pers_err_name };
+  const dt = tarih(b.dogumTarihi); if (dt === undefined) return { hata: t.pers_err_date(b.dogumTarihi) }; a.dogumTarihi = dt;
+
+  a.orgId = null;
+  if (b.orgId) {
+    const org = await Organization.findOne({ _id: mongoose.isValidObjectId(b.orgId) ? b.orgId : null, kademe: { $in: ['ake', 'alt_birim'] }, aktif: true }).select('_id').lean();
+    if (!org) return { hata: t.pers_err_org };
+    a.orgId = org._id;
+  }
+  if (a.tur === 'ic' && !a.orgId) return { hata: t.pers_err_org_required };
+
+  a.deneyimli = null; a.deneyimliTarih = null;
+  if (b.deneyimli) {
+    if (!mongoose.isValidObjectId(b.deneyimli) || (mevcut && String(mevcut._id) === String(b.deneyimli))) return { hata: t.pers_err_mentor };
+    const m = await Personel.findOne({ _id: b.deneyimli, aktif: true }).select('_id').lean();
+    if (!m) return { hata: t.pers_err_mentor };
+    a.deneyimli = m._id;
+    const dd = tarih(b.deneyimliTarih); if (dd === undefined) return { hata: t.pers_err_date(b.deneyimliTarih) };
+    a.deneyimliTarih = dd || (mevcut && mevcut.deneyimli && String(mevcut.deneyimli) === String(m._id) ? mevcut.deneyimliTarih : new Date());
+  }
+
+  const eh = ehliyetOku(b.ehliyetler, t); if (eh.hata) return { hata: eh.hata }; a.ehliyetler = eh.liste;
+
+  // Hesap
+  const ka = metin(b.kullaniciAdi, 60).toLowerCase();
+  if (ka) {
+    if (!/^[a-z0-9._-]{3,}$/.test(ka)) return { hata: t.pers_err_username };
+    if (await Personel.exists({ kullaniciAdi: ka, ...(mevcut ? { _id: { $ne: mevcut._id } } : {}) })) return { hata: t.pers_err_username_dup };
+  }
+  a.kullaniciAdi = ka || undefined;
+
+  // TC (boş: değiştirme · "-": sil)
+  const tc = metin(b.tc, 20).replace(/\s/g, '');
+  if (tc === '-') { a.tcSifreli = ''; a.tcHmac = ''; a.tcMaske = ''; }
+  else if (tc) {
+    if (!G.tcGecerli(tc)) return { hata: t.pers_err_tc };
+    if (!G.hazir()) return { hata: t.pers_err_key };
+    const h = G.izle(tc);
+    const dup = await Personel.findOne({ tcHmac: h, ...(mevcut ? { _id: { $ne: mevcut._id } } : {}) }).select('ad soyad').lean();
+    if (dup) return { hata: t.pers_err_tc_dup(`${dup.ad} ${dup.soyad}`) };
+    Object.assign(a, { tcSifreli: G.sifrele(tc), tcHmac: h, tcMaske: G.maske(tc) });
+  }
+  // Pasaport
+  const pn = metin(b.pasaportNo, 30).replace(/\s/g, '');
+  const pg = tarih(b.pasaportGecerlilik); if (pg === undefined) return { hata: t.pers_err_date(b.pasaportGecerlilik) };
+  a['pasaport.tur'] = metin(b.pasaportTur, 40); a['pasaport.gecerlilik'] = pg;
+  if (pn === '-') { a['pasaport.noSifreli'] = ''; a['pasaport.noMaske'] = ''; }
+  else if (pn) {
+    if (!G.hazir()) return { hata: t.pers_err_key };
+    a['pasaport.noSifreli'] = G.sifrele(pn); a['pasaport.noMaske'] = G.maske(pn);
+  }
+  return { alanlar: a };
+}
+
+async function formVerisi(haric) {
+  return { orglar: await orgSecenekleri(), kisiler: await kisiSecenekleri(haric), P: Personel, ehliyetYaz, anahtarVar: G.hazir() };
+}
+
+router.get('/', async (req, res) => {
+  try {
+    const f = { q: metin(req.query.q, 100), org: metin(req.query.org, 30), tur: metin(req.query.tur, 5), durum: metin(req.query.durum, 8) || 'aktif', yedek: metin(req.query.yedek, 2) };
+    const sorgu = {};
+    if (f.q) {
+      const re = new RegExp(esc(f.q), 'i');
+      const or = [{ ad: re }, { soyad: re }, { unvan: re }, { telefon: re }, { calistigiYer: re }, { kullaniciAdi: re }];
+      const parcalar = f.q.split(/\s+/);
+      if (parcalar.length > 1) or.push({ $and: parcalar.map(p => ({ $or: [{ ad: new RegExp(esc(p), 'i') }, { soyad: new RegExp(esc(p), 'i') }] })) });
+      if (/^\d{11}$/.test(f.q) && G.hazir()) or.push({ tcHmac: G.izle(f.q) });
+      sorgu.$or = or;
+    }
+    if (mongoose.isValidObjectId(f.org)) sorgu.orgId = f.org;
+    if (Personel.TURLER.includes(f.tur)) sorgu.tur = f.tur;
+    if (f.durum === 'aktif') sorgu.aktif = true; else if (f.durum === 'pasif') sorgu.aktif = false;
+    if (f.yedek === '1') sorgu.yedek = true;
+    const sayfa = Math.max(1, parseInt(req.query.sayfa) || 1);
+    const [toplam, liste, orglar] = await Promise.all([
+      Personel.countDocuments(sorgu),
+      Personel.find(sorgu).populate('orgId', 'ad slug').sort('ad soyad').collation({ locale: 'tr' }).skip((sayfa - 1) * LIMIT).limit(LIMIT).lean(),
+      orgSecenekleri(),
+    ]);
+    res.render('personnel/list', { baslik: res.locals.t.pers_title, liste, toplam, sayfa, sayfaSayisi: Math.max(1, Math.ceil(toplam / LIMIT)), filtre: f, orglar });
+  } catch (e) { req.flash('hata', e.message); res.redirect('/'); }
+});
+
+router.get('/new', async (req, res) => {
+  res.render('personnel/form', { baslik: res.locals.t.pers_new, p: null, ...(await formVerisi()) });
+});
+
+router.post('/', async (req, res) => {
+  const t = res.locals.t;
+  try {
+    const r = await oku(req.body, t, null);
+    if (r.hata) { res.locals.hata = [r.hata]; return res.render('personnel/form', { baslik: t.pers_new, p: null, ham: req.body, ...(await formVerisi()) }); }
+    const p = await Personel.create(r.alanlar);
+    req.flash('basarili', t.pers_created(`${p.ad} ${p.soyad}`));
+    res.redirect('/personnel/' + p._id);
+  } catch (e) { req.flash('hata', e.message); res.redirect('/personnel/new'); }
+});
+
+router.get('/:id', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.redirect('/personnel');
+  const p = await Personel.findById(req.params.id).populate('orgId', 'ad slug').populate('deneyimli', 'ad soyad unvan').lean();
+  if (!p) return res.redirect('/personnel');
+  const yonlendirdikleri = await Personel.find({ deneyimli: p._id, aktif: true }).select('ad soyad unvan').sort('ad').lean();
+  res.render('personnel/detail', { baslik: `${p.ad} ${p.soyad}`, p, yonlendirdikleri, P: Personel });
+});
+
+router.get('/:id/edit', async (req, res) => {
+  const p = await Personel.findById(req.params.id).lean();
+  if (!p) return res.redirect('/personnel');
+  res.render('personnel/form', { baslik: res.locals.t.pers_edit, p, ...(await formVerisi(p._id)) });
+});
+
+router.put('/:id', async (req, res) => {
+  const t = res.locals.t;
+  try {
+    const p = await Personel.findById(req.params.id);
+    if (!p) return res.redirect('/personnel');
+    const r = await oku(req.body, t, p);
+    if (r.hata) { res.locals.hata = [r.hata]; return res.render('personnel/form', { baslik: t.pers_edit, p: p.toObject(), ham: req.body, ...(await formVerisi(p._id)) }); }
+    const a = r.alanlar; const kaldir = {};
+    if (a.kullaniciAdi === undefined) { delete a.kullaniciAdi; kaldir.kullaniciAdi = 1; }
+    await Personel.updateOne({ _id: p._id }, { $set: a, ...(Object.keys(kaldir).length ? { $unset: kaldir } : {}) });
+    req.flash('basarili', t.pers_saved);
+    res.redirect('/personnel/' + p._id);
+  } catch (e) { req.flash('hata', e.message); res.redirect('/personnel/' + req.params.id + '/edit'); }
+});
+
+router.post('/:id/status', async (req, res) => {
+  const p = await Personel.findById(req.params.id);
+  if (p) { p.aktif = !p.aktif; await p.save(); req.flash('basarili', res.locals.t.pers_status_changed(`${p.ad} ${p.soyad}`, p.aktif)); }
+  res.redirect('/personnel/' + req.params.id);
+});
+
+// Şifreli alanı göster — yalnız bilinçli tıklama; erişim günlüğe yazılır. (Roller geldiğinde yetkiye bağlanacak.)
+async function goster(req, res, alan) {
+  try {
+    const p = await Personel.findById(req.params.id).select(alan).lean();
+    if (!p) return res.status(404).json({ hata: res.locals.t.pers_not_found });
+    const sifreli = alan === 'tcSifreli' ? p.tcSifreli : (p.pasaport || {}).noSifreli;
+    log(req, 'göster:' + alan, req.params.id);
+    res.json({ deger: sifreli ? G.coz(sifreli) : '' });
+  } catch (e) { res.status(500).json({ hata: e.kod === 'ANAHTAR_YOK' ? res.locals.t.pers_err_key : e.message }); }
+}
+router.get('/:id/tc', (req, res) => goster(req, res, 'tcSifreli'));
+router.get('/:id/passport', (req, res) => goster(req, res, 'pasaport.noSifreli'));
+
+router._oku = oku;   // test için
+module.exports = router;

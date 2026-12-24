@@ -9,6 +9,8 @@ services:
       PORT: 3027
       MONGO_URI: mongodb://mongo:27017/akekos
       SESSION_SECRET: akekos_session_secret_degistir
+      # TC kimlik / pasaport no şifreleme anahtarı (en az 16 karakter). Coolify ortam değişkeni olarak tanımlayın; yedeğini ayrıca saklayın.
+      VERI_ANAHTARI: ${VERI_ANAHTARI:-}
     volumes:
       - akekos_uploads:/app/uploads
     depends_on:

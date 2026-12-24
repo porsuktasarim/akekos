@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const BirimTuru = require('../models/BirimTuru');
 const Org = require('../models/Organization');
+const BelgeTuru = require('../models/BelgeTuru');
+const HizmetAlani = require('../models/HizmetAlani');
 
 function kodUret(ad) {
   return String(ad).toLocaleLowerCase('tr-TR').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u')
@@ -81,6 +83,91 @@ router.post('/unit-types/:id/toggle', async (req, res) => {
     req.flash('basarili', t.set_ut_toggled(tur.ad, tur.aktif));
   } catch (e) { req.flash('hata', e.message); }
   res.redirect('/settings/unit-types');
+});
+
+// ─── Belge türleri ────────────────────────────────────────────────────────────
+const isaret = v => v === 'on' || v === '1' || v === true;
+router.get('/doc-types', async (req, res) => {
+  const liste = await BelgeTuru.find().sort({ sira: 1, ad: 1 }).lean();
+  res.render('settings/doc-types', { baslik: res.locals.t.set_dt_title, liste });
+});
+router.get('/doc-types/new', (req, res) => res.render('settings/doc-type-form', { baslik: res.locals.t.set_dt_new, x: null }));
+router.post('/doc-types', async (req, res) => {
+  const t = res.locals.t;
+  try {
+    const { ad, sira } = req.body;
+    if (!String(ad || '').trim()) throw new Error(t.set_dt_err_name);
+    let kod = kodUret(ad), i = 1;
+    while (await BelgeTuru.exists({ kod })) kod = kodUret(ad) + '_' + (++i);
+    await BelgeTuru.create({ kod, ad: ad.trim(), sira: Number(sira) || 100, zorunlu: isaret(req.body.zorunlu), sureli: isaret(req.body.sureli), ic: isaret(req.body.ic), dis: isaret(req.body.dis) });
+    req.flash('basarili', t.set_dt_saved);
+    res.redirect('/settings/doc-types');
+  } catch (e) { req.flash('hata', e.message); res.redirect('/settings/doc-types/new'); }
+});
+router.get('/doc-types/:id/edit', async (req, res) => {
+  const x = await BelgeTuru.findById(req.params.id).lean();
+  if (!x) return res.redirect('/settings/doc-types');
+  res.render('settings/doc-type-form', { baslik: res.locals.t.set_dt_edit, x });
+});
+router.put('/doc-types/:id', async (req, res) => {
+  const t = res.locals.t;
+  try {
+    const x = await BelgeTuru.findById(req.params.id);
+    if (!x) return res.redirect('/settings/doc-types');
+    if (!String(req.body.ad || '').trim()) throw new Error(t.set_dt_err_name);
+    Object.assign(x, { ad: req.body.ad.trim(), sira: Number(req.body.sira) || 100, zorunlu: isaret(req.body.zorunlu), sureli: isaret(req.body.sureli), ic: isaret(req.body.ic), dis: isaret(req.body.dis) });
+    await x.save();
+    req.flash('basarili', t.set_dt_saved);
+    res.redirect('/settings/doc-types');
+  } catch (e) { req.flash('hata', e.message); res.redirect('/settings/doc-types/' + req.params.id + '/edit'); }
+});
+router.post('/doc-types/:id/toggle', async (req, res) => {
+  const x = await BelgeTuru.findById(req.params.id);
+  if (x) { x.aktif = !x.aktif; await x.save(); req.flash('basarili', res.locals.t.set_toggled(x.ad, x.aktif)); }
+  res.redirect('/settings/doc-types');
+});
+
+// ─── Hizmet alanları (akreditasyon) ───────────────────────────────────────────
+const duzeyListesi = s => [...new Set(String(s || '').split(',').map(x => x.trim()).filter(Boolean))];
+router.get('/service-areas', async (req, res) => {
+  const liste = await HizmetAlani.find().sort({ sira: 1, ad: 1 }).lean();
+  res.render('settings/service-areas', { baslik: res.locals.t.set_sa_title, liste });
+});
+router.get('/service-areas/new', (req, res) => res.render('settings/service-area-form', { baslik: res.locals.t.set_sa_new, x: null }));
+router.post('/service-areas', async (req, res) => {
+  const t = res.locals.t;
+  try {
+    const ad = String(req.body.ad || '').trim();
+    if (!ad) throw new Error(t.set_sa_err_name);
+    if (await HizmetAlani.exists({ ad })) throw new Error(t.set_sa_err_dup);
+    await HizmetAlani.create({ ad, duzeyler: duzeyListesi(req.body.duzeyler), sira: Number(req.body.sira) || 100 });
+    req.flash('basarili', t.set_sa_saved);
+    res.redirect('/settings/service-areas');
+  } catch (e) { req.flash('hata', e.message); res.redirect('/settings/service-areas/new'); }
+});
+router.get('/service-areas/:id/edit', async (req, res) => {
+  const x = await HizmetAlani.findById(req.params.id).lean();
+  if (!x) return res.redirect('/settings/service-areas');
+  res.render('settings/service-area-form', { baslik: res.locals.t.set_sa_edit, x });
+});
+router.put('/service-areas/:id', async (req, res) => {
+  const t = res.locals.t;
+  try {
+    const x = await HizmetAlani.findById(req.params.id);
+    if (!x) return res.redirect('/settings/service-areas');
+    const ad = String(req.body.ad || '').trim();
+    if (!ad) throw new Error(t.set_sa_err_name);
+    if (await HizmetAlani.exists({ ad, _id: { $ne: x._id } })) throw new Error(t.set_sa_err_dup);
+    Object.assign(x, { ad, duzeyler: duzeyListesi(req.body.duzeyler), sira: Number(req.body.sira) || 100 });
+    await x.save();
+    req.flash('basarili', t.set_sa_saved);
+    res.redirect('/settings/service-areas');
+  } catch (e) { req.flash('hata', e.message); res.redirect('/settings/service-areas/' + req.params.id + '/edit'); }
+});
+router.post('/service-areas/:id/toggle', async (req, res) => {
+  const x = await HizmetAlani.findById(req.params.id);
+  if (x) { x.aktif = !x.aktif; await x.save(); req.flash('basarili', res.locals.t.set_toggled(x.ad, x.aktif)); }
+  res.redirect('/settings/service-areas');
 });
 
 module.exports = router;

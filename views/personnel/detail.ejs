@@ -1,0 +1,73 @@
+<%
+  const d = v => v ? new Date(v).toLocaleDateString('tr-TR') : '—';
+  const satir = (e, v) => `<tr><th class="text-muted fw-normal" style="width:34%">${e}</th><td>${v}</td></tr>`;
+%>
+<%- include('../partials/header', { title: baslik }) %>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4><i class="fas fa-user me-2"></i><%= p.ad %> <%= p.soyad %>
+    <% if (p.yedek) { %><span class="badge bg-info-subtle text-info fs-6"><%= t.pers_reserve_badge %></span><% } %>
+    <% if (p.aktif === false) { %><span class="badge bg-secondary fs-6"><%= t.sup_inactive_badge %></span><% } %></h4>
+  <div class="d-flex gap-2">
+    <a href="/personnel/<%= p._id %>/edit" class="btn btn-outline-secondary btn-sm"><i class="fas fa-pen me-1"></i><%= t.edit %></a>
+    <form action="/personnel/<%= p._id %>/status" method="POST"><button class="btn btn-outline-secondary btn-sm"><%= p.aktif === false ? t.pers_activate : t.pers_deactivate %></button></form>
+    <a href="/personnel" class="btn btn-outline-secondary btn-sm"><%= t.back %></a>
+  </div>
+</div>
+<%- include('../partials/alerts') %>
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card p-3 h-100"><h6><%= t.pers_sec_identity %></h6>
+      <table class="table table-sm mb-0"><tbody>
+        <%- satir(t.pers_f_tc, p.tcMaske ? `<span id="tcDeger" class="font-monospace">${p.tcMaske}</span> <button type="button" class="btn btn-link btn-sm py-0" data-goster="/personnel/${p._id}/tc" data-hedef="tcDeger">${t.pers_show}</button>` : '—') %>
+        <%- satir(t.pers_f_birth, d(p.dogumTarihi)) %>
+        <%- satir(t.pers_f_blood, p.kanGrubu || '—') %>
+        <%- satir(t.pers_f_phone, p.telefon || '—') %>
+        <%- satir(t.pers_f_email, p.eposta ? p.eposta.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) : '—') %>
+        <tr><th class="text-muted fw-normal"><%= t.pers_f_address %></th><td><%= p.adres || '—' %></td></tr>
+        <tr><th class="text-muted fw-normal"><%= t.pers_f_pass_type %></th><td><%= p.pasaport && (p.pasaport.tur || p.pasaport.noMaske) ? [p.pasaport.tur, p.pasaport.noMaske, p.pasaport.gecerlilik ? d(p.pasaport.gecerlilik) : ''].filter(Boolean).join(' · ') : '—' %>
+          <% if (p.pasaport && p.pasaport.noMaske) { %><button type="button" class="btn btn-link btn-sm py-0" data-goster="/personnel/<%= p._id %>/passport" data-hedef="pasaportDeger"><%= t.pers_show %></button><span id="pasaportDeger" class="font-monospace ms-1"></span><% } %></td></tr>
+      </tbody></table>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card p-3 h-100"><h6><%= t.pers_sec_duty %></h6>
+      <table class="table table-sm mb-0"><tbody>
+        <tr><th class="text-muted fw-normal" style="width:34%"><%= t.pers_f_type %></th><td><%= t['pers_type_' + p.tur] %> · <%= t['pers_sector_' + p.sektor] %></td></tr>
+        <tr><th class="text-muted fw-normal"><%= t.pers_f_org %></th><td><%= p.orgId ? p.orgId.ad : '—' %></td></tr>
+        <tr><th class="text-muted fw-normal"><%= t.pers_f_workplace %></th><td><%= p.calistigiYer || '—' %></td></tr>
+        <tr><th class="text-muted fw-normal"><%= t.pers_f_title %></th><td><%= p.unvan || '—' %></td></tr>
+        <tr><th class="text-muted fw-normal"><%= t.pers_f_education %></th><td><%= p.ogrenim ? t['pers_edu_' + p.ogrenim] : '—' %></td></tr>
+        <tr><th class="text-muted fw-normal"><%= t.pers_f_move %></th><td><%= p.ilDegisikligi === 'evet' ? t.yes : (p.ilDegisikligi === 'hayir' ? t.no : '—') %></td></tr>
+        <tr><th class="text-muted fw-normal"><%= t.pers_f_licenses %></th><td><% if ((p.ehliyetler || []).length) { %><% p.ehliyetler.forEach(e => { %><div><%= e.ad %><%= e.gecerlilik ? ' · ' + d(e.gecerlilik) : '' %></div><% }) %><% } else { %>—<% } %></td></tr>
+        <tr><th class="text-muted fw-normal"><%= t.pers_f_username %></th><td><%= p.kullaniciAdi || '—' %></td></tr>
+      </tbody></table>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card p-3 h-100"><h6><%= t.pers_sec_emergency %></h6>
+      <% const ac = p.acilKisi || {}; %>
+      <div><%= ac.ad || '—' %><% if (ac.yakinlik) { %> <span class="text-muted">(<%= ac.yakinlik %>)</span><% } %></div>
+      <div class="small text-muted"><%= ac.telefon || '' %></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card p-3 h-100"><h6><%= t.pers_sec_mentor %></h6>
+      <div><%= t.pers_f_mentor %>:
+        <% if (p.deneyimli) { %><a href="/personnel/<%= p.deneyimli._id %>"><%= p.deneyimli.ad %> <%= p.deneyimli.soyad %></a> <span class="text-muted small">(<%= d(p.deneyimliTarih) %>)</span><% } else { %>—<% } %></div>
+      <% if (yonlendirdikleri.length) { %><div class="mt-2 small"><%= t.pers_mentees %>: <% yonlendirdikleri.forEach((y, i) => { %><a href="/personnel/<%= y._id %>"><%= y.ad %> <%= y.soyad %></a><%= i < yonlendirdikleri.length - 1 ? ', ' : '' %><% }) %></div><% } %>
+    </div>
+  </div>
+  <% if (p.notlar) { %><div class="col-12"><div class="card p-3"><h6><%= t.pers_f_notes %></h6><div style="white-space:pre-wrap"><%= p.notlar %></div></div></div><% } %>
+</div>
+<script>
+document.querySelectorAll('[data-goster]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var hedef = document.getElementById(b.dataset.hedef);
+    fetch(b.dataset.goster).then(r => r.json()).then(function (j) {
+      if (j.hata) { alert(j.hata); return; }
+      hedef.textContent = j.deger; b.remove();
+    });
+  });
+});
+</script>
+<%- include('../partials/footer') %>

@@ -1,0 +1,99 @@
+<%
+  const h = (typeof ham !== 'undefined' && ham) ? ham : null;
+  const g = (k, d) => (h && h[k] !== undefined) ? h[k] : (d === undefined || d === null ? '' : d);
+  const iso = v => v ? new Date(v).toISOString().slice(0, 10) : '';
+  const a = p || {};
+  const ac = a.acilKisi || {}, pp = a.pasaport || {};
+%>
+<%- include('../partials/header', { title: baslik }) %>
+<h4 class="mb-3"><i class="fas fa-user-plus me-2"></i><%= baslik %></h4>
+<%- include('../partials/alerts') %>
+<% if (!anahtarVar) { %><div class="alert alert-warning small"><%= t.pers_key_missing %></div><% } %>
+<form action="<%= p ? '/personnel/' + p._id + '?_method=PUT' : '/personnel' %>" method="POST" style="max-width:920px">
+
+<div class="card p-4 mb-3">
+  <h6 class="mb-3"><%= t.pers_sec_identity %></h6>
+  <div class="row g-3">
+    <div class="col-md-4"><label class="form-label fw-semibold"><%= t.pers_f_name %> <span class="text-danger">*</span></label><input name="ad" class="form-control" required value="<%= g('ad', a.ad) %>"></div>
+    <div class="col-md-4"><label class="form-label fw-semibold"><%= t.pers_f_surname %> <span class="text-danger">*</span></label><input name="soyad" class="form-control" required value="<%= g('soyad', a.soyad) %>"></div>
+    <div class="col-md-4"><label class="form-label"><%= t.pers_f_birth %></label><input type="date" name="dogumTarihi" class="form-control" value="<%= g('dogumTarihi', iso(a.dogumTarihi)) %>"></div>
+    <div class="col-md-4">
+      <label class="form-label"><%= t.pers_f_tc %></label>
+      <input name="tc" class="form-control" inputmode="numeric" autocomplete="off" placeholder="<%= a.tcMaske ? a.tcMaske + ' ' + t.pers_f_secret_keep : '' %>" value="<%= g('tc', '') %>">
+      <small class="text-muted"><%= t.pers_f_tc_note %></small>
+    </div>
+    <div class="col-md-4"><label class="form-label"><%= t.pers_f_blood %></label>
+      <select name="kanGrubu" class="form-select"><option value=""></option><% P.KAN_GRUPLARI.forEach(k => { %><option <%- g('kanGrubu', a.kanGrubu) === k ? 'selected' : '' %>><%= k %></option><% }) %></select></div>
+    <div class="col-md-4"><label class="form-label"><%= t.pers_f_phone %></label><input name="telefon" class="form-control" value="<%= g('telefon', a.telefon) %>"></div>
+    <div class="col-md-6"><label class="form-label"><%= t.pers_f_email %></label><input type="email" name="eposta" class="form-control" value="<%= g('eposta', a.eposta) %>"></div>
+    <div class="col-12"><label class="form-label"><%= t.pers_f_address %></label><textarea name="adres" rows="2" class="form-control"><%= g('adres', a.adres) %></textarea></div>
+  </div>
+</div>
+
+<div class="card p-4 mb-3">
+  <h6 class="mb-3"><%= t.pers_sec_passport %></h6>
+  <div class="row g-3">
+    <div class="col-md-4"><label class="form-label"><%= t.pers_f_pass_type %></label><input name="pasaportTur" class="form-control" value="<%= g('pasaportTur', pp.tur) %>" placeholder="<%= t.pers_f_pass_type_ph %>"></div>
+    <div class="col-md-4"><label class="form-label"><%= t.pers_f_pass_no %></label><input name="pasaportNo" class="form-control" autocomplete="off" placeholder="<%= pp.noMaske ? pp.noMaske + ' ' + t.pers_f_secret_keep : '' %>" value="<%= g('pasaportNo', '') %>"></div>
+    <div class="col-md-4"><label class="form-label"><%= t.pers_f_pass_valid %></label><input type="date" name="pasaportGecerlilik" class="form-control" value="<%= g('pasaportGecerlilik', iso(pp.gecerlilik)) %>"></div>
+  </div>
+</div>
+
+<div class="card p-4 mb-3">
+  <h6 class="mb-3"><%= t.pers_sec_duty %></h6>
+  <div class="row g-3">
+    <div class="col-md-4"><label class="form-label fw-semibold"><%= t.pers_f_type %></label>
+      <select name="tur" id="tur" class="form-select"><% P.TURLER.forEach(k => { %><option value="<%= k %>" <%- g('tur', a.tur || 'ic') === k ? 'selected' : '' %>><%= t['pers_type_' + k] %></option><% }) %></select></div>
+    <div class="col-md-4"><label class="form-label"><%= t.pers_f_sector %></label>
+      <select name="sektor" class="form-select"><% P.SEKTORLER.forEach(k => { %><option value="<%= k %>" <%- g('sektor', a.sektor || 'kamu') === k ? 'selected' : '' %>><%= t['pers_sector_' + k] %></option><% }) %></select></div>
+    <div class="col-md-4 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="yedek" id="yedek" <%- (h ? h.yedek === 'on' : a.yedek) ? 'checked' : '' %>><label class="form-check-label" for="yedek"><%= t.pers_f_reserve %></label></div></div>
+    <div class="col-md-6"><label class="form-label"><%= t.pers_f_org %> <span class="text-danger" id="orgZorunlu">*</span></label>
+      <select name="orgId" class="form-select"><option value="">—</option><% orglar.forEach(o => { %><option value="<%= o._id %>" <%- String(g('orgId', a.orgId)) === String(o._id) ? 'selected' : '' %>><%= o.ad %></option><% }) %></select></div>
+    <div class="col-md-6"><label class="form-label"><%= t.pers_f_workplace %></label><input name="calistigiYer" class="form-control" value="<%= g('calistigiYer', a.calistigiYer) %>" placeholder="<%= t.pers_f_workplace_ph %>"></div>
+    <div class="col-md-4"><label class="form-label"><%= t.pers_f_title %></label><input name="unvan" class="form-control" value="<%= g('unvan', a.unvan) %>"></div>
+    <div class="col-md-4"><label class="form-label"><%= t.pers_f_education %></label>
+      <select name="ogrenim" class="form-select"><option value=""></option><% P.OGRENIM.forEach(k => { %><option value="<%= k %>" <%- g('ogrenim', a.ogrenim) === k ? 'selected' : '' %>><%= t['pers_edu_' + k] %></option><% }) %></select></div>
+    <div class="col-md-4"><label class="form-label"><%= t.pers_f_move %></label>
+      <select name="ilDegisikligi" class="form-select"><option value=""></option><option value="evet" <%- g('ilDegisikligi', a.ilDegisikligi) === 'evet' ? 'selected' : '' %>><%= t.yes %></option><option value="hayir" <%- g('ilDegisikligi', a.ilDegisikligi) === 'hayir' ? 'selected' : '' %>><%= t.no %></option></select></div>
+    <div class="col-md-8"><label class="form-label"><%= t.pers_f_licenses %></label>
+      <textarea name="ehliyetler" rows="2" class="form-control" placeholder="<%= t.pers_f_licenses_ph %>"><%= g('ehliyetler', ehliyetYaz(a.ehliyetler)) %></textarea><small class="text-muted"><%= t.pers_f_licenses_note %></small></div>
+  </div>
+</div>
+
+<div class="card p-4 mb-3">
+  <h6 class="mb-3"><%= t.pers_sec_emergency %></h6>
+  <div class="row g-3">
+    <div class="col-md-4"><label class="form-label"><%= t.pers_f_name %></label><input name="acilAd" class="form-control" value="<%= g('acilAd', ac.ad) %>"></div>
+    <div class="col-md-4"><label class="form-label"><%= t.pers_f_relation %></label><input name="acilYakinlik" class="form-control" value="<%= g('acilYakinlik', ac.yakinlik) %>"></div>
+    <div class="col-md-4"><label class="form-label"><%= t.pers_f_phone %></label><input name="acilTelefon" class="form-control" value="<%= g('acilTelefon', ac.telefon) %>"></div>
+  </div>
+</div>
+
+<div class="card p-4 mb-3">
+  <h6 class="mb-3"><%= t.pers_sec_mentor %></h6>
+  <div class="row g-3">
+    <div class="col-md-8"><label class="form-label"><%= t.pers_f_mentor %></label>
+      <select name="deneyimli" class="form-select"><option value="">—</option><% kisiler.forEach(k => { %><option value="<%= k._id %>" <%- String(g('deneyimli', a.deneyimli)) === String(k._id) ? 'selected' : '' %>><%= k.ad %> <%= k.soyad %><%= k.unvan ? ' — ' + k.unvan : '' %></option><% }) %></select>
+      <small class="text-muted"><%= t.pers_f_mentor_note %></small></div>
+    <div class="col-md-4"><label class="form-label"><%= t.pers_f_mentor_date %></label><input type="date" name="deneyimliTarih" class="form-control" value="<%= g('deneyimliTarih', iso(a.deneyimliTarih)) %>"></div>
+  </div>
+</div>
+
+<div class="card p-4 mb-3">
+  <h6 class="mb-3"><%= t.pers_sec_account %></h6>
+  <div class="row g-3">
+    <div class="col-md-5"><label class="form-label"><%= t.pers_f_username %></label><input name="kullaniciAdi" class="form-control" autocomplete="off" value="<%= g('kullaniciAdi', a.kullaniciAdi) %>"><small class="text-muted"><%= t.pers_f_username_note %></small></div>
+    <div class="col-md-7"><label class="form-label"><%= t.pers_f_notes %></label><textarea name="notlar" rows="2" class="form-control"><%= g('notlar', a.notlar) %></textarea></div>
+  </div>
+</div>
+
+<div class="d-flex gap-2 mb-5"><button class="btn btn-primary"><i class="fas fa-save me-1"></i><%= t.save %></button><a href="<%= p ? '/personnel/' + p._id : '/personnel' %>" class="btn btn-outline-secondary"><%= t.cancel %></a></div>
+</form>
+<script>
+(function () {
+  var tur = document.getElementById('tur'), z = document.getElementById('orgZorunlu');
+  function g() { z.style.display = tur.value === 'ic' ? '' : 'none'; }
+  tur.addEventListener('change', g); g();
+})();
+</script>
+<%- include('../partials/footer') %>

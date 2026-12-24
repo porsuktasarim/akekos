@@ -1,0 +1,31 @@
+<%- include('../partials/head') %>
+<%- include('../partials/sidebar') %>
+<div id="main">
+  <%- include('../partials/topbar') %>
+  <div class="content">
+    <%- include('../partials/alerts') %>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <p class="text-muted mb-0 small"><%= t.set_sa_hint %></p>
+      <a href="/settings/service-areas/new" class="btn btn-primary btn-sm"><i class="fas fa-plus me-1"></i><%= t.set_sa_new %></a>
+    </div>
+    <div class="card p-0"><div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th><%= t.set_sa_col_name %></th><th><%= t.set_sa_col_levels %></th><th></th></tr></thead>
+        <tbody>
+        <% if (!liste.length) { %><tr><td colspan="3" class="text-center text-muted py-4"><%= t.set_sa_empty %></td></tr><% } %>
+        <% liste.forEach(x => { %>
+          <tr class="<%= x.aktif ? '' : 'text-muted' %>">
+            <td class="fw-semibold"><%= x.ad %><% if (!x.aktif) { %> <span class="badge badge-pasif"><%= t.set_ut_passive %></span><% } %></td>
+            <td><%= x.duzeyler.length ? x.duzeyler.join(', ') : '—' %></td>
+            <td class="text-end text-nowrap">
+              <a href="/settings/service-areas/<%= x._id %>/edit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-pen"></i></a>
+              <form action="/settings/service-areas/<%= x._id %>/toggle" method="POST" class="d-inline"><button class="btn btn-sm btn-outline-secondary" title="<%= x.aktif ? t.set_ut_deactivate : t.set_ut_activate %>"><i class="fas <%= x.aktif ? 'fa-eye-slash' : 'fa-eye' %>"></i></button></form>
+            </td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table>
+    </div></div>
+  </div>
+</div>
+<%- include('../partials/foot') %>
