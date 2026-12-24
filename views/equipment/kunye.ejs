@@ -17,8 +17,12 @@
     [t.equip_location_field, konumYol],
     [t.equip_field_purchase_date, dt(demirbase.satinaAlimTarihi)],
     [t.equip_field_warranty, g ? dt(demirbase.garantiBitis) + ' (' + (g.durum === 'bitti' ? t.warranty_days_over(Math.abs(g.gun)) : t.warranty_days_left(g.gun)) + ')' : ''],
-    [t.equip_tkys_tif_no, k.tifNo],
+    [t.equip_tkys_tif_no, k.tifNo || '—', true],
+    [t.equip_tkys_tif_date, dt(k.tifTarih)],
     [t.equip_tkys_sicil_no, k.sicilNo],
+    [t.equip_tkys_receiver, k.teslimAlan || '—', true],
+    [t.equip_tkys_assign_doc_no, k.zimmetBelgeNo],
+    [t.equip_tkys_assign_date, dt(k.zimmetTarih)],
     [t.equip_field_last_maintenance, dt(demirbase.sonBakimTarihi)],
     [t.equip_field_next_maintenance, dt(demirbase.sonraBakimTarihi)],
   ].filter(r => r[1]);
@@ -63,7 +67,7 @@
   <% if (logolar && (logolar.bakanlik || logolar.birim)) { %>
   <div class="logo-bant">
     <div class="bos"><% if (logolar.bakanlik) { %><img src="/organization/<%= logolar.bakanlik._id %>/logo" alt="<%= logolar.bakanlik.ad %>"><% } %></div>
-    <div class="baslik-orta"><div class="birim-ad"><%= demirbase.orgId ? demirbase.orgId.ad : '' %></div><div class="kunye-ad"><%= t.kunye_title %></div></div>
+    <div class="baslik-orta"><% if (ilAd) { %><div class="birim-ad"><%= ilAd %></div><% } %><div class="birim-ad"><%= demirbase.orgId ? demirbase.orgId.ad : '' %></div><div class="kunye-ad"><%= t.kunye_title %></div></div>
     <div class="bos"><% if (logolar.birim) { %><img src="/organization/<%= logolar.birim._id %>/logo" alt="<%= logolar.birim.ad %>"><% } %></div>
   </div>
   <% } %>
@@ -72,14 +76,14 @@
     <div class="qr"><%- qr %></div>
   </div>
   <div class="d-flex gap-3 mb-2">
-    <div class="gorsel">
-      <% if (ana) { %><img src="/equipment/<%= demirbase._id %>/photos/<%= ana._id %>/file" alt=""><% } else { %><span><%= t.kunye_no_image %></span><% } %>
-    </div>
     <div class="flex-grow-1">
       <h2 class="mt-0"><%= t.kunye_section_info %></h2>
       <table class="bilgi w-100"><tbody>
         <% satirlar.forEach(r => { %><tr><td><%= r[0] %></td><td><%= r[1] %></td></tr><% }) %>
       </tbody></table>
+    </div>
+    <div class="gorsel">
+      <% if (ana) { %><img src="/equipment/<%= demirbase._id %>/photos/<%= ana._id %>/file" alt=""><% } else { %><span><%= t.kunye_no_image %></span><% } %>
     </div>
   </div>
   <% if (demirbase.ozellikler && demirbase.ozellikler.length) { %>

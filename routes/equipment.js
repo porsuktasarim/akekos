@@ -382,8 +382,17 @@ router.get('/:id/kunye', async (req, res) => {
     anaFotoAyarla(d);
     d.belgeler = (d.belgeler || []).filter(f => f.aktif !== false);
     const logolar = await LOGO.cikti('kunye', d.orgId && d.orgId._id);
+    // Üst başlık: il müdürlüğü (varsa) + birim tam adı
+    let ilAd = '';
+    if (d.orgId) {
+      const Org = require('../models/Organization');
+      const hepsi = await Org.find().select('ad kademe ust').lean();
+      const map = new Map(hepsi.map(o => [String(o._id), o]));
+      let c = map.get(String(d.orgId._id)), g = 0;
+      while (c && g++ < 20) { if (c.kademe === 'il_bolge' && String(c._id) !== String(d.orgId._id)) { ilAd = c.ad; break; } c = c.ust ? map.get(String(c.ust)) : null; }
+    }
     res.render('equipment/kunye', {
-      logolar, demirbase: d, qr: await qrSvg(d.barkod), garantiDurum: GARANTI.garantiDurum,
+      logolar, ilAd, demirbase: d, qr: await qrSvg(d.barkod), garantiDurum: GARANTI.garantiDurum,
       konumYol: d.konumId ? await KONUM.yolOf(d.konumId) : '',
     });
   } catch (e) { req.flash('hata', e.message); res.redirect('/equipment'); }
