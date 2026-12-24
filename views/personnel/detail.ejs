@@ -43,18 +43,11 @@
       </tbody></table>
     </div>
   </div>
-  <div class="col-lg-6">
+  <div class="col-lg-12">
     <div class="card p-3 h-100"><h6><%= t.pers_sec_emergency %></h6>
       <% const ac = p.acilKisi || {}; %>
       <div><%= ac.ad || '—' %><% if (ac.yakinlik) { %> <span class="text-muted">(<%= ac.yakinlik %>)</span><% } %></div>
       <div class="small text-muted"><%= ac.telefon || '' %></div>
-    </div>
-  </div>
-  <div class="col-lg-6">
-    <div class="card p-3 h-100"><h6><%= t.pers_sec_mentor %></h6>
-      <div><%= t.pers_f_mentor %>:
-        <% if (p.deneyimli) { %><a href="/personnel/<%= p.deneyimli._id %>"><%= p.deneyimli.ad %> <%= p.deneyimli.soyad %></a> <span class="text-muted small">(<%= d(p.deneyimliTarih) %>)</span><% } else { %>—<% } %></div>
-      <% if (yonlendirdikleri.length) { %><div class="mt-2 small"><%= t.pers_mentees %>: <% yonlendirdikleri.forEach((y, i) => { %><a href="/personnel/<%= y._id %>"><%= y.ad %> <%= y.soyad %></a><%= i < yonlendirdikleri.length - 1 ? ', ' : '' %><% }) %></div><% } %>
     </div>
   </div>
   <% if (p.notlar) { %><div class="col-12"><div class="card p-3"><h6><%= t.pers_f_notes %></h6><div style="white-space:pre-wrap"><%= p.notlar %></div></div></div><% } %>

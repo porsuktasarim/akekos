@@ -23,7 +23,6 @@ const tarih = (v) => {
   return isNaN(d) ? undefined : d;
 };
 const orgSecenekleri = () => Organization.find({ kademe: { $in: ['ake', 'alt_birim'] }, aktif: true }).select('ad slug').sort('ad').lean();
-const kisiSecenekleri = (haric) => Personel.find({ aktif: true, ...(haric ? { _id: { $ne: haric } } : {}) }).select('ad soyad unvan').sort('ad soyad').collation({ locale: 'tr' }).lean();
 const log = (req, ne, id) => console.log(`[personel] ${new Date().toISOString()} kullanıcı=${(req.session.user || {}).kullanici || '?'} ${ne} id=${id}`);
 
 /** "Ad; GG.AA.YYYY" satırlarını ehliyet listesine çevirir. Hata varsa { hata } döner. */
@@ -64,16 +63,6 @@ async function oku(b, t, mevcut) {
   }
   if (a.tur === 'ic' && !a.orgId) return { hata: t.pers_err_org_required };
 
-  a.deneyimli = null; a.deneyimliTarih = null;
-  if (b.deneyimli) {
-    if (!mongoose.isValidObjectId(b.deneyimli) || (mevcut && String(mevcut._id) === String(b.deneyimli))) return { hata: t.pers_err_mentor };
-    const m = await Personel.findOne({ _id: b.deneyimli, aktif: true }).select('_id').lean();
-    if (!m) return { hata: t.pers_err_mentor };
-    a.deneyimli = m._id;
-    const dd = tarih(b.deneyimliTarih); if (dd === undefined) return { hata: t.pers_err_date(b.deneyimliTarih) };
-    a.deneyimliTarih = dd || (mevcut && mevcut.deneyimli && String(mevcut.deneyimli) === String(m._id) ? mevcut.deneyimliTarih : new Date());
-  }
-
   const eh = ehliyetOku(b.ehliyetler, t); if (eh.hata) return { hata: eh.hata }; a.ehliyetler = eh.liste;
 
   // Hesap
@@ -108,7 +97,7 @@ async function oku(b, t, mevcut) {
 }
 
 async function formVerisi(haric) {
-  return { orglar: await orgSecenekleri(), kisiler: await kisiSecenekleri(haric), P: Personel, ehliyetYaz, anahtarVar: G.hazir() };
+  return { orglar: await orgSecenekleri(), P: Personel, ehliyetYaz, anahtarVar: G.hazir() };
 }
 
 router.get('/', async (req, res) => {
@@ -154,10 +143,9 @@ router.post('/', async (req, res) => {
 
 router.get('/:id', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.redirect('/personnel');
-  const p = await Personel.findById(req.params.id).populate('orgId', 'ad slug').populate('deneyimli', 'ad soyad unvan').lean();
+  const p = await Personel.findById(req.params.id).populate('orgId', 'ad slug').lean();
   if (!p) return res.redirect('/personnel');
-  const yonlendirdikleri = await Personel.find({ deneyimli: p._id, aktif: true }).select('ad soyad unvan').sort('ad').lean();
-  res.render('personnel/detail', { baslik: `${p.ad} ${p.soyad}`, p, yonlendirdikleri, P: Personel });
+  res.render('personnel/detail', { baslik: `${p.ad} ${p.soyad}`, p, P: Personel });
 });
 
 router.get('/:id/edit', async (req, res) => {

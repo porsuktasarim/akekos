@@ -44,10 +44,6 @@ const PersonelSchema = new mongoose.Schema({
   ehliyetler:[{ ad: { type: String, trim: true }, gecerlilik: { type: Date, default: null } }],   // Ehliyet B, SRC-1 …
   ilDegisikligi: { type: String, enum: ['evet', 'hayir', ''], default: '' },                    // 5 yıl içinde il değişikliği düşünüyor mu
 
-  // Deneyimli programı: akredite olmamış kişiye akredite bir personel ekip lideri/yönlendirici olarak atanır
-  deneyimli:      { type: mongoose.Schema.Types.ObjectId, ref: 'Personel', default: null },
-  deneyimliTarih: { type: Date, default: null },
-
   kullaniciAdi: { type: String, trim: true, lowercase: true, unique: true, sparse: true },   // iç personelde hesap; dış/geçici için isteğe bağlı
   rol:       { type: String, default: 'uye', trim: true },                                    // roller sonraki işte; şimdilik yer tutucu
   notlar:    { type: String, default: '', trim: true },

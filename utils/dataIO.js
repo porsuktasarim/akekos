@@ -119,7 +119,7 @@ STRUCTURE.personnel = { sheet: 'personel', listUrl: '/personnel', fields: [
   ['acilAd', 'N', 'text'], ['acilYakinlik', 'N', 'text'], ['acilTelefon', 'N', 'text'],
   ['pasaportTur', 'N', 'text'], ['pasaportNo', 'N', 'text'], ['pasaportGecerlilik', 'N', 'date'],
   ['ilDegisikligi', 'N', 'enum', EVET_HAYIR_OPTS], ['ehliyetler', 'N', 'text'],
-  ['deneyimli', 'N', 'text'], ['deneyimliTarih', 'N', 'date'], ['kullaniciAdi', 'N', 'text'], ['notlar', 'N', 'text'],
+  ['kullaniciAdi', 'N', 'text'], ['notlar', 'N', 'text'],
   ['aktif', 'N', 'bool', BOOL_OPTS], ['tcMaske', 'X', 'text'], ['olusturma', 'X', 'date'],
 ] };
 
@@ -840,24 +840,6 @@ async function processAccessory(vals, ctx, commit) {
 
 // ─── Personel ────────────────────────────────────────────────────────────────
 
-const adAnahtari = (ad, soyad) => trLower(`${ad} ${soyad}`).replace(/\s+/g, ' ');
-
-async function personelBul(ref, ctx, commit) {
-  const s = String(ref).trim();
-  let list = await Personel.find({ kullaniciAdi: s.toLowerCase() }).select('_id').limit(2);
-  if (!list.length) {
-    const parcalar = s.split(/\s+/);
-    if (parcalar.length >= 2) {
-      const soyad = parcalar.pop(); const ad = parcalar.join(' ');
-      list = await Personel.find({ ad: nameRe(ad), soyad: nameRe(soyad) }).select('_id').limit(2);
-    }
-  }
-  if (list.length > 1) throw new Error(t.data_err.pers_multi(s));
-  if (list.length) return list[0]._id;
-  if (!commit && ctx.pendingPers.has(trLower(s))) return null;
-  throw new Error(t.data_err.pers_none(s));
-}
-
 function ehliyetAyristir(text) {
   return String(text).split(';').map(x => x.trim()).filter(Boolean).map(part => {
     const [ad, tr] = part.split('|').map(x => x.trim());
@@ -900,18 +882,10 @@ async function processPersonnel(vals, ctx, commit) {
     if ((var_ && (!doc || String(var_._id) !== String(doc._id))) || ctx.kullanicilar.has(u)) throw new Error(t.pers_err_username_dup);
     ctx.kullanicilar.add(u);
   }
-  let mentorId;
-  if (vals.deneyimli === CLEAR) mentorId = null;
-  else if (has(vals, 'deneyimli')) {
-    mentorId = await personelBul(vals.deneyimli, ctx, commit);
-    if (mentorId && doc && String(mentorId) === String(doc._id)) throw new Error(t.pers_err_mentor);
-  }
   let ehliyetler;
   if (vals.ehliyetler === CLEAR) ehliyetler = []; else if (has(vals, 'ehliyetler')) ehliyetler = ehliyetAyristir(vals.ehliyetler);
   const ad = has(vals, 'ad') ? vals.ad : doc.ad, soyad = has(vals, 'soyad') ? vals.soyad : doc.soyad;
   const label = `${ad} ${soyad}`;
-  ctx.pendingPers.add(adAnahtari(ad, soyad));
-  if (has(vals, 'kullaniciAdi')) ctx.pendingPers.add(trLower(vals.kullaniciAdi));
   if (!commit) return { action, label };
 
   if (!doc) doc = new Personel({ ad, soyad });
@@ -939,10 +913,6 @@ async function processPersonnel(vals, ctx, commit) {
   if (vals.tc === CLEAR) { doc.tcSifreli = ''; doc.tcHmac = ''; doc.tcMaske = ''; }
   else if (has(vals, 'tc')) { doc.tcSifreli = Gizli.sifrele(vals.tc); doc.tcHmac = Gizli.izle(vals.tc); doc.tcMaske = Gizli.maske(vals.tc); }
   if (ehliyetler) doc.ehliyetler = ehliyetler;
-  if (mentorId !== undefined) {
-    doc.deneyimli = mentorId;
-    doc.deneyimliTarih = mentorId ? (vals.deneyimliTarih && vals.deneyimliTarih !== CLEAR ? vals.deneyimliTarih : (doc.deneyimliTarih || new Date())) : null;
-  } else if (vals.deneyimliTarih && vals.deneyimliTarih !== CLEAR) doc.deneyimliTarih = vals.deneyimliTarih;
   await doc.save();
   return { action, label };
 }
@@ -954,7 +924,7 @@ const PROCESSORS = { organization: processOrganization, categories: processCateg
  * Dönüş: { [id]: { results: [{satir, action, label, errors}], counts, unknown } }
  */
 async function runImport(parsed, commit) {
-  const ctx = { pendingOrg: [], pendingCat: [], pendingType: [], pendingKonum: [], barkodlar: new Set(), pendingPers: new Set(), kullanicilar: new Set() };
+  const ctx = { pendingOrg: [], pendingCat: [], pendingType: [], pendingKonum: [], barkodlar: new Set(), kullanicilar: new Set() };
   const report = {};
   for (const id of ORDER) {
     if (!parsed[id]) continue;
@@ -1080,7 +1050,7 @@ async function loadRows(id) {
   }
   if (id === 'personnel') {
     const [list, orglar] = await Promise.all([
-      Personel.find().populate('deneyimli', 'ad soyad kullaniciAdi').sort('ad soyad').collation({ locale: 'tr' }).lean(),
+      Personel.find().sort('ad soyad').collation({ locale: 'tr' }).lean(),
       Organization.find().select('slug ad').lean(),
     ]);
     const orgMap = new Map(orglar.map(o => [String(o._id), o]));
@@ -1091,7 +1061,6 @@ async function loadRows(id) {
         yedek: boolOut(!!p.yedek), birim: o ? (o.slug || o.ad) : '', unvan: p.unvan || '', ogrenim: p.ogrenim || '', kanGrubu: p.kanGrubu || '',
         telefon: p.telefon || '', eposta: p.eposta || '', adres: p.adres || '', acilAd: ac.ad || '', acilYakinlik: ac.yakinlik || '', acilTelefon: ac.telefon || '',
         pasaportTur: ps.tur || '', pasaportGecerlilik: fmtDate(ps.gecerlilik), ilDegisikligi: p.ilDegisikligi || '', ehliyetler: ehl(p.ehliyetler),
-        deneyimli: p.deneyimli ? (p.deneyimli.kullaniciAdi || `${p.deneyimli.ad} ${p.deneyimli.soyad}`) : '', deneyimliTarih: fmtDate(p.deneyimliTarih),
         kullaniciAdi: p.kullaniciAdi || '', notlar: p.notlar || '', aktif: boolOut(p.aktif !== false), olusturma: fmtDate(p.createdAt) };
     });
   }

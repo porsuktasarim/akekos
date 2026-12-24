@@ -671,7 +671,6 @@ module.exports = {
   pers_deactivate:       'Pasife al',
   pers_show:             'göster',
   pers_not_found:        'Kayıt bulunamadı.',
-  pers_mentees:          'Yönlendirdiği personel',
   pers_type_ic:          'İç personel',
   pers_type_dis:         'Dış personel',
   pers_sector_kamu:      'Kamu',
@@ -686,7 +685,6 @@ module.exports = {
   pers_sec_passport:     'Pasaport',
   pers_sec_duty:         'Görev ve beceri',
   pers_sec_emergency:    'Acil durumda ulaşılacak kişi',
-  pers_sec_mentor:       'Deneyimli programı',
   pers_sec_account:      'Hesap ve notlar',
   pers_f_name:           'Ad',
   pers_f_surname:        'Soyad',
@@ -715,9 +713,6 @@ module.exports = {
   pers_f_licenses_ph:    'B Sınıfı Ehliyet; 15.03.2032',
   pers_f_licenses_note:  'Her satıra bir belge: ad; geçerlilik tarihi (tarih isteğe bağlı).',
   pers_f_relation:       'Yakınlık derecesi',
-  pers_f_mentor:         'Yönlendirici (deneyimli) personel',
-  pers_f_mentor_note:    'Akredite olmayan kişiye ekip lideri olarak atanan akredite personel. Akredite olma koşulu akreditasyon modülüyle birlikte denetlenir.',
-  pers_f_mentor_date:    'Atama tarihi',
   pers_f_username:       'Kullanıcı adı',
   pers_f_username_note:  'İç personele hesap açılır; dış ve geçici görevlilerde boş bırakılabilir.',
   pers_f_notes:          'Notlar',
@@ -727,7 +722,6 @@ module.exports = {
   pers_err_date:         (v) => `Geçersiz tarih: “${v}”. GG.AA.YYYY veya YYYY-AA-GG yazınız.`,
   pers_err_org:          'Seçilen AKE / birim bulunamadı.',
   pers_err_org_required: 'İç personel için bağlı AKE / birim seçilmelidir.',
-  pers_err_mentor:       'Yönlendirici personel geçersiz (kendisi olamaz, aktif bir kayıt olmalıdır).',
   pers_err_username:     'Kullanıcı adı en az 3 karakter olmalı; yalnız küçük harf, rakam, nokta, tire ve alt çizgi içerebilir.',
   pers_err_username_dup: 'Bu kullanıcı adı başka bir personelde kullanılıyor.',
   pers_err_tc:           'T.C. kimlik numarası geçersiz.',
@@ -919,7 +913,7 @@ module.exports = {
     personnel: {
       title: 'Personel',
       keyNote: 'Eşleştirme: T.C. kimlik no doluysa onunla; boşsa ad + soyad + doğum tarihi ile. Eşleşen kayıt güncellenir, eşleşmeyen yeni kayıt olarak eklenir. T.C. kimlik ve pasaport no şifreli saklanır; dışa aktarılan dosyaya yazılmaz.',
-      orderNote: 'Bağlı AKE sistemde ya da dosyada önceki sayfalarda bulunmalıdır. Yönlendirici personel, ad soyad veya kullanıcı adı ile gösterilir ve sistemde kayıtlı olmalıdır. Sunucuda VERI_ANAHTARI tanımlı değilse T.C. kimlik ve pasaport no içe aktarılamaz.',
+      orderNote: 'Bağlı AKE sistemde ya da dosyada önceki sayfalarda bulunmalıdır. Sunucuda VERI_ANAHTARI tanımlı değilse T.C. kimlik ve pasaport no içe aktarılamaz.',
       fields: {
         tc:           ['T.C. kimlik no', '11 hane', 'İsteğe bağlı; algoritma ile doğrulanır. Dışa aktarılmaz.', ''],
         ad:           ['Ad', 'Metin', 'Yeni kayıtta zorunlu.', 'Ayşe'],
@@ -944,8 +938,6 @@ module.exports = {
         pasaportGecerlilik: ['Pasaport geçerlilik', 'GG.AA.YYYY veya YYYY-AA-GG', '', ''],
         ilDegisikligi:['İl değişikliği düşünüyor mu', 'evet veya hayir', '', ''],
         ehliyetler:   ['Ehliyet / SRC', 'Ad|GG.AA.YYYY, ; ile ayrılmış', 'Dolu gelirse mevcut liste bu liste ile değişir; - ile temizlenir.', 'B Sınıfı Ehliyet|15.03.2032'],
-        deneyimli:    ['Yönlendirici personel', 'Kullanıcı adı veya Ad Soyad', 'Sistemde kayıtlı bir personel olmalı; - ile temizlenir.', ''],
-        deneyimliTarih:['Yönlendirici atama tarihi', 'GG.AA.YYYY veya YYYY-AA-GG', '', ''],
         kullaniciAdi: ['Kullanıcı adı', 'Küçük harf, rakam, . _ -', '', 'ayse.yilmaz'],
         notlar:       ['Notlar', 'Metin', '', ''],
         aktif:        ['Aktif', 'EVET / HAYIR', 'Boşsa mevcut değer korunur; yeni kayıt aktif olur.', ''],
@@ -1068,8 +1060,6 @@ module.exports = {
 
   // ── Toplu veri aktarımı — hata mesajları ───────────────────────────────
   data_err: {
-    pers_multi: (s) => `“${s}” birden çok personelle eşleşiyor; T.C. kimlik no veya kullanıcı adı ile belirtiniz.`,
-    pers_none: (s) => `“${s}” adlı personel bulunamadı.`,
     bool:            (v) => `"${v}" EVET veya HAYIR olmalı`,
     number:          (v) => `"${v}" sayı değil`,
     int:             (v) => `"${v}" tam sayı değil`,

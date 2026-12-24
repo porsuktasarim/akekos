@@ -70,16 +70,6 @@
 </div>
 
 <div class="card p-4 mb-3">
-  <h6 class="mb-3"><%= t.pers_sec_mentor %></h6>
-  <div class="row g-3">
-    <div class="col-md-8"><label class="form-label"><%= t.pers_f_mentor %></label>
-      <select name="deneyimli" class="form-select"><option value="">—</option><% kisiler.forEach(k => { %><option value="<%= k._id %>" <%- String(g('deneyimli', a.deneyimli)) === String(k._id) ? 'selected' : '' %>><%= k.ad %> <%= k.soyad %><%= k.unvan ? ' — ' + k.unvan : '' %></option><% }) %></select>
-      <small class="text-muted"><%= t.pers_f_mentor_note %></small></div>
-    <div class="col-md-4"><label class="form-label"><%= t.pers_f_mentor_date %></label><input type="date" name="deneyimliTarih" class="form-control" value="<%= g('deneyimliTarih', iso(a.deneyimliTarih)) %>"></div>
-  </div>
-</div>
-
-<div class="card p-4 mb-3">
   <h6 class="mb-3"><%= t.pers_sec_account %></h6>
   <div class="row g-3">
     <div class="col-md-5"><label class="form-label"><%= t.pers_f_username %></label><input name="kullaniciAdi" class="form-control" autocomplete="off" value="<%= g('kullaniciAdi', a.kullaniciAdi) %>"><small class="text-muted"><%= t.pers_f_username_note %></small></div>
