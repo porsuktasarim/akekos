@@ -17,14 +17,16 @@
     [t.equip_location_field, konumYol],
     [t.equip_field_purchase_date, dt(demirbase.satinaAlimTarihi)],
     [t.equip_field_warranty, g ? dt(demirbase.garantiBitis) + ' (' + (g.durum === 'bitti' ? t.warranty_days_over(Math.abs(g.gun)) : t.warranty_days_left(g.gun)) + ')' : ''],
-    [t.equip_tkys_tif_no, k.tifNo || '—', true],
-    [t.equip_tkys_tif_date, dt(k.tifTarih)],
-    [t.equip_tkys_sicil_no, k.sicilNo],
-    [t.equip_tkys_receiver, k.teslimAlan || '—', true],
-    [t.equip_tkys_assign_doc_no, k.zimmetBelgeNo],
-    [t.equip_tkys_assign_date, dt(k.zimmetTarih)],
     [t.equip_field_last_maintenance, dt(demirbase.sonBakimTarihi)],
     [t.equip_field_next_maintenance, dt(demirbase.sonraBakimTarihi)],
+  ].filter(r => r[1]);
+  const tkysSatirlar = [
+    [t.equip_tkys_tif_no, k.tifNo],
+    [t.equip_tkys_tif_date, dt(k.tifTarih)],
+    [t.equip_tkys_sicil_no, k.sicilNo],
+    [t.equip_tkys_receiver, k.teslimAlan],
+    [t.equip_tkys_assign_doc_no, k.zimmetBelgeNo],
+    [t.equip_tkys_assign_date, dt(k.zimmetTarih)],
   ].filter(r => r[1]);
   const ekler = [
     ...ekFoto.map(f => (t.kunye_photo_extra + (f.aciklama ? ': ' + f.aciklama : '') + ' (' + (t['equip_photo_type_' + f.tip] || f.tip) + ')')),
@@ -41,8 +43,9 @@
     @page { size: A4; margin: 12mm; }
     body { background: #e9ecf1; }
     .sayfa { width: 210mm; min-height: 297mm; margin: 8px auto; background: #fff; padding: 12mm; box-shadow: 0 0 6px rgba(0,0,0,.2); font-size: 10pt; }
-    .gorsel { width: 55mm; height: 55mm; border: 1px solid #bbb; display: flex; align-items: center; justify-content: center; overflow: hidden; flex: none; color: #888; }
+    .gorsel { width: 50mm; height: 50mm; border: 1px solid #bbb; display: flex; align-items: center; justify-content: center; overflow: hidden; flex: none; color: #888; }
     .gorsel img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .damga { display: inline-block; border: 2px dashed #999; color: #999; padding: 3px 14px; margin: 4px 0; transform: rotate(-3deg); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; font-size: 10pt; }
     .qr { width: 26mm; height: 26mm; } .qr svg { width: 100%; height: 100%; }
     table.bilgi td { padding: 2px 6px; vertical-align: top; } table.bilgi td:first-child { width: 38%; color: #555; }
     h1 { font-size: 16pt; } h2 { font-size: 11pt; border-bottom: 1px solid #999; padding-bottom: 2px; margin: 10px 0 6px; }
@@ -75,17 +78,25 @@
     <div><h1 class="mb-0"><%= baslik %></h1></div>
     <div class="qr"><%- qr %></div>
   </div>
+  <h2 class="mt-2"><%= t.kunye_section_info %></h2>
   <div class="d-flex gap-3 mb-2">
+    <div class="gorsel">
+      <% if (ana) { %><img src="/equipment/<%= demirbase._id %>/photos/<%= ana._id %>/file" alt=""><% } else { %><span><%= t.kunye_no_image %></span><% } %>
+    </div>
     <div class="flex-grow-1">
-      <h2 class="mt-0"><%= t.kunye_section_info %></h2>
       <table class="bilgi w-100"><tbody>
         <% satirlar.forEach(r => { %><tr><td><%= r[0] %></td><td><%= r[1] %></td></tr><% }) %>
       </tbody></table>
     </div>
-    <div class="gorsel">
-      <% if (ana) { %><img src="/equipment/<%= demirbase._id %>/photos/<%= ana._id %>/file" alt=""><% } else { %><span><%= t.kunye_no_image %></span><% } %>
-    </div>
   </div>
+  <h2><%= t.kunye_section_tkys %></h2>
+  <% if (tkysSatirlar.length) { %>
+  <table class="bilgi w-100"><tbody>
+    <% tkysSatirlar.forEach(r => { %><tr><td><%= r[0] %></td><td><%= r[1] %></td></tr><% }) %>
+  </tbody></table>
+  <% } else { %>
+  <div class="damga"><%= t.kunye_tkys_none %></div>
+  <% } %>
   <% if (demirbase.ozellikler && demirbase.ozellikler.length) { %>
   <h2><%= t.kunye_section_props %></h2>
   <table class="bilgi w-100"><tbody>

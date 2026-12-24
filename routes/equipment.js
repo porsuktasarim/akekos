@@ -389,7 +389,15 @@ router.get('/:id/kunye', async (req, res) => {
       const hepsi = await Org.find().select('ad kademe ust').lean();
       const map = new Map(hepsi.map(o => [String(o._id), o]));
       let c = map.get(String(d.orgId._id)), g = 0;
-      while (c && g++ < 20) { if (c.kademe === 'il_bolge' && String(c._id) !== String(d.orgId._id)) { ilAd = c.ad; break; } c = c.ust ? map.get(String(c.ust)) : null; }
+      let ilkUst = '';
+      while (c && g++ < 20) {
+        if (String(c._id) !== String(d.orgId._id) && c.kademe !== 'bakanlik') {
+          if (c.kademe === 'il_bolge') { ilAd = c.ad; break; }
+          if (!ilkUst) ilkUst = c.ad;
+        }
+        c = c.ust ? map.get(String(c.ust)) : null;
+      }
+      if (!ilAd) ilAd = ilkUst;
     }
     res.render('equipment/kunye', {
       logolar, ilAd, demirbase: d, qr: await qrSvg(d.barkod), garantiDurum: GARANTI.garantiDurum,

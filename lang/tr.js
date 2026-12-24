@@ -278,6 +278,8 @@ module.exports = {
   sup_unit_porsiyon: 'porsiyon',
   sup_unit_cift: 'çift',
   sup_unit_takim: 'takım',
+  kunye_section_tkys:      'TKYS / TİF Bilgileri',
+  kunye_tkys_none:         'TKYS’de kaydı yok',
   kunye_title:             'Ekipman Künyesi',
   kunye_print_btn:         'Yazdır',
   kunye_btn:               'A4 Künye',
