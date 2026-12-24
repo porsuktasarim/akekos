@@ -13,6 +13,7 @@ const Personel = require('../models/Personel');
 const BelgeTuru = require('../models/BelgeTuru');
 const PersonelBelge = require('../models/PersonelBelge');
 const Ayar = require('../models/Ayar');
+const KkdZimmet = require('../models/KkdZimmet');
 const B = require('../utils/belge');
 const G = require('../utils/gizli');
 
@@ -149,14 +150,15 @@ router.get('/:id', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.redirect('/personnel');
   const p = await Personel.findById(req.params.id).populate('orgId', 'ad slug').lean();
   if (!p) return res.redirect('/personnel');
-  const [turler, belgeler, uyariGun] = await Promise.all([
+  const [turler, belgeler, uyariGun, zimmetler] = await Promise.all([
     BelgeTuru.find({ aktif: true, ...(p.tur === 'dis' ? { dis: true } : { ic: true }) }).sort({ sira: 1, ad: 1 }).lean(),
     PersonelBelge.find({ personel: p._id, aktif: true }).sort('-createdAt').lean(),
     Ayar.al('belgeUyariGun', Ayar.VARSAYILAN.belgeUyariGun),
+    KkdZimmet.find({ personel: p._id, aktif: true, iadeTarihi: null }).populate('kalem', 'ad').lean(),
   ]);
   const ek = [...new Set(belgeler.map(b => String(b.tur)))].filter(id => !turler.some(x => String(x._id) === id));   // pasife alınmış / bu personele uygulanmayan türlerin kayıtları da görünsün
   if (ek.length) turler.push(...await BelgeTuru.find({ _id: { $in: ek } }).lean());
-  res.render('personnel/detail', { baslik: `${p.ad} ${p.soyad}`, p, P: Personel, belge: B.ozet(turler, belgeler, Number(uyariGun) || 60) });
+  res.render('personnel/detail', { baslik: `${p.ad} ${p.soyad}`, p, P: Personel, belge: B.ozet(turler, belgeler, Number(uyariGun) || 60), zimmetler });
 });
 
 router.get('/:id/edit', async (req, res) => {

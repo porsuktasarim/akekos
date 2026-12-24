@@ -5,6 +5,7 @@ const Org = require('../models/Organization');
 const BelgeTuru = require('../models/BelgeTuru');
 const HizmetAlani = require('../models/HizmetAlani');
 const Ayar = require('../models/Ayar');
+const KkdKalemi = require('../models/KkdKalemi');
 
 function kodUret(ad) {
   return String(ad).toLocaleLowerCase('tr-TR').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u')
@@ -169,6 +170,49 @@ router.post('/service-areas/:id/toggle', async (req, res) => {
   const x = await HizmetAlani.findById(req.params.id);
   if (x) { x.aktif = !x.aktif; await x.save(); req.flash('basarili', res.locals.t.set_toggled(x.ad, x.aktif)); }
   res.redirect('/settings/service-areas');
+});
+
+// ─── KKD kalemleri ────────────────────────────────────────────────────────────
+const bedenSatiri = s => KkdKalemi.bedenListesi(s).join(', ');
+router.get('/kkd', async (req, res) => {
+  const liste = await KkdKalemi.find().sort({ sira: 1, ad: 1 }).lean();
+  res.render('settings/kkd-items', { baslik: res.locals.t.set_kkd_items, liste });
+});
+router.get('/kkd/new', (req, res) => res.render('settings/kkd-item-form', { baslik: res.locals.t.set_kkd_new, x: null }));
+router.post('/kkd', async (req, res) => {
+  const t = res.locals.t;
+  try {
+    const ad = String(req.body.ad || '').trim();
+    if (!ad) throw new Error(t.set_kkd_err_name);
+    if (await KkdKalemi.exists({ ad })) throw new Error(t.set_kkd_err_dup);
+    await KkdKalemi.create({ ad, bedenler: bedenSatiri(req.body.bedenler), sira: Number(req.body.sira) || 100 });
+    req.flash('basarili', t.set_kkd_saved);
+    res.redirect('/settings/kkd');
+  } catch (e) { req.flash('hata', e.message); res.redirect('/settings/kkd/new'); }
+});
+router.get('/kkd/:id/edit', async (req, res) => {
+  const x = await KkdKalemi.findById(req.params.id).lean();
+  if (!x) return res.redirect('/settings/kkd');
+  res.render('settings/kkd-item-form', { baslik: res.locals.t.set_kkd_edit, x });
+});
+router.put('/kkd/:id', async (req, res) => {
+  const t = res.locals.t;
+  try {
+    const x = await KkdKalemi.findById(req.params.id);
+    if (!x) return res.redirect('/settings/kkd');
+    const ad = String(req.body.ad || '').trim();
+    if (!ad) throw new Error(t.set_kkd_err_name);
+    if (await KkdKalemi.exists({ ad, _id: { $ne: x._id } })) throw new Error(t.set_kkd_err_dup);
+    Object.assign(x, { ad, bedenler: bedenSatiri(req.body.bedenler), sira: Number(req.body.sira) || 100 });
+    await x.save();
+    req.flash('basarili', t.set_kkd_saved);
+    res.redirect('/settings/kkd');
+  } catch (e) { req.flash('hata', e.message); res.redirect('/settings/kkd/' + req.params.id + '/edit'); }
+});
+router.post('/kkd/:id/toggle', async (req, res) => {
+  const x = await KkdKalemi.findById(req.params.id);
+  if (x) { x.aktif = !x.aktif; await x.save(); req.flash('basarili', res.locals.t.set_toggled(x.ad, x.aktif)); }
+  res.redirect('/settings/kkd');
 });
 
 // ─── Genel ayarlar ────────────────────────────────────────────────────────────

@@ -86,6 +86,19 @@
       <% } %>
     </div>
   </div>
+  <div class="col-12" id="kkd">
+    <div class="card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="mb-0"><i class="fas fa-vest me-1"></i><%= t.kkd_card_title %> <span class="text-muted">(<%= zimmetler.length %>)</span></h6>
+        <div class="d-flex gap-2">
+          <a href="/personnel/<%= p._id %>/kkd/tutanak" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="fas fa-print me-1"></i><%= t.kkd_print %></a>
+          <a href="/personnel/<%= p._id %>/kkd" class="btn btn-sm btn-outline-primary"><i class="fas fa-pen me-1"></i><%= t.kkd_manage %></a>
+        </div>
+      </div>
+      <% if (!zimmetler.length) { %><div class="text-muted"><%= t.kkd_summary_none %></div>
+      <% } else { %><div><% zimmetler.forEach(z => { %><span class="badge bg-light text-dark border me-1 mb-1"><%= z.kalem ? z.kalem.ad : '—' %><%= z.beden ? ' · ' + z.beden : '' %><%= z.adet > 1 ? ' ×' + z.adet : '' %></span><% }) %></div><% } %>
+    </div>
+  </div>
   <% if (p.notlar) { %><div class="col-12"><div class="card p-3"><h6><%= t.pers_f_notes %></h6><div style="white-space:pre-wrap"><%= p.notlar %></div></div></div><% } %>
 </div>
 <script>

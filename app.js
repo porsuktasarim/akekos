@@ -22,6 +22,7 @@ connectDB().then(async () => {
     }
     await require('./seeds/birimTuru')();
     await require('./seeds/belgeTuru')();
+    await require('./seeds/kkdKalemi')();
     await seedAnaKategoriler();
     const seedEkipmanTipleri = require('./seeds/ekipmanTipi');
     await seedEkipmanTipleri();
@@ -81,6 +82,7 @@ app.use('/',             require('./routes/auth'));
 app.use('/',             require('./routes/dashboard'));
 app.use('/organization', require('./routes/organization'));
 app.use('/settings',     require('./routes/settings'));
+app.use('/personnel',    require('./routes/personnelKkd'));    // /:id/kkd ve tutanak
 app.use('/personnel',    require('./routes/personnelDocs'));   // /personnel/documents ve belge rotaları, /:id'den önce
 app.use('/personnel',    require('./routes/personnel'));
 app.use('/equipment',    require('./routes/equipment'));
