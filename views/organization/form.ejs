@@ -52,6 +52,10 @@
             <input type="text" name="ad" class="form-control" required
                    value="<%= org ? org.ad : '' %>" placeholder="<%= t.org_field_name_ph %>">
           </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold"><%= t.org_field_short_name %></label>
+            <input type="text" name="kisaAd" class="form-control" value="<%= org ? (org.kisaAd||'') : '' %>" placeholder="<%= t.org_field_short_name_ph %>">
+          </div>
 
           <!-- Merkez İl -->
           <%

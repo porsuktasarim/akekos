@@ -58,6 +58,7 @@ const OrgSchema = new mongoose.Schema({
   // Slug: sadece AKE (kademe 3) ve Alt Birim (kademe 4) için otomatik atanır
   slug:      { type: String, trim: true, unique: true, sparse: true },
 
+  kisaAd:    { type: String, trim: true },   // kısa ad (ör. İSTAR); ad alanı tam addır
   adres:     { type: String, trim: true },
   telefon:   { type: String, trim: true },
   email:     { type: String, trim: true, lowercase: true },

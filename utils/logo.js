@@ -32,9 +32,9 @@ const ROOT = path.join(__dirname, '..', 'uploads', 'logos');
  *  konum:    kâğıt üzerindeki yerleşim
  */
 const KURALLAR = {
-  kunye:  { bakanlik: 'zorunlu', birim: 'varsa', bakanlikKonum: 'ust-sol', birimKonum: 'ust-sag', azamiYukseklikMm: 18, bakanlikGenislikMm: 40, azamiGenislikMm: 60, asgariGenislikMm: 30, guvenliAlanMm: 5, kenarMm: 15 },
-  tutanak: { bakanlik: 'zorunlu', birim: 'varsa', bakanlikKonum: 'ust-sol', birimKonum: 'ust-sag', azamiYukseklikMm: 18, bakanlikGenislikMm: 40, azamiGenislikMm: 60, asgariGenislikMm: 30, guvenliAlanMm: 5, kenarMm: 15 },
-  rapor:  { bakanlik: 'zorunlu', birim: 'varsa', bakanlikKonum: 'ust-sol', birimKonum: 'ust-sag', azamiYukseklikMm: 18, bakanlikGenislikMm: 40, azamiGenislikMm: 60, asgariGenislikMm: 30, guvenliAlanMm: 5, kenarMm: 15 },
+  kunye:  { bakanlik: 'zorunlu', birim: 'varsa', bakanlikKonum: 'ust-sol', birimKonum: 'ust-sag', azamiYukseklikMm: 26, bakanlikGenislikMm: 50, azamiGenislikMm: 60, asgariGenislikMm: 30, guvenliAlanMm: 5, kenarMm: 15 },
+  tutanak: { bakanlik: 'zorunlu', birim: 'varsa', bakanlikKonum: 'ust-sol', birimKonum: 'ust-sag', azamiYukseklikMm: 26, bakanlikGenislikMm: 50, azamiGenislikMm: 60, asgariGenislikMm: 30, guvenliAlanMm: 5, kenarMm: 15 },
+  rapor:  { bakanlik: 'zorunlu', birim: 'varsa', bakanlikKonum: 'ust-sol', birimKonum: 'ust-sag', azamiYukseklikMm: 26, bakanlikGenislikMm: 50, azamiGenislikMm: 60, asgariGenislikMm: 30, guvenliAlanMm: 5, kenarMm: 15 },
   etiket: { bakanlik: 'yok', birim: 'yok' },            // küçük barkod/QR etiketi: logo yer almaz
   liste:  { bakanlik: 'yok', birim: 'yok' },            // ekran listeleri ve Excel dışa aktarımı
 };

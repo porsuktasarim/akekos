@@ -50,7 +50,7 @@ const OZELLIK_TIPLERI = ['text', 'number', 'boolean', 'select', 'date'];
 
 const STRUCTURE = {
   organization: { sheet: 'organizasyon', listUrl: '/organization', fields: [
-    ['slug', 'C', 'text'], ['ad', 'Y', 'text'], ['kademe', 'Y', 'enum', KADEME_OPTS], ['ust', 'C', 'text'],
+    ['slug', 'C', 'text'], ['ad', 'Y', 'text'], ['kisaAd', 'N', 'text'], ['kademe', 'Y', 'enum', KADEME_OPTS], ['ust', 'C', 'text'],
     ['merkezIl', 'C', 'enum', IL_OPTS], ['adres', 'N', 'text'], ['telefon', 'N', 'text'], ['email', 'N', 'text'],
     ['aciklama', 'N', 'text'], ['aktif', 'N', 'bool', BOOL_OPTS], ['olusturma', 'X', 'date'], ['guncelleme', 'X', 'date'],
   ] },
@@ -450,7 +450,7 @@ async function processOrganization(vals, ctx, commit) {
   if (!doc) doc = new Organization({ kademe });
   if (vals.ad !== undefined && vals.ad !== CLEAR) doc.ad = vals.ad;
   if (parent) doc.ust = parent._id;
-  for (const k of ['merkezIl', 'adres', 'telefon', 'email', 'aciklama']) setIf(doc, vals, k, k, undefined);
+  for (const k of ['kisaAd', 'merkezIl', 'adres', 'telefon', 'email', 'aciklama']) setIf(doc, vals, k, k, undefined);
   const deactivate = vals.aktif === false && doc.aktif !== false;
   if (typeof vals.aktif === 'boolean') doc.aktif = vals.aktif;
   await doc.save();
@@ -841,7 +841,7 @@ async function loadRows(id) {
     all.sort((a, b) => K.indexOf(a.kademe) - K.indexOf(b.kademe) || String(a.slug || '').localeCompare(String(b.slug || '')) || a.ad.localeCompare(b.ad, 'tr'));
     return all.map(o => {
       const p = o.ust ? byId.get(String(o.ust)) : null;
-      return { slug: o.slug || '', ad: o.ad, kademe: o.kademe, ust: p ? (p.slug || p.ad) : '',
+      return { slug: o.slug || '', ad: o.ad, kisaAd: o.kisaAd || '', kademe: o.kademe, ust: p ? (p.slug || p.ad) : '',
         merkezIl: o.merkezIl || '', adres: o.adres || '', telefon: o.telefon || '', email: o.email || '',
         aciklama: o.aciklama || '', aktif: boolOut(o.aktif !== false), olusturma: fmtDate(o.createdAt), guncelleme: fmtDate(o.updatedAt) };
     });
