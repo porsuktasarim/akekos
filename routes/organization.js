@@ -92,7 +92,7 @@ router.get('/new', async (req, res) => {
 router.post('/', async (req, res) => {
   const t = res.locals.t;
   try {
-    const { ad, kisaAd, tur, kademe, ust, merkezIl, adres, telefon, email, aciklama } = req.body;
+    const { ad, kisaAd, antetAdi, tur, kademe, ust, merkezIl, adres, telefon, email, aciklama } = req.body;
 
     if (kademe !== 'bakanlik' && !ust) {
       req.flash('hata', t.org_flash_no_parent);
@@ -102,6 +102,7 @@ router.post('/', async (req, res) => {
     const org = new Org({
       ad:       ad.trim(),
       kisaAd:   (kisaAd || '').trim() || undefined,
+      antetAdi: (antetAdi || '').trim() || undefined,
       kademe,
       tur:      (['tasra', 'il_bolge'].includes(kademe) && tur) ? tur : undefined,
       ust:      ust || null,
@@ -217,13 +218,14 @@ router.get('/:id/edit', async (req, res) => {
 router.put('/:id', async (req, res) => {
   const t = res.locals.t;
   try {
-    const { ad, kisaAd, tur, ust, merkezIl, adres, telefon, email, aciklama } = req.body;
+    const { ad, kisaAd, antetAdi, tur, ust, merkezIl, adres, telefon, email, aciklama } = req.body;
 
     const org = await Org.findById(req.params.id);
     if (!org) { req.flash('hata', t.org_flash_not_found); return res.redirect('/organization'); }
 
     org.ad       = ad.trim();
     org.kisaAd   = (kisaAd || '').trim() || undefined;
+    org.antetAdi = (antetAdi || '').trim() || undefined;
     if (['tasra', 'il_bolge'].includes(org.kademe)) org.tur = tur || undefined;
     org.ust      = ust || null;
     org.merkezIl = merkezIl || undefined;

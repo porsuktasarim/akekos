@@ -383,10 +383,10 @@ router.get('/:id/kunye', async (req, res) => {
     d.belgeler = (d.belgeler || []).filter(f => f.aktif !== false);
     const logolar = await LOGO.cikti('kunye', d.orgId && d.orgId._id);
     // Üst başlık: il müdürlüğü (varsa) + birim tam adı
-    let ilAd = '';
+    let ilAd = '', birimAd = '';
     if (d.orgId) {
       const Org = require('../models/Organization');
-      const hepsi = await Org.find().select('ad kisaAd kademe tur ust').lean();
+      const hepsi = await Org.find().select('ad kisaAd antetAdi kademe tur ust').lean();
       const map = new Map(hepsi.map(o => [String(o._id), o]));
       let c = map.get(String(d.orgId._id)), g = 0;
       // AKE'nin bağlı olduğu il / bölge / enstitü kaydının resmî adı
@@ -394,11 +394,15 @@ router.get('/:id/kunye', async (req, res) => {
         if (String(c._id) !== String(d.orgId._id) && (c.kademe === 'il_bolge' || (c.kademe === 'tasra' && c.tur === 'enstitu'))) { ilAd = Org.resmiAd(c, map); break; }
         c = c.ust ? map.get(String(c.ust)) : null;
       }
+      // Birim satırı: AKE (kendisi ya da üstü) — "<ad> Arama Kurtarma Ekibi" ya da antet adı
+      let a = map.get(String(d.orgId._id)), h = 0;
+      while (a && a.kademe !== 'ake' && h++ < 20) a = a.ust ? map.get(String(a.ust)) : null;
+      birimAd = a ? Org.resmiAd(a, map) : d.orgId.ad;
       const tr = x => String(x || '').toLocaleLowerCase('tr-TR');
-      if (ilAd && tr(d.orgId.ad).startsWith(tr(ilAd))) ilAd = '';
+      if (ilAd && tr(birimAd).startsWith(tr(ilAd))) ilAd = '';
     }
     res.render('equipment/kunye', {
-      logolar, ilAd, demirbase: d, qr: await qrSvg(d.barkod), garantiDurum: GARANTI.garantiDurum,
+      logolar, ilAd, birimAd, demirbase: d, qr: await qrSvg(d.barkod), garantiDurum: GARANTI.garantiDurum,
       konumYol: d.konumId ? await KONUM.yolOf(d.konumId) : '',
     });
   } catch (e) { req.flash('hata', e.message); res.redirect('/equipment'); }

@@ -28,6 +28,12 @@
             <% } %>
           </div>
 
+          <div class="col-12">
+            <label class="form-label fw-semibold"><%= t.org_field_letterhead %></label>
+            <input type="text" name="antetAdi" class="form-control" value="<%= org ? (org.antetAdi||'') : '' %>" placeholder="<%= t.org_field_letterhead_ph %>">
+            <small class="text-muted"><%= t.org_field_letterhead_note %></small>
+          </div>
+
           <!-- Tür (Genel Müdürlük/Taşra/Enstitü ya da İl/Bölge/Enstitü) -->
           <div class="col-md-6" id="turRow" style="display:none">
             <label class="form-label fw-semibold"><%= t.org_field_type %></label>

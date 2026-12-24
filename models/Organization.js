@@ -65,6 +65,7 @@ const OrgSchema = new mongoose.Schema({
   slug:      { type: String, trim: true, unique: true, sparse: true },
 
   tur:       { type: String, enum: ['genel_mudurluk', 'tasra', 'enstitu', 'il', 'bolge'] },
+  antetAdi:  { type: String, trim: true },   // isteğe bağlı: antette/künyede AKE adının yerine aynen yazılır
   kisaAd:    { type: String, trim: true },   // kısa ad (ör. İSTAR); ad alanı tam addır
   adres:     { type: String, trim: true },
   telefon:   { type: String, trim: true },
@@ -172,6 +173,7 @@ OrgSchema.statics.ustFiltresi = function (kademe) {
 OrgSchema.statics.resmiAd = function (org, map) {
   if (!org) return '';
   const ad = org.ad || '';
+  if (org.kademe === 'ake') return org.antetAdi || (/arama\s*kurtarma/i.test(ad) ? ad : `${ad} Arama Kurtarma Ekibi`);
   // Türü kayıtlı olmayan eski il/bölge kayıtları: üstü Genel Müdürlük ise bölge, değilse il say
   let tur = org.tur;
   if (!tur && org.kademe === 'il_bolge') {

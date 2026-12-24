@@ -70,7 +70,7 @@
   <% if (logolar && (logolar.bakanlik || logolar.birim)) { %>
   <div class="logo-bant">
     <div class="bos"><% if (logolar.bakanlik) { %><img src="/organization/<%= logolar.bakanlik._id %>/logo" alt="<%= logolar.bakanlik.ad %>"><% } %></div>
-    <div class="baslik-orta"><% if (ilAd) { %><div class="birim-ad"><%= ilAd %></div><% } %><div class="birim-ad"><%= demirbase.orgId ? demirbase.orgId.ad : '' %></div><div class="kunye-ad"><%= t.kunye_title %></div></div>
+    <div class="baslik-orta"><% if (ilAd) { %><div class="birim-ad"><%= ilAd %></div><% } %><div class="birim-ad"><%= birimAd %></div><div class="kunye-ad"><%= t.kunye_title %></div></div>
     <div class="bos"><% if (logolar.birim) { %><img src="/organization/<%= logolar.birim._id %>/logo" alt="<%= logolar.birim.ad %>"><% } %></div>
   </div>
   <% } %>
