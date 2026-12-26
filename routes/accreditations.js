@@ -4,8 +4,9 @@
  *   GET  /                          takip: süresi dolan/yaklaşan, askıdaki, asgari üye altındaki ekipler
  *   GET  /new?ekip=ID | ?kisi=ID    yeni kayıt (yeni kayıt, aynı kapsamdaki önceki yerli kaydı kapatır)     POST /
  *   GET  /:id/edit                  düzenle (belge no, tarihler, not, dosya; hizmet alanı ve düzey değişmez)  PUT /:id
- *   POST /:id/status                askıya al / etkinleştir / iptal / çekildi
- *   POST /:id/remove                hatalı kaydı pasife al (yerini açar)
+ *   POST /:id/status                askıya al / etkinleştir / iptal / çekildi (durum tarihi ve açıklama zorunlu)
+ *   POST /:id/remove                hatalı kaydı pasife al (yerini açar; açıklama zorunlu)
+ * Her değişiklik açıklamasıyla DegisiklikKaydi'na yazılır; tarihler elle girilir.
  *   GET  /:id/files/:fid            dosyayı göster (kimlik doğrulamalı)   POST /:id/files/:fid/remove  dosyayı pasife al
  * Akreditasyon belgeleri uploads/_ozel/akreditasyon/ altında durur; statik sunulmaz.
  * Yetki katmanı henüz yok (aşama 3B): giriş yapan herkes görür/düzenler.
@@ -17,6 +18,8 @@ const Personel = require('../models/Personel');
 const HizmetAlani = require('../models/HizmetAlani');
 const Akreditasyon = require('../models/Akreditasyon');
 const Ayar = require('../models/Ayar');
+const DegisiklikKaydi = require('../models/DegisiklikKaydi');
+const D = require('../utils/degisiklik');
 const B = require('../utils/belge');
 const A = require('../utils/akreditasyon');
 const E = require('../utils/ekip');
@@ -28,7 +31,8 @@ const gecerliId = id => mongoose.isValidObjectId(id);
 
 async function ayarlar() {
   const V = Ayar.VARSAYILAN;
-  return { yil: Number(await Ayar.al('akrYil', V.akrYil)) || V.akrYil, uyariGun: Number(await Ayar.al('akrUyariGun', V.akrUyariGun)) || V.akrUyariGun };
+  const n = async k => Number(await Ayar.al(k, V[k])) || V[k];
+  return { yil: await n('akrYil'), yilUzatma: await n('akrYilUzatma'), uyariGun: await n('akrUyariGun'), giderGun: await n('akrGiderGun'), askiGun: await n('akrAskiGun') };
 }
 const donus = a => (a.hedef === 'ekip' ? `/teams/${a.org}#akreditasyon` : `/personnel/${a.personel}#akreditasyon`);
 const alanlarOf = () => HizmetAlani.find({ aktif: true }).sort({ sira: 1, ad: 1 }).lean();
@@ -113,6 +117,7 @@ router.post('/', yukle, async (req, res) => {
     try {
       s = await E.akrKaydet({ _id: id, ...r.alanlar, hedef: h.hedef, org: h.org && h.org._id, personel: h.p && h.p._id, hizmetAlani: req.body.hizmetAlani, duzey: req.body.duzey, dosyalar: d.dosyalar });
     } catch (e) { res.locals.hata = [e.message]; return res.render('accreditations/form', { baslik: t.akr_new, h, a: null, ham: req.body, ...(await formVeri()) }); }
+    await D.yaz(req, { tur: 'akreditasyon', hedef: s.kayit._id, org: h.org && h.org._id, personel: h.p && h.p._id, islem: 'olustur', ozet: `${req.body.baslangic} – ${req.body.bitis}` });
     req.flash('basarili', t.akr_saved(s.kapanan, s.mentorBitti));
     res.redirect(h.geri);
   } catch (e) { req.flash('hata', t.pdoc_err_generic + e.message); res.redirect('/teams'); }
@@ -129,10 +134,12 @@ async function hedefOf(a) {
   return a.hedef === 'ekip' ? hedefBul({ ekip: a.org }) : hedefBul({ kisi: a.personel });
 }
 
+const gecmisOku = a => DegisiklikKaydi.find({ tur: 'akreditasyon', hedef: a._id }).sort({ tarih: -1 }).limit(50).lean();
+
 router.get('/:id/edit', async (req, res) => {
   const { a } = await kayitBul(req, res); if (!a) return;
   const h = await hedefOf(a); if (!h) return res.redirect('/teams');
-  res.render('accreditations/form', { baslik: res.locals.t.akr_edit, h, a, ...(await formVeri()) });
+  res.render('accreditations/form', { baslik: res.locals.t.akr_edit, h, a, gecmis: await gecmisOku(a), ...(await formVeri()) });
 });
 
 router.put('/:id', yukle, async (req, res) => {
@@ -140,10 +147,19 @@ router.put('/:id', yukle, async (req, res) => {
   try {
     const { a } = await kayitBul(req, res); if (!a) return;
     const h = await hedefOf(a); if (!h) return res.redirect('/teams');
-    const r = oku(req.body, t);
-    const d = r.hata ? r : await dosyalariIsle(req.files, a._id, t);
-    if (d.hata) { res.locals.hata = [d.hata]; return res.render('accreditations/form', { baslik: t.akr_edit, h, a, ham: req.body, ...(await formVeri()) }); }
+    const hata = async m => { res.locals.hata = [m]; return res.render('accreditations/form', { baslik: t.akr_edit, h, a, ham: req.body, gecmis: await gecmisOku(a), ...(await formVeri()) }); };
+    const r = oku(req.body, t); if (r.hata) return hata(r.hata);
+    let aciklama; try { aciklama = D.aciklamaOku(req.body.aciklama, t); } catch (e) { return hata(e.message); }
+    const d = await dosyalariIsle(req.files, a._id, t); if (d.hata) return hata(d.hata);
+    const f = x => (x ? new Date(x).toISOString().slice(0, 10) : '');
+    const fark = [];
+    if ((a.belgeNo || '') !== r.alanlar.belgeNo) fark.push(`${t.akr_f_no}: ${a.belgeNo || '—'} → ${r.alanlar.belgeNo || '—'}`);
+    if (f(a.baslangic) !== f(r.alanlar.baslangic)) fark.push(`${t.akr_f_start}: ${f(a.baslangic)} → ${f(r.alanlar.baslangic)}`);
+    if (f(a.bitis) !== f(r.alanlar.bitis)) fark.push(`${t.akr_f_end}: ${f(a.bitis)} → ${f(r.alanlar.bitis)}`);
+    if ((a.not || '') !== r.alanlar.not) fark.push(t.akr_f_note);
+    if (d.dosyalar.length) fark.push(`${t.akr_f_files}: +${d.dosyalar.length}`);
     await Akreditasyon.updateOne({ _id: a._id }, { $set: r.alanlar, ...(d.dosyalar.length ? { $push: { dosyalar: { $each: d.dosyalar } } } : {}) });
+    await D.yaz(req, { tur: 'akreditasyon', hedef: a._id, org: a.org || null, personel: a.personel || null, islem: 'duzenle', ozet: fark.join('; '), aciklama });
     req.flash('basarili', t.akr_saved(0, 0));
     res.redirect(donus(a));
   } catch (e) { req.flash('hata', t.pdoc_err_generic + e.message); res.redirect('/teams'); }
@@ -155,16 +171,26 @@ router.post('/:id/status', async (req, res) => {
   const t = res.locals.t;
   const { a } = await kayitBul(req, res); if (!a) return;
   const yeni = metin(req.body.durum, 10);
-  if (a.aktif === false || !(GECIS[a.durum] || []).includes(yeni)) { req.flash('hata', t.akr_err_transition); return res.redirect(donus(a)); }
-  await Akreditasyon.updateOne({ _id: a._id }, { $set: { durum: yeni, durumTarihi: new Date(), durumNotu: metin(req.body.durumNotu, 500) } });
-  req.flash('basarili', t.akr_status_changed(t['akr_status_' + yeni]));
+  try {
+    if (a.aktif === false || !(GECIS[a.durum] || []).includes(yeni)) throw new Error(t.akr_err_transition);
+    const aciklama = D.aciklamaOku(req.body.durumNotu, t);
+    const tarih = D.tarihZorunlu(req.body.durumTarihi, t.akr_f_status_date, t);
+    await Akreditasyon.updateOne({ _id: a._id }, { $set: { durum: yeni, durumTarihi: tarih, durumNotu: aciklama } });
+    await D.yaz(req, { tur: 'akreditasyon', hedef: a._id, org: a.org || null, personel: a.personel || null, islem: 'durum', ozet: `${t['akr_status_' + a.durum]} → ${t['akr_status_' + yeni]} (${new Date(tarih).toISOString().slice(0, 10)})`, aciklama });
+    req.flash('basarili', t.akr_status_changed(t['akr_status_' + yeni]));
+  } catch (e) { req.flash('hata', e.message); }
   res.redirect(donus(a));
 });
 
 router.post('/:id/remove', async (req, res) => {
+  const t = res.locals.t;
   const { a } = await kayitBul(req, res); if (!a) return;
-  await Akreditasyon.updateOne({ _id: a._id }, { $set: { aktif: false } });
-  req.flash('basarili', res.locals.t.akr_removed);
+  try {
+    const aciklama = D.aciklamaOku(req.body.aciklama, t);
+    await Akreditasyon.updateOne({ _id: a._id }, { $set: { aktif: false } });
+    await D.yaz(req, { tur: 'akreditasyon', hedef: a._id, org: a.org || null, personel: a.personel || null, islem: 'pasif', ozet: '', aciklama });
+    req.flash('basarili', t.akr_removed);
+  } catch (e) { req.flash('hata', e.message); }
   res.redirect(donus(a));
 });
 

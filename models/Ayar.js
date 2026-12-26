@@ -15,7 +15,7 @@ AyarSchema.statics.yaz = function (anahtar, deger) {
 };
 
 /** Varsayılanlar ve sınırlar (tek yerde) */
-AyarSchema.statics.VARSAYILAN = { belgeMaxMb: 10, belgeUyariGun: 60, akrYil: 3, akrUyariGun: 90 };
-AyarSchema.statics.SINIR = { belgeMaxMb: [1, 50], belgeUyariGun: [1, 365], akrYil: [1, 10], akrUyariGun: [1, 365] };
+AyarSchema.statics.VARSAYILAN = { belgeMaxMb: 10, belgeUyariGun: 60, akrYil: 3, akrYilUzatma: 5, akrUyariGun: 90, akrGiderGun: 90, akrAskiGun: 365, akrBildirimGun: 15 };
+AyarSchema.statics.SINIR = { belgeMaxMb: [1, 50], belgeUyariGun: [1, 365], akrYil: [1, 10], akrYilUzatma: [1, 10], akrUyariGun: [1, 365], akrGiderGun: [1, 365], akrAskiGun: [1, 730], akrBildirimGun: [1, 90] };
 
 module.exports = mongoose.model('Ayar', AyarSchema);

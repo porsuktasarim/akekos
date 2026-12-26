@@ -1,0 +1,47 @@
+<%- include('../partials/head') %>
+<%- include('../partials/sidebar') %>
+<div id="main">
+  <%- include('../partials/topbar') %>
+  <div class="content">
+    <%- include('../partials/alerts') %>
+    <h4 class="mb-1"><i class="fas fa-gear me-2"></i><%= baslik %></h4>
+    <p class="text-muted small mb-4"><%= t.set_hub_hint %></p>
+    <%
+      const moduller = [
+        { ad: t.set_mod_org, ikon: 'fa-sitemap', ogeler: [
+          ['/organization', 'fa-sitemap', t.org_title, t.set_hub_d_org_tree],
+          ['/settings/unit-types', 'fa-diagram-project', t.set_unit_types, t.set_hub_d_unit_types] ] },
+        { ad: t.set_mod_personnel, ikon: 'fa-users', ogeler: [
+          ['/settings/doc-types', 'fa-file-circle-check', t.set_doc_types, t.set_hub_d_doc_types],
+          ['/settings/personnel', 'fa-sliders', t.set_pers_title, t.set_hub_d_personnel] ] },
+        { ad: t.set_mod_accr, ikon: 'fa-medal', ogeler: [
+          ['/settings/service-areas', 'fa-medal', t.set_service_areas, t.set_hub_d_service_areas],
+          ['/settings/team-roles', 'fa-user-tag', t.set_team_roles, t.set_hub_d_team_roles],
+          ['/settings/accreditation', 'fa-scale-balanced', t.set_akr_title, t.set_hub_d_accr] ] },
+        { ad: t.set_mod_kkd, ikon: 'fa-vest', ogeler: [
+          ['/settings/kkd', 'fa-vest', t.set_kkd_items, t.set_hub_d_kkd] ] },
+        { ad: t.set_mod_equip, ikon: 'fa-boxes-stacked', ogeler: [
+          ['/equipment/categories', 'fa-layer-group', t.equip_cat_title, t.set_hub_d_equip_cat],
+          ['/equipment/types', 'fa-tags', t.equip_type_title, t.set_hub_d_equip_types] ] },
+      ];
+    %>
+    <div class="row g-3">
+      <% moduller.forEach(m => { %>
+      <div class="col-lg-6">
+        <div class="card h-100">
+          <div class="card-header bg-white fw-semibold"><i class="fas <%= m.ikon %> me-2 text-secondary"></i><%= m.ad %></div>
+          <div class="list-group list-group-flush">
+            <% m.ogeler.forEach(o => { %>
+            <a href="<%= o[0] %>" class="list-group-item list-group-item-action d-flex align-items-start gap-3">
+              <i class="fas <%= o[1] %> mt-1 text-muted" style="width:1.2rem"></i>
+              <span><span class="fw-semibold d-block"><%= o[2] %></span><span class="small text-muted"><%= o[3] %></span></span>
+            </a>
+            <% }) %>
+          </div>
+        </div>
+      </div>
+      <% }) %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/foot') %>

@@ -6,6 +6,7 @@
  *   POST /:id/members             üye ekle (kişi, görevler)        POST /:id/members/:mid   görevleri güncelle
  *   POST /:id/members/:mid/remove üyeyi çıkar (pasife alma; çıkış tarihi yazılır)
  *   POST /:id/mentors             mentör ata (yalnız akredite olmayan ekiplerde)    POST /:id/mentors/:mid/remove  mentörlüğü bitir
+ * Tarihler (giriş, çıkış, mentörlük başlangıç/bitiş) elle girilir; görev değişikliği, çıkarma ve mentörlük bitirme açıklama (gerekçe) ister ve DegisiklikKaydi'na yazılır.
  * Akreditasyon kayıtları /accreditations altındadır.  Yetki katmanı henüz yok (aşama 3B).
  */
 const express = require('express');
@@ -17,6 +18,8 @@ const EkipUyelik = require('../models/EkipUyelik');
 const EkipMentor = require('../models/EkipMentor');
 const EkipGorevi = require('../models/EkipGorevi');
 const Ayar = require('../models/Ayar');
+const DegisiklikKaydi = require('../models/DegisiklikKaydi');
+const D = require('../utils/degisiklik');
 const A = require('../utils/akreditasyon');
 const E = require('../utils/ekip');
 
@@ -24,6 +27,7 @@ const router = express.Router();
 const gecerliId = id => mongoose.isValidObjectId(id);
 const liste = v => (Array.isArray(v) ? v : v ? [v] : []).filter(gecerliId);
 
+async function bildirimGun() { const V = Ayar.VARSAYILAN; return Number(await Ayar.al('akrBildirimGun', V.akrBildirimGun)) || V.akrBildirimGun; }
 async function uyariGun() { const V = Ayar.VARSAYILAN; return Number(await Ayar.al('akrUyariGun', V.akrUyariGun)) || V.akrUyariGun; }
 
 router.get('/', async (req, res) => {
@@ -80,9 +84,12 @@ router.get('/:id', async (req, res) => {
       const mentorIds = new Set(mentorlar.map(m => String(m.personel && m.personel._id)));
       mentorAdaylar = [...goster.values()].filter(x => !mentorIds.has(String(x.p._id))).sort((a, b) => `${a.p.ad} ${a.p.soyad}`.localeCompare(`${b.p.ad} ${b.p.soyad}`, 'tr'));
     }
-    res.render('teams/detail', { baslik: org.ad, org, yerliAkr, gecmis, gorunen, asgari, uyeler, mentorlar, gorevler, adaylar, mentorAdaylar, A });
+    const degisiklikler = await DegisiklikKaydi.find({ org: org._id }).sort({ tarih: -1 }).limit(30).lean();
+    res.render('teams/detail', { baslik: org.ad, org, yerliAkr, gecmis, gorunen, asgari, uyeler, mentorlar, gorevler, adaylar, mentorAdaylar, A, degisiklikler, bildirimGun: await bildirimGun(), akr: await akrAyar() });
   } catch (e) { req.flash('hata', e.message); res.redirect('/teams'); }
 });
+
+async function akrAyar() { const V = Ayar.VARSAYILAN; return { giderGun: Number(await Ayar.al('akrGiderGun', V.akrGiderGun)) || V.akrGiderGun, askiGun: Number(await Ayar.al('akrAskiGun', V.akrAskiGun)) || V.akrAskiGun }; }
 
 // ── Üyeler ───────────────────────────────────────────────────────────────────
 router.post('/:id/members', async (req, res) => {
@@ -95,7 +102,9 @@ router.post('/:id/members', async (req, res) => {
     if (await EkipUyelik.exists({ org: org._id, personel: p._id, aktif: true })) throw new Error(t.ekip_err_dup(E.adSoyad(p)));
     await E.uyeKontrol(org, p);
     const gorevler = await E.gorevKontrol(org._id, liste(req.body.gorevler));
-    await EkipUyelik.create({ org: org._id, personel: p._id, gorevler });
+    const giris = D.tarihZorunlu(req.body.giris, t.ekip_f_entry, t);
+    const u = await EkipUyelik.create({ org: org._id, personel: p._id, gorevler, giris });
+    await D.yaz(req, { tur: 'ekip_uyelik', hedef: u._id, org: org._id, personel: p._id, islem: 'ekle', ozet: `${E.adSoyad(p)} (${new Date(giris).toISOString().slice(0, 10)})` });
     req.flash('basarili', t.ekip_member_added(E.adSoyad(p)));
   } catch (e) { req.flash('hata', e.message); }
   res.redirect(`/teams/${org._id}#uyeler`);
@@ -107,17 +116,30 @@ router.post('/:id/members/:mid', async (req, res) => {
   try {
     const u = gecerliId(req.params.mid) ? await EkipUyelik.findOne({ _id: req.params.mid, org: org._id, aktif: true }) : null;
     if (!u) throw new Error(t.ekip_err_member);
+    const aciklama = D.aciklamaOku(req.body.aciklama, t);
+    const onceki = (u.gorevler || []).map(String).sort().join();
     u.gorevler = await E.gorevKontrol(org._id, liste(req.body.gorevler), u._id);
     await u.save();
+    const adlar = (await EkipGorevi.find({ _id: { $in: u.gorevler } }).select('ad').lean()).map(g => g.ad).join(', ') || '—';
+    if (onceki !== u.gorevler.map(String).sort().join()) await D.yaz(req, { tur: 'ekip_uyelik', hedef: u._id, org: org._id, personel: u.personel, islem: 'gorev', ozet: adlar, aciklama });
     req.flash('basarili', t.ekip_roles_saved);
   } catch (e) { req.flash('hata', e.message); }
   res.redirect(`/teams/${org._id}#uyeler`);
 });
 
 router.post('/:id/members/:mid/remove', async (req, res) => {
+  const t = res.locals.t;
   const org = await ekipBul(req, res); if (!org) return;
-  if (gecerliId(req.params.mid)) await EkipUyelik.updateOne({ _id: req.params.mid, org: org._id, aktif: true }, { $set: { aktif: false, cikis: new Date() } });
-  req.flash('basarili', res.locals.t.ekip_member_removed);
+  try {
+    const u = gecerliId(req.params.mid) ? await EkipUyelik.findOne({ _id: req.params.mid, org: org._id, aktif: true }) : null;
+    if (!u) throw new Error(t.ekip_err_member);
+    const aciklama = D.aciklamaOku(req.body.aciklama, t);
+    const cikis = D.tarihZorunlu(req.body.cikis, t.ekip_f_exit, t);
+    if (u.giris && cikis < new Date(u.giris)) throw new Error(t.ekip_err_dates);
+    await EkipUyelik.updateOne({ _id: u._id }, { $set: { aktif: false, cikis } });
+    await D.yaz(req, { tur: 'ekip_uyelik', hedef: u._id, org: org._id, personel: u.personel, islem: 'cikar', ozet: new Date(cikis).toISOString().slice(0, 10), aciklama });
+    req.flash('basarili', t.ekip_member_removed);
+  } catch (e) { req.flash('hata', e.message); }
   res.redirect(`/teams/${org._id}#uyeler`);
 });
 
@@ -131,16 +153,27 @@ router.post('/:id/mentors', async (req, res) => {
     if (!p) throw new Error(t.ekip_err_person);
     if (await EkipMentor.exists({ org: org._id, personel: p._id, aktif: true })) throw new Error(t.ekip_err_mentor_dup(E.adSoyad(p)));
     await E.mentorKontrol(org, p);
-    await EkipMentor.create({ org: org._id, personel: p._id });
+    const baslangic = D.tarihZorunlu(req.body.baslangic, t.ekip_f_mentor_start, t);
+    const m = await EkipMentor.create({ org: org._id, personel: p._id, baslangic });
+    await D.yaz(req, { tur: 'ekip_mentor', hedef: m._id, org: org._id, personel: p._id, islem: 'mentor_ekle', ozet: `${E.adSoyad(p)} (${new Date(baslangic).toISOString().slice(0, 10)})` });
     req.flash('basarili', t.ekip_mentor_added(E.adSoyad(p)));
   } catch (e) { req.flash('hata', e.message); }
   res.redirect(`/teams/${org._id}#mentorler`);
 });
 
 router.post('/:id/mentors/:mid/remove', async (req, res) => {
+  const t = res.locals.t;
   const org = await ekipBul(req, res); if (!org) return;
-  if (gecerliId(req.params.mid)) await EkipMentor.updateOne({ _id: req.params.mid, org: org._id, aktif: true }, { $set: { aktif: false, bitis: new Date() } });
-  req.flash('basarili', res.locals.t.ekip_mentor_removed);
+  try {
+    const m = gecerliId(req.params.mid) ? await EkipMentor.findOne({ _id: req.params.mid, org: org._id, aktif: true }) : null;
+    if (!m) throw new Error(t.ekip_err_member);
+    const aciklama = D.aciklamaOku(req.body.aciklama, t);
+    const bitis = D.tarihZorunlu(req.body.bitis, t.ekip_f_mentor_end, t);
+    if (m.baslangic && bitis < new Date(m.baslangic)) throw new Error(t.ekip_err_dates);
+    await EkipMentor.updateOne({ _id: m._id }, { $set: { aktif: false, bitis } });
+    await D.yaz(req, { tur: 'ekip_mentor', hedef: m._id, org: org._id, personel: m.personel, islem: 'mentor_cikar', ozet: new Date(bitis).toISOString().slice(0, 10), aciklama });
+    req.flash('basarili', t.ekip_mentor_removed);
+  } catch (e) { req.flash('hata', e.message); }
   res.redirect(`/teams/${org._id}#mentorler`);
 });
 

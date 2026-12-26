@@ -1,0 +1,35 @@
+<%- include('../partials/head') %>
+<%- include('../partials/sidebar') %>
+<div id="main">
+  <%- include('../partials/topbar') %>
+  <div class="content">
+    <%- include('../partials/alerts') %>
+    <div class="card p-4" style="max-width:760px">
+      <h5 class="mb-1"><%= baslik %></h5>
+      <p class="text-muted small mb-4"><%= t.set_akr_hint %></p>
+      <form action="/settings/accreditation?_method=PUT" method="POST" id="akrForm">
+        <div class="row g-3">
+          <% anahtarlar.forEach(k => { const f = t.set_akr_fields[k]; %>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold"><%= f[0] %></label>
+            <input type="number" name="<%= k %>" class="form-control" data-mevzuat="<%= V[k] %>" min="<%= S[k][0] %>" max="<%= S[k][1] %>" step="1" required value="<%= deger[k] %>">
+            <div class="form-text"><%= f[1] %></div>
+            <div class="form-text fw-semibold"><i class="fas fa-scale-balanced me-1"></i><%= f[2] %></div>
+          </div>
+          <% }) %>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-4 align-items-center">
+          <button class="btn btn-primary"><i class="fas fa-save me-1"></i><%= t.save %></button>
+          <button type="button" class="btn btn-outline-secondary" id="mevzuatYaz"><i class="fas fa-rotate-left me-1"></i><%= t.set_akr_reset %></button>
+          <span class="small text-muted"><%= t.set_akr_reset_note %></span>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+document.getElementById('mevzuatYaz').addEventListener('click', function () {
+  document.querySelectorAll('#akrForm input[data-mevzuat]').forEach(function (i) { i.value = i.getAttribute('data-mevzuat'); });
+});
+</script>
+<%- include('../partials/foot') %>

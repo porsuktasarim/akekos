@@ -154,19 +154,19 @@ STRUCTURE.personnel_kkd = { sheet: 'personel_kkd', listUrl: '/personnel', fields
 STRUCTURE.accreditations = { sheet: 'akreditasyonlar', listUrl: '/accreditations', fields: [
   ['hedef', 'Y', 'enum', AKR_HEDEF_OPTS], ['birim', 'C', 'text'],
   ['tc', 'C', 'text'], ['ad', 'C', 'text'], ['soyad', 'C', 'text'], ['dogumTarihi', 'N', 'date'],
-  ['hizmetAlani', 'Y', 'text'], ['duzey', 'N', 'text'], ['belgeNo', 'N', 'text'], ['baslangic', 'Y', 'date'], ['bitis', 'N', 'date'],
+  ['hizmetAlani', 'Y', 'text'], ['duzey', 'N', 'text'], ['belgeNo', 'N', 'text'], ['baslangic', 'Y', 'date'], ['bitis', 'C', 'date'],
   ['durum', 'N', 'enum', AKR_DURUM_OPTS], ['not', 'N', 'text'], ['aktif', 'N', 'bool', BOOL_OPTS],
   ['gorunen', 'X', 'text'], ['ekipAdi', 'X', 'text'],
 ] };
 
 STRUCTURE.team_members = { sheet: 'ekip_uyeleri', listUrl: '/teams', fields: [
   ['birim', 'Y', 'text'], ['tc', 'C', 'text'], ['ad', 'C', 'text'], ['soyad', 'C', 'text'], ['dogumTarihi', 'N', 'date'],
-  ['gorevler', 'N', 'text'], ['giris', 'N', 'date'], ['aktif', 'N', 'bool', BOOL_OPTS], ['ekipAdi', 'X', 'text'],
+  ['gorevler', 'N', 'text'], ['giris', 'C', 'date'], ['aktif', 'N', 'bool', BOOL_OPTS], ['ekipAdi', 'X', 'text'],
 ] };
 
 STRUCTURE.team_mentors = { sheet: 'ekip_mentorleri', listUrl: '/teams', fields: [
   ['birim', 'Y', 'text'], ['tc', 'C', 'text'], ['ad', 'C', 'text'], ['soyad', 'C', 'text'], ['dogumTarihi', 'N', 'date'],
-  ['baslangic', 'N', 'date'], ['aktif', 'N', 'bool', BOOL_OPTS], ['ekipAdi', 'X', 'text'],
+  ['baslangic', 'C', 'date'], ['aktif', 'N', 'bool', BOOL_OPTS], ['ekipAdi', 'X', 'text'],
 ] };
 
 const ENTITIES = {};
@@ -1072,8 +1072,8 @@ async function processAccreditations(vals, ctx, commit) {
   const f = { ...kapsam, hizmetAlani: alan._id, baslangic: vals.baslangic };
   const doc = await Akreditasyon.findOne(f);
   const action = doc ? 'update' : 'create';
-  const yil = Number(await Ayar.al('akrYil', Ayar.VARSAYILAN.akrYil)) || 3;
-  const bitis = has(vals, 'bitis') ? vals.bitis : (doc ? doc.bitis : AKR.bitisOner(vals.baslangic, yil));
+  if (!doc && !has(vals, 'bitis')) throw new Error(t.data_err.required_new('bitis'));
+  const bitis = has(vals, 'bitis') ? vals.bitis : doc.bitis;
   if (bitis <= vals.baslangic) throw new Error(t.akr_err_order);
   const { duzey } = await E.akrAlanKontrol(alan._id, has(vals, 'duzey') ? vals.duzey : (doc ? doc.duzey : ''));
   if (doc) {
@@ -1128,10 +1128,11 @@ async function processTeamMembers(vals, ctx, commit) {
     return { action, label };
   }
   if (vals.aktif === false) throw new Error(t.data_err.member_inactive_new);
+  if (!has(vals, 'giris')) throw new Error(t.data_err.required_new('giris'));
   await E.uyeKontrol(org, p);
   const ids = await E.gorevKontrol(org._id, gorevIds || []);
   if (!commit) return { action, label };
-  await EkipUyelik.create({ org: org._id, personel: p._id, gorevler: ids, ...(has(vals, 'giris') ? { giris: vals.giris } : {}) });
+  await EkipUyelik.create({ org: org._id, personel: p._id, gorevler: ids, giris: vals.giris });
   return { action, label };
 }
 
@@ -1146,9 +1147,10 @@ async function processTeamMentors(vals, ctx, commit) {
     return { action: 'update', label };
   }
   if (vals.aktif === false) throw new Error(t.data_err.member_inactive_new);
+  if (!has(vals, 'baslangic')) throw new Error(t.data_err.required_new('baslangic'));
   await E.mentorKontrol(org, p);
   if (!commit) return { action: 'create', label };
-  await EkipMentor.create({ org: org._id, personel: p._id, ...(has(vals, 'baslangic') ? { baslangic: vals.baslangic } : {}) });
+  await EkipMentor.create({ org: org._id, personel: p._id, baslangic: vals.baslangic });
   return { action: 'create', label };
 }
 

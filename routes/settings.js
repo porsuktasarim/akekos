@@ -17,7 +17,11 @@ function kodUret(ad) {
     .replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'tur';
 }
 
-router.get('/', (req, res) => res.redirect('/settings/unit-types'));
+// Ayarlar sayfaları ortak: üst çubukta "Ayarlar" geri bağlantısı gösterilir
+router.use((req, res, next) => { res.locals.ayarGeri = req.path !== '/'; next(); });
+
+router.get('/', (req, res) => res.render('settings/index', { baslik: res.locals.t.set_hub_title }));
+router.get('/general', (req, res) => res.redirect('/settings/personnel'));
 
 router.get('/unit-types', async (req, res) => {
   try {
@@ -346,27 +350,44 @@ router.post('/kkd/:id/stock/:sid/toggle', async (req, res) => {
   res.redirect('/settings/kkd/' + x._id + '/stock');
 });
 
-// ─── Genel ayarlar ────────────────────────────────────────────────────────────
-router.get('/general', async (req, res) => {
+// ─── Personel ayarları ────────────────────────────────────────────────────────
+router.get('/personnel', async (req, res) => {
   const V = Ayar.VARSAYILAN;
-  res.render('settings/general', { baslik: res.locals.t.set_gen_title, maxMb: await Ayar.al('belgeMaxMb', V.belgeMaxMb), uyariGun: await Ayar.al('belgeUyariGun', V.belgeUyariGun), akrYil: await Ayar.al('akrYil', V.akrYil), akrUyariGun: await Ayar.al('akrUyariGun', V.akrUyariGun), S: Ayar.SINIR });
+  res.render('settings/personnel', { baslik: res.locals.t.set_pers_title, maxMb: await Ayar.al('belgeMaxMb', V.belgeMaxMb), uyariGun: await Ayar.al('belgeUyariGun', V.belgeUyariGun), S: Ayar.SINIR });
 });
-router.put('/general', async (req, res) => {
+router.put('/personnel', async (req, res) => {
   const t = res.locals.t, S = Ayar.SINIR;
   try {
     const mb = Number(String(req.body.belgeMaxMb || '').replace(',', '.')), gun = parseInt(req.body.belgeUyariGun, 10);
-    const yil = parseInt(req.body.akrYil, 10), agun = parseInt(req.body.akrUyariGun, 10);
     if (!(mb >= S.belgeMaxMb[0] && mb <= S.belgeMaxMb[1])) throw new Error(t.set_gen_err_range(t.set_gen_max_mb, S.belgeMaxMb[0], S.belgeMaxMb[1]));
     if (!(gun >= S.belgeUyariGun[0] && gun <= S.belgeUyariGun[1])) throw new Error(t.set_gen_err_range(t.set_gen_warn_days, S.belgeUyariGun[0], S.belgeUyariGun[1]));
-    if (!(yil >= S.akrYil[0] && yil <= S.akrYil[1])) throw new Error(t.set_gen_err_range(t.set_gen_akr_years, S.akrYil[0], S.akrYil[1]));
-    if (!(agun >= S.akrUyariGun[0] && agun <= S.akrUyariGun[1])) throw new Error(t.set_gen_err_range(t.set_gen_akr_warn, S.akrUyariGun[0], S.akrUyariGun[1]));
     await Ayar.yaz('belgeMaxMb', mb);
     await Ayar.yaz('belgeUyariGun', gun);
-    await Ayar.yaz('akrYil', yil);
-    await Ayar.yaz('akrUyariGun', agun);
-    req.flash('basarili', t.set_gen_saved);
+    req.flash('basarili', t.set_pers_saved);
   } catch (e) { req.flash('hata', e.message); }
-  res.redirect('/settings/general');
+  res.redirect('/settings/personnel');
+});
+
+// ─── Akreditasyon ayarları (mevzuat varsayılanlı süreler) ─────────────────────
+const AKR_ANAHTARLAR = ['akrYil', 'akrYilUzatma', 'akrUyariGun', 'akrGiderGun', 'akrAskiGun', 'akrBildirimGun'];
+router.get('/accreditation', async (req, res) => {
+  const V = Ayar.VARSAYILAN, deger = {};
+  for (const k of AKR_ANAHTARLAR) deger[k] = await Ayar.al(k, V[k]);
+  res.render('settings/accreditation', { baslik: res.locals.t.set_akr_title, anahtarlar: AKR_ANAHTARLAR, deger, V, S: Ayar.SINIR });
+});
+router.put('/accreditation', async (req, res) => {
+  const t = res.locals.t, S = Ayar.SINIR;
+  try {
+    const yeni = {};
+    for (const k of AKR_ANAHTARLAR) {
+      const n = parseInt(req.body[k], 10);
+      if (!(n >= S[k][0] && n <= S[k][1])) throw new Error(t.set_gen_err_range(t.set_akr_fields[k][0], S[k][0], S[k][1]));
+      yeni[k] = n;
+    }
+    for (const k of AKR_ANAHTARLAR) await Ayar.yaz(k, yeni[k]);
+    req.flash('basarili', t.set_akr_saved);
+  } catch (e) { req.flash('hata', e.message); }
+  res.redirect('/settings/accreditation');
 });
 
 module.exports = router;

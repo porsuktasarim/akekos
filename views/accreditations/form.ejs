@@ -30,7 +30,8 @@
       </div>
       <div class="col-md-4"><label class="form-label"><%= t.akr_f_no %></label><input type="text" name="belgeNo" class="form-control" maxlength="80" value="<%= v('belgeNo', a ? a.belgeNo : '') %>"></div>
       <div class="col-md-4"><label class="form-label fw-semibold"><%= t.akr_f_start %> <span class="text-danger">*</span></label><input type="date" name="baslangic" id="bas" class="form-control" required value="<%= v('baslangic', a ? dt(a.baslangic) : '') %>"></div>
-      <div class="col-md-4"><label class="form-label fw-semibold"><%= t.akr_f_end %> <span class="text-danger">*</span></label><input type="date" name="bitis" id="bit" class="form-control" required value="<%= v('bitis', a ? dt(a.bitis) : '') %>"><div class="form-text"><%= t.akr_f_end_note(yil) %></div></div>
+      <div class="col-md-4"><label class="form-label fw-semibold"><%= t.akr_f_end %> <span class="text-danger">*</span></label><input type="date" name="bitis" id="bit" class="form-control" required value="<%= v('bitis', a ? dt(a.bitis) : '') %>"><div class="mt-1 d-flex gap-1"><button type="button" class="btn btn-sm btn-outline-secondary py-0" data-yil="<%= yil %>"><%= t.akr_f_plus(yil) %></button><% if (yilUzatma !== yil) { %><button type="button" class="btn btn-sm btn-outline-secondary py-0" data-yil="<%= yilUzatma %>"><%= t.akr_f_plus(yilUzatma) %></button><% } %></div><div class="form-text"><%= t.akr_f_end_hint(yil, yilUzatma) %></div></div>
+      <% if (a) { %><div class="col-12"><label class="form-label fw-semibold"><%= t.deg_f_reason %> <span class="text-danger">*</span></label><textarea name="aciklama" class="form-control" rows="2" required minlength="5" maxlength="1000" placeholder="<%= t.deg_f_reason_ph %>"><%= v('aciklama', '') %></textarea></div><% } %>
       <div class="col-12"><label class="form-label"><%= t.akr_f_note %></label><textarea name="not" class="form-control" rows="2" maxlength="1000"><%= v('not', a ? a.not : '') %></textarea></div>
       <div class="col-12">
         <label class="form-label"><%= t.akr_f_files %></label>
@@ -52,13 +53,18 @@
       <form action="/accreditations/<%= a._id %>/files/<%= f._id %>/remove" method="POST" class="d-inline"><button class="btn btn-sm btn-outline-secondary me-1 mb-1" onclick="return confirm('<%= t.pdoc_confirm_file %>')"><i class="fas fa-times me-1"></i><%= f.ad %></button></form>
     <% }) %>
   <% } %>
+  <% if (typeof gecmis !== 'undefined' && gecmis && a) { %>
+    <hr><div class="small fw-semibold mb-1"><%= t.deg_title %></div>
+    <% if (!gecmis.length) { %><div class="small text-muted"><%= t.deg_empty %></div><% } else { %>
+    <div class="table-responsive"><table class="table table-sm small mb-0"><thead><tr><th><%= t.deg_col_date %></th><th><%= t.deg_col_op %></th><th><%= t.deg_col_what %></th><th><%= t.deg_col_reason %></th><th><%= t.deg_col_user %></th></tr></thead><tbody>
+      <% gecmis.forEach(g => { %><tr><td class="text-nowrap"><%= new Date(g.tarih).toLocaleDateString('tr-TR') %></td><td><%= t['deg_op_' + g.islem] || g.islem %></td><td><%= g.ozet %></td><td><%= g.aciklama %></td><td><%= g.kullanici %></td></tr><% }) %>
+    </tbody></table></div><% } %>
+  <% } %>
 </div>
 <script>
 (function () {
-  var harita = <%- JSON.stringify(harita) %>, secili = <%- JSON.stringify(v('duzey', '')) %>, yil = <%= yil %>;
+  var harita = <%- JSON.stringify(harita) %>, secili = <%- JSON.stringify(v('duzey', '')) %>;
   var alan = document.getElementById('alan'), duzey = document.getElementById('duzey'), bas = document.getElementById('bas'), bit = document.getElementById('bit');
-  var bitisDegisti = !!bit.value;
-  bit.addEventListener('input', function () { bitisDegisti = true; });
   function duzeyDoldur() {
     if (!duzey) return;
     var liste = harita[alan.value] || [];
@@ -68,11 +74,14 @@
     liste.forEach(function (x) { var o = document.createElement('option'); o.value = x; o.textContent = x; if (x === secili) o.selected = true; duzey.appendChild(o); });
   }
   if (alan) { alan.addEventListener('change', function () { secili = ''; duzeyDoldur(); }); duzeyDoldur(); }
-  bas.addEventListener('change', function () {
-    if (bitisDegisti || !bas.value) return;
-    var p = bas.value.split('-').map(Number), y = p[0] + yil, m = p[1] - 1, g = p[2];
-    var d = new Date(Date.UTC(y, m, g)); if (d.getUTCMonth() !== m) d = new Date(Date.UTC(y, m + 1, 0));
-    bit.value = d.toISOString().slice(0, 10);
+  // "+N yıl" düğmeleri: yalnız tıklanınca başlangıca yıl ekleyip bitişi doldurur (bitiş elle de yazılır)
+  document.querySelectorAll('[data-yil]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (!bas.value) { bas.focus(); return; }
+      var p = bas.value.split('-').map(Number), y = p[0] + Number(b.getAttribute('data-yil')), m = p[1] - 1, g = p[2];
+      var d = new Date(Date.UTC(y, m, g)); if (d.getUTCMonth() !== m) d = new Date(Date.UTC(y, m + 1, 0));
+      bit.value = d.toISOString().slice(0, 10);
+    });
   });
 })();
 </script>

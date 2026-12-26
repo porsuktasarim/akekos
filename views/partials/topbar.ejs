@@ -1,5 +1,6 @@
 <nav class="navbar navbar-light bg-white border-bottom px-3 py-2 mb-3">
   <span class="navbar-text text-muted small">
+    <% if (typeof ayarGeri !== 'undefined' && ayarGeri) { %><a href="/settings" class="text-decoration-none me-3"><i class="fas fa-arrow-left me-1"></i><%= t.set_hub_back %></a><% } %>
     <i class="fas fa-user me-1"></i><%= user ? user.ad : '' %>
   </span>
   <a href="/logout" class="btn btn-sm btn-outline-secondary">
