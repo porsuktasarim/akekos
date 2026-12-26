@@ -20,6 +20,7 @@ const PersonelBelge = require('../models/PersonelBelge');
 const Ayar = require('../models/Ayar');
 const B = require('../utils/belge');
 
+const Y = require('../utils/yetki');
 const router = express.Router();
 const metin = (v, n = 300) => String(v || '').trim().slice(0, n);
 const gecerliId = id => mongoose.isValidObjectId(id);
@@ -75,6 +76,8 @@ router.get('/documents', async (req, res) => {
     const f = { durum: metin(req.query.durum, 12) || 'sorun', org: metin(req.query.org, 30), tur: metin(req.query.tur, 30) };
     const { uyariGun } = await sinirlar();
     const pq = { aktif: true };
+    const kapsam = await Y.kapsamKisiler(req);
+    if (kapsam) pq._id = { $in: kapsam };
     if (gecerliId(f.org)) pq.orgId = f.org;
     const [kisiler, turlerHepsi, orglar] = await Promise.all([
       Personel.find(pq).select('ad soyad tur orgId yedek').populate('orgId', 'ad').sort('ad soyad').collation({ locale: 'tr' }).lean(),
@@ -110,12 +113,12 @@ async function kisiBul(req, res) {
   return p;
 }
 
-router.get('/:id/docs/new', async (req, res) => {
+router.get('/:id/docs/new', Y.kisiGerek('duzenle'), async (req, res) => {
   const p = await kisiBul(req, res); if (!p) return;
   res.render('personnel/doc-form', { baslik: res.locals.t.pdoc_new, p, b: null, secili: metin(req.query.tur, 30), ...(await formVeri(p)) });
 });
 
-router.post('/:id/docs', yukle, async (req, res) => {
+router.post('/:id/docs', Y.kisiGerek('duzenle'), yukle, async (req, res) => {
   const t = res.locals.t;
   try {
     const p = await kisiBul(req, res); if (!p) return;
@@ -137,12 +140,12 @@ async function belgeBul(req, res) {
   return { p, b };
 }
 
-router.get('/:id/docs/:bid/edit', async (req, res) => {
+router.get('/:id/docs/:bid/edit', Y.kisiGerek('duzenle'), async (req, res) => {
   const { p, b } = await belgeBul(req, res); if (!b) return;
   res.render('personnel/doc-form', { baslik: res.locals.t.pdoc_edit, p, b, secili: String(b.tur), ...(await formVeri(p)) });
 });
 
-router.put('/:id/docs/:bid', yukle, async (req, res) => {
+router.put('/:id/docs/:bid', Y.kisiGerek('duzenle'), yukle, async (req, res) => {
   const t = res.locals.t;
   try {
     const { p, b } = await belgeBul(req, res); if (!b) return;
@@ -157,7 +160,7 @@ router.put('/:id/docs/:bid', yukle, async (req, res) => {
   } catch (e) { req.flash('hata', t.pdoc_err_generic + e.message); res.redirect('/personnel/' + req.params.id); }
 });
 
-router.post('/:id/docs/:bid/remove', async (req, res) => {
+router.post('/:id/docs/:bid/remove', Y.kisiGerek('yonet'), async (req, res) => {
   const { p, b } = await belgeBul(req, res); if (!b) return;
   await PersonelBelge.updateOne({ _id: b._id }, { $set: { aktif: false } });
   req.flash('basarili', res.locals.t.pdoc_removed);
@@ -165,7 +168,7 @@ router.post('/:id/docs/:bid/remove', async (req, res) => {
 });
 
 // ── Dosya sunumu (kimlik doğrulamalı) ────────────────────────────────────────
-router.get('/:id/docs/:bid/files/:fid', async (req, res) => {
+router.get('/:id/docs/:bid/files/:fid', Y.kisiGerek('oku'), async (req, res) => {
   try {
     if (![req.params.id, req.params.bid, req.params.fid].every(gecerliId)) return res.status(404).end();
     const b = await PersonelBelge.findOne({ _id: req.params.bid, personel: req.params.id }).select('dosyalar').lean();
@@ -178,7 +181,7 @@ router.get('/:id/docs/:bid/files/:fid', async (req, res) => {
   } catch (e) { res.status(404).end(); }
 });
 
-router.post('/:id/docs/:bid/files/:fid/remove', async (req, res) => {
+router.post('/:id/docs/:bid/files/:fid/remove', Y.kisiGerek('yonet'), async (req, res) => {
   const { p, b } = await belgeBul(req, res); if (!b) return;
   if (gecerliId(req.params.fid)) await PersonelBelge.updateOne({ _id: b._id }, { $set: { 'dosyalar.$[f].aktif': false } }, { arrayFilters: [{ 'f._id': new mongoose.Types.ObjectId(req.params.fid) }] });
   req.flash('basarili', res.locals.t.pdoc_file_removed);

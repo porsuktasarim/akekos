@@ -10,13 +10,14 @@
     </div>
     <div class="card p-0"><div class="table-responsive">
       <table class="table table-hover align-middle mb-0">
-        <thead><tr><th><%= t.set_tr_col_name %></th><th><%= t.set_tr_col_max %></th><th><%= t.set_tr_col_used %></th><th></th></tr></thead>
+        <thead><tr><th><%= t.set_tr_col_name %></th><th><%= t.set_tr_col_max %></th><th><%= t.set_tr_col_auth %></th><th><%= t.set_tr_col_used %></th><th></th></tr></thead>
         <tbody>
-        <% if (!liste.length) { %><tr><td colspan="4" class="text-center text-muted py-4"><%= t.set_tr_empty %></td></tr><% } %>
+        <% if (!liste.length) { %><tr><td colspan="5" class="text-center text-muted py-4"><%= t.set_tr_empty %></td></tr><% } %>
         <% liste.forEach(x => { %>
           <tr class="<%= x.aktif ? '' : 'text-muted' %>">
             <td class="fw-semibold"><%= x.ad %><% if (!x.aktif) { %> <span class="badge badge-pasif"><%= t.set_ut_passive %></span><% } %></td>
             <td><%= x.enFazla || t.set_tr_unlimited %></td>
+            <td class="small"><%= t.yetki_ad[x.yetki || 'yok'] %></td>
             <td><%= x.kisi %></td>
             <td class="text-end text-nowrap">
               <a href="/settings/team-roles/<%= x._id %>/edit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-pen"></i></a>

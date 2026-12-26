@@ -17,6 +17,7 @@ const LOGO = require('../utils/logo');
 const ANTET = require('../utils/antet');
 const { tarihOku } = require('../utils/belge');
 
+const Y = require('../utils/yetki');
 const router = express.Router();
 const gecerliId = id => mongoose.isValidObjectId(id);
 const metin = (v, n = 300) => String(v || '').trim().slice(0, n);
@@ -56,7 +57,7 @@ async function oku(body, t, p) {
 
 const kalemler = () => KkdKalemi.find({ aktif: true }).sort({ sira: 1, ad: 1 }).lean();
 
-router.get('/:id/kkd', async (req, res) => {
+router.get('/:id/kkd', Y.kisiGerek('oku'), async (req, res) => {
   const p = await kisiBul(req, res); if (!p) return;
   const [liste, kayitlar, girisler] = await Promise.all([
     kalemler(),
@@ -67,7 +68,7 @@ router.get('/:id/kkd', async (req, res) => {
   res.render('personnel/kkd', { baslik: res.locals.t.kkd_title, p, kalemler: liste, girisGrup: grup, mevcut: kayitlar.filter(x => !x.iadeTarihi), gecmis: kayitlar.filter(x => x.iadeTarihi), KK: KkdKalemi });
 });
 
-router.post('/:id/kkd', async (req, res) => {
+router.post('/:id/kkd', Y.kisiGerek('duzenle'), async (req, res) => {
   const t = res.locals.t;
   try {
     const p = await kisiBul(req, res); if (!p) return;
@@ -87,7 +88,7 @@ async function zimmetBul(req, res) {
   return { p, z };
 }
 
-router.post('/:id/kkd/:zid/return', async (req, res) => {
+router.post('/:id/kkd/:zid/return', Y.kisiGerek('duzenle'), async (req, res) => {
   const t = res.locals.t;
   const { p, z } = await zimmetBul(req, res); if (!z) return;
   const iade = tarihOku(req.body.iadeTarihi);
@@ -99,7 +100,7 @@ router.post('/:id/kkd/:zid/return', async (req, res) => {
   res.redirect(`/personnel/${p._id}/kkd`);
 });
 
-router.post('/:id/kkd/:zid/remove', async (req, res) => {
+router.post('/:id/kkd/:zid/remove', Y.kisiGerek('yonet'), async (req, res) => {
   const { p, z } = await zimmetBul(req, res); if (!z) return;
   await KkdZimmet.updateOne({ _id: z._id }, { $set: { aktif: false } });
   req.flash('basarili', res.locals.t.kkd_removed);
@@ -107,7 +108,7 @@ router.post('/:id/kkd/:zid/remove', async (req, res) => {
 });
 
 // Yazdırılabilir tutanak: tüm KKD kalemleri iki sütunda; kişide zimmetli olanların "Var" hücresi dolu (beden, adet)
-router.get('/:id/kkd/tutanak', async (req, res) => {
+router.get('/:id/kkd/tutanak', Y.kisiGerek('oku'), async (req, res) => {
   try {
     const p = await kisiBul(req, res); if (!p) return;
     const [liste, kayitlar] = await Promise.all([

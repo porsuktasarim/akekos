@@ -79,11 +79,15 @@ app.use((req, res, next) => {
   return res.redirect('/login');
 });
 
+// Yetki (aşama 3B): her istekte req.yetki / res.locals.yetki
+const Y = require('./utils/yetki');
+app.use(Y.yukle);
+
 // Routes
 app.use('/',             require('./routes/auth'));
 app.use('/',             require('./routes/dashboard'));
 app.use('/organization', require('./routes/organization'));
-app.use('/settings',     require('./routes/settings'));
+app.use('/settings',     Y.tamGerek, require('./routes/settings'));
 app.use('/personnel',    require('./routes/personnelKkd'));    // /:id/kkd ve tutanak
 app.use('/personnel',    require('./routes/personnelDocs'));   // /personnel/documents ve belge rotaları, /:id'den önce
 app.use('/personnel',    require('./routes/personnel'));
@@ -94,7 +98,7 @@ app.use('/depot',        require('./routes/depot'));
 app.use('/consumables',  require('./routes/supply').sarf);
 app.use('/accessories',  require('./routes/supply').aksesuar);
 app.use('/e',            require('./routes/scan'));
-app.use('/data',         require('./routes/data'));
+app.use('/data',         Y.tamGerek, require('./routes/data'));
 
 // 404
 app.use((req, res) => {

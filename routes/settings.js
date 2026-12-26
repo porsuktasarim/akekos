@@ -204,6 +204,7 @@ const enFazlaOku = (v, t) => {
   const n = Number(s); if (!Number.isInteger(n) || n < 1 || n > 999) throw new Error(t.set_tr_err_max);
   return n;
 };
+const yetkiOku = v => (['yok', 'duzenle', 'yonet'].includes(v) ? v : 'yok');
 router.get('/team-roles', async (req, res) => {
   const liste = await EkipGorevi.find().sort({ sira: 1, ad: 1 }).lean();
   const sayi = await EkipUyelik.aggregate([{ $match: { aktif: true } }, { $unwind: '$gorevler' }, { $group: { _id: '$gorevler', n: { $sum: 1 } } }]);
@@ -218,7 +219,7 @@ router.post('/team-roles', async (req, res) => {
     const ad = String(req.body.ad || '').trim();
     if (!ad) throw new Error(t.set_tr_err_name);
     if (await EkipGorevi.exists({ ad })) throw new Error(t.set_tr_err_dup);
-    await EkipGorevi.create({ ad, enFazla: enFazlaOku(req.body.enFazla, t), sira: Number(req.body.sira) || 100 });
+    await EkipGorevi.create({ ad, enFazla: enFazlaOku(req.body.enFazla, t), sira: Number(req.body.sira) || 100, yetki: yetkiOku(req.body.yetki) });
     req.flash('basarili', t.set_tr_saved);
     res.redirect('/settings/team-roles');
   } catch (e) { req.flash('hata', e.message); res.redirect('/settings/team-roles/new'); }
@@ -236,7 +237,7 @@ router.put('/team-roles/:id', async (req, res) => {
     const ad = String(req.body.ad || '').trim();
     if (!ad) throw new Error(t.set_tr_err_name);
     if (await EkipGorevi.exists({ ad, _id: { $ne: x._id } })) throw new Error(t.set_tr_err_dup);
-    Object.assign(x, { ad, enFazla: enFazlaOku(req.body.enFazla, t), sira: Number(req.body.sira) || 100 });
+    Object.assign(x, { ad, enFazla: enFazlaOku(req.body.enFazla, t), sira: Number(req.body.sira) || 100, yetki: yetkiOku(req.body.yetki) });
     await x.save();
     req.flash('basarili', t.set_tr_saved);
     res.redirect('/settings/team-roles');

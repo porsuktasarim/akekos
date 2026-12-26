@@ -73,6 +73,7 @@
   <h6 class="mb-3"><%= t.pers_sec_account %></h6>
   <div class="row g-3">
     <div class="col-md-5"><label class="form-label"><%= t.pers_f_username %></label><input name="kullaniciAdi" class="form-control" autocomplete="off" value="<%= g('kullaniciAdi', a.kullaniciAdi) %>"><small class="text-muted"><%= t.pers_f_username_note %></small></div>
+    <% if (typeof yetki === 'undefined' || yetki.tam) { %><div class="col-md-4 d-flex align-items-end"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="sistemYoneticisi" value="1" id="sysY" <%= g('sistemYoneticisi', a.rol === 'yonetici' ? '1' : '') === '1' ? 'checked' : '' %>><label class="form-check-label" for="sysY"><%= t.pers_f_sysadmin %></label><div class="form-text"><%= t.pers_f_sysadmin_note %></div></div></div><% } %>
     <div class="col-md-7"><label class="form-label"><%= t.pers_f_notes %></label><textarea name="notlar" rows="2" class="form-control"><%= g('notlar', a.notlar) %></textarea></div>
   </div>
 </div>

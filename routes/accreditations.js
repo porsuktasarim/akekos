@@ -25,6 +25,7 @@ const A = require('../utils/akreditasyon');
 const E = require('../utils/ekip');
 const { _yukle: yukle } = require('./personnelDocs');
 
+const Y = require('../utils/yetki');
 const router = express.Router();
 const metin = (v, n = 300) => String(v || '').trim().slice(0, n);
 const gecerliId = id => mongoose.isValidObjectId(id);
@@ -78,6 +79,7 @@ router.get('/', async (req, res) => {
     const { uyariGun } = await ayarlar();
     const q = { aktif: true, durum: f.durum === 'hepsi' ? { $in: Akreditasyon.DURUMLAR } : { $in: ['aktif', 'askida'] } };
     if (f.tur) q.hedef = f.tur;
+    if (!req.yetki.tam) q.$or = [{ hedef: 'ekip', org: { $in: Object.keys(req.yetki.ekipler) } }, { hedef: 'kisi', personel: { $in: await Y.kapsamKisiler(req) } }];
     const liste = await Akreditasyon.find(q).populate('hizmetAlani', 'ad duzeyler').populate('org', 'ad slug').populate('personel', 'ad soyad').lean();
     const ekipIdleri = liste.filter(a => a.hedef === 'ekip' && a.org).map(a => a.org._id);
     const oz = ekipIdleri.length ? await E.ozetler(ekipIdleri, uyariGun) : new Map();
@@ -97,13 +99,13 @@ router.get('/', async (req, res) => {
 });
 
 // ── Yeni ─────────────────────────────────────────────────────────────────────
-router.get('/new', async (req, res) => {
+router.get('/new', Y.akrHedefGerek('duzenle'), async (req, res) => {
   const h = await hedefBul(req.query);
   if (!h) return res.redirect('/teams');
   res.render('accreditations/form', { baslik: res.locals.t.akr_new, h, a: null, ...(await formVeri()) });
 });
 
-router.post('/', yukle, async (req, res) => {
+router.post('/', yukle, Y.akrHedefGerek('duzenle'), async (req, res) => {
   const t = res.locals.t;
   try {
     const h = await hedefBul(req.body);
@@ -136,13 +138,13 @@ async function hedefOf(a) {
 
 const gecmisOku = a => DegisiklikKaydi.find({ tur: 'akreditasyon', hedef: a._id }).sort({ tarih: -1 }).limit(50).lean();
 
-router.get('/:id/edit', async (req, res) => {
+router.get('/:id/edit', Y.akrGerek('duzenle'), async (req, res) => {
   const { a } = await kayitBul(req, res); if (!a) return;
   const h = await hedefOf(a); if (!h) return res.redirect('/teams');
   res.render('accreditations/form', { baslik: res.locals.t.akr_edit, h, a, gecmis: await gecmisOku(a), ...(await formVeri()) });
 });
 
-router.put('/:id', yukle, async (req, res) => {
+router.put('/:id', Y.akrGerek('duzenle'), yukle, async (req, res) => {
   const t = res.locals.t;
   try {
     const { a } = await kayitBul(req, res); if (!a) return;
@@ -167,7 +169,7 @@ router.put('/:id', yukle, async (req, res) => {
 
 // ── Durum değişikliği ────────────────────────────────────────────────────────
 const GECIS = { aktif: ['askida', 'iptal', 'cekildi'], askida: ['aktif', 'iptal', 'cekildi'] };
-router.post('/:id/status', async (req, res) => {
+router.post('/:id/status', Y.akrGerek('yonet'), async (req, res) => {
   const t = res.locals.t;
   const { a } = await kayitBul(req, res); if (!a) return;
   const yeni = metin(req.body.durum, 10);
@@ -182,7 +184,7 @@ router.post('/:id/status', async (req, res) => {
   res.redirect(donus(a));
 });
 
-router.post('/:id/remove', async (req, res) => {
+router.post('/:id/remove', Y.akrGerek('yonet'), async (req, res) => {
   const t = res.locals.t;
   const { a } = await kayitBul(req, res); if (!a) return;
   try {
@@ -195,7 +197,7 @@ router.post('/:id/remove', async (req, res) => {
 });
 
 // ── Dosya sunumu (kimlik doğrulamalı) ────────────────────────────────────────
-router.get('/:id/files/:fid', async (req, res) => {
+router.get('/:id/files/:fid', Y.akrGerek('oku'), async (req, res) => {
   try {
     if (![req.params.id, req.params.fid].every(gecerliId)) return res.status(404).end();
     const a = await Akreditasyon.findById(req.params.id).select('dosyalar').lean();
@@ -208,7 +210,7 @@ router.get('/:id/files/:fid', async (req, res) => {
   } catch (e) { res.status(404).end(); }
 });
 
-router.post('/:id/files/:fid/remove', async (req, res) => {
+router.post('/:id/files/:fid/remove', Y.akrGerek('yonet'), async (req, res) => {
   const { a } = await kayitBul(req, res); if (!a) return;
   if (gecerliId(req.params.fid)) await Akreditasyon.updateOne({ _id: a._id }, { $set: { 'dosyalar.$[f].aktif': false } }, { arrayFilters: [{ 'f._id': new mongoose.Types.ObjectId(req.params.fid) }] });
   req.flash('basarili', res.locals.t.pdoc_file_removed);

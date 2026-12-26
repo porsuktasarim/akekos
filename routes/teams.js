@@ -7,7 +7,8 @@
  *   POST /:id/members/:mid/remove üyeyi çıkar (pasife alma; çıkış tarihi yazılır)
  *   POST /:id/mentors             mentör ata (yalnız akredite olmayan ekiplerde)    POST /:id/mentors/:mid/remove  mentörlüğü bitir
  * Tarihler (giriş, çıkış, mentörlük başlangıç/bitiş) elle girilir; görev değişikliği, çıkarma ve mentörlük bitirme açıklama (gerekçe) ister ve DegisiklikKaydi'na yazılır.
- * Akreditasyon kayıtları /accreditations altındadır.  Yetki katmanı henüz yok (aşama 3B).
+ * Akreditasyon kayıtları /accreditations altındadır.
+ * Yetki (3B): liste ve sayfa için en az 'oku' (ekibin üyesi/mentörü), değişiklikler için ekipte 'yonet' (ya da tam yetki) — utils/yetki.js.
  */
 const express = require('express');
 const mongoose = require('mongoose');
@@ -22,6 +23,7 @@ const DegisiklikKaydi = require('../models/DegisiklikKaydi');
 const D = require('../utils/degisiklik');
 const A = require('../utils/akreditasyon');
 const E = require('../utils/ekip');
+const Y = require('../utils/yetki');
 
 const router = express.Router();
 const gecerliId = id => mongoose.isValidObjectId(id);
@@ -32,7 +34,8 @@ async function uyariGun() { const V = Ayar.VARSAYILAN; return Number(await Ayar.
 
 router.get('/', async (req, res) => {
   try {
-    const birimler = await Organization.find({ kademe: 'alt_birim', aktif: true }).select('ad slug ust').populate('ust', 'ad').sort('slug').lean();
+    const gorunur = req.yetki.tam ? null : Object.keys(req.yetki.ekipler);
+    const birimler = await Organization.find({ kademe: 'alt_birim', aktif: true, ...(gorunur ? { _id: { $in: gorunur } } : {}) }).select('ad slug ust').populate('ust', 'ad').sort('slug').lean();
     const oz = await E.ozetler(birimler.map(b => b._id), await uyariGun());
     res.render('teams/list', { baslik: res.locals.t.team_title, birimler: birimler.map(b => ({ b, o: oz.get(String(b._id)) })), A });
   } catch (e) { req.flash('hata', e.message); res.redirect('/'); }
@@ -45,7 +48,7 @@ async function ekipBul(req, res) {
   return org;
 }
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', Y.ekipGerek('oku'), async (req, res) => {
   try {
     const org = await ekipBul(req, res); if (!org) return;
     const ug = await uyariGun();
@@ -85,14 +88,14 @@ router.get('/:id', async (req, res) => {
       mentorAdaylar = [...goster.values()].filter(x => !mentorIds.has(String(x.p._id))).sort((a, b) => `${a.p.ad} ${a.p.soyad}`.localeCompare(`${b.p.ad} ${b.p.soyad}`, 'tr'));
     }
     const degisiklikler = await DegisiklikKaydi.find({ org: org._id }).sort({ tarih: -1 }).limit(30).lean();
-    res.render('teams/detail', { baslik: org.ad, org, yerliAkr, gecmis, gorunen, asgari, uyeler, mentorlar, gorevler, adaylar, mentorAdaylar, A, degisiklikler, bildirimGun: await bildirimGun(), akr: await akrAyar() });
+    res.render('teams/detail', { baslik: org.ad, org, yerliAkr, gecmis, gorunen, asgari, uyeler, mentorlar, gorevler, adaylar, mentorAdaylar, A, degisiklikler, bildirimGun: await bildirimGun(), akr: await akrAyar(), duzey: Y.ekipDuzeyi(req, org._id) });
   } catch (e) { req.flash('hata', e.message); res.redirect('/teams'); }
 });
 
 async function akrAyar() { const V = Ayar.VARSAYILAN; return { giderGun: Number(await Ayar.al('akrGiderGun', V.akrGiderGun)) || V.akrGiderGun, askiGun: Number(await Ayar.al('akrAskiGun', V.akrAskiGun)) || V.akrAskiGun }; }
 
 // ── Üyeler ───────────────────────────────────────────────────────────────────
-router.post('/:id/members', async (req, res) => {
+router.post('/:id/members', Y.ekipGerek('yonet'), async (req, res) => {
   const t = res.locals.t;
   const org = await ekipBul(req, res); if (!org) return;
   try {
@@ -110,7 +113,7 @@ router.post('/:id/members', async (req, res) => {
   res.redirect(`/teams/${org._id}#uyeler`);
 });
 
-router.post('/:id/members/:mid', async (req, res) => {
+router.post('/:id/members/:mid', Y.ekipGerek('yonet'), async (req, res) => {
   const t = res.locals.t;
   const org = await ekipBul(req, res); if (!org) return;
   try {
@@ -127,7 +130,7 @@ router.post('/:id/members/:mid', async (req, res) => {
   res.redirect(`/teams/${org._id}#uyeler`);
 });
 
-router.post('/:id/members/:mid/remove', async (req, res) => {
+router.post('/:id/members/:mid/remove', Y.ekipGerek('yonet'), async (req, res) => {
   const t = res.locals.t;
   const org = await ekipBul(req, res); if (!org) return;
   try {
@@ -144,7 +147,7 @@ router.post('/:id/members/:mid/remove', async (req, res) => {
 });
 
 // ── Mentörler ────────────────────────────────────────────────────────────────
-router.post('/:id/mentors', async (req, res) => {
+router.post('/:id/mentors', Y.ekipGerek('yonet'), async (req, res) => {
   const t = res.locals.t;
   const org = await ekipBul(req, res); if (!org) return;
   try {
@@ -161,7 +164,7 @@ router.post('/:id/mentors', async (req, res) => {
   res.redirect(`/teams/${org._id}#mentorler`);
 });
 
-router.post('/:id/mentors/:mid/remove', async (req, res) => {
+router.post('/:id/mentors/:mid/remove', Y.ekipGerek('yonet'), async (req, res) => {
   const t = res.locals.t;
   const org = await ekipBul(req, res); if (!org) return;
   try {

@@ -7,8 +7,8 @@
   <h4><i class="fas fa-people-group me-2"></i><%= t.team_title %></h4>
   <div class="d-flex gap-2">
     <a href="/accreditations" class="btn btn-outline-secondary btn-sm"><i class="fas fa-medal me-1"></i><%= t.nav_accreditations %></a>
-    <a href="/data/team_members/import" class="btn btn-outline-secondary btn-sm"><i class="fas fa-upload me-1"></i><%= t.data_import %></a>
-    <a href="/data/team_members/export.xlsx" class="btn btn-outline-secondary btn-sm"><i class="fas fa-download me-1"></i><%= t.data_export %></a>
+    <% if (typeof yetki === 'undefined' || yetki.tam) { %><a href="/data/team_members/import" class="btn btn-outline-secondary btn-sm"><i class="fas fa-upload me-1"></i><%= t.data_import %></a>
+    <a href="/data/team_members/export.xlsx" class="btn btn-outline-secondary btn-sm"><i class="fas fa-download me-1"></i><%= t.data_export %></a><% } %>
   </div>
 </div>
 <%- include('../partials/alerts') %>
