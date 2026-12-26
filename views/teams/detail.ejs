@@ -1,0 +1,114 @@
+<%- include('../partials/header', { title: baslik }) %>
+<%
+  const d = x => x ? new Date(x).toLocaleDateString('tr-TR', { timeZone: 'UTC' }) : '—';
+  const RENK = { aktif: 'success', yaklasiyor: 'warning', doldu: 'danger', askida: 'warning', iptal: 'danger', cekildi: 'secondary', kapali: 'secondary', pasif: 'secondary' };
+  const ad = p => p ? `${p.ad} ${p.soyad}` : '—';
+%>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4><i class="fas fa-people-group me-2"></i><%= org.ad %> <small class="text-muted fs-6"><%= org.ust ? org.ust.ad : '' %></small></h4>
+  <a href="/teams" class="btn btn-outline-secondary btn-sm"><%= t.back %></a>
+</div>
+<%- include('../partials/alerts') %>
+<div class="row g-3">
+  <div class="col-12" id="akreditasyon">
+    <div class="card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="mb-0"><i class="fas fa-medal me-1"></i><%= t.team_accr_title %></h6>
+        <a href="/accreditations/new?ekip=<%= org._id %>" class="btn btn-sm btn-outline-primary"><i class="fas fa-plus me-1"></i><%= yerliAkr ? t.akr_renew : t.akr_new %></a>
+      </div>
+      <% if (!yerliAkr) { %>
+        <div class="text-muted"><%= t.team_not_accredited_text %></div>
+      <% } else { %>
+        <div class="row g-2 align-items-center">
+          <div class="col-md-4"><span class="fw-semibold"><%= yerliAkr.hizmetAlani.ad %></span><%= yerliAkr.duzey ? ' · ' + yerliAkr.duzey : '' %></div>
+          <div class="col-md-3"><span class="badge bg-<%= RENK[gorunen.durum] %>"><%= t['akr_state_' + gorunen.durum] %></span>
+            <% if (gorunen.gun !== null) { %><span class="small text-muted"><%= gorunen.gun < 0 ? t.pdoc_days_over(gorunen.gun) : t.pdoc_days_left(gorunen.gun) %></span><% } %></div>
+          <div class="col-md-5 small text-muted"><%= d(yerliAkr.baslangic) %> – <%= d(yerliAkr.bitis) %><%= yerliAkr.belgeNo ? ' · ' + yerliAkr.belgeNo : '' %>
+            <% (yerliAkr.dosyalar || []).filter(f => f.aktif !== false).forEach(f => { %><a href="/accreditations/<%= yerliAkr._id %>/files/<%= f._id %>" target="_blank" rel="noopener" class="ms-2" title="<%= f.ad %>"><i class="fas <%= f.tip === 'pdf' ? 'fa-file-pdf text-danger' : 'fa-file-image text-primary' %>"></i></a><% }) %></div>
+        </div>
+        <% if (asgari !== null) { %><div class="small mt-2 <%= uyeler.length < asgari ? 'text-danger fw-semibold' : 'text-muted' %>"><%= t.team_min_info(uyeler.length, asgari) %></div><% } %>
+        <% if (yerliAkr.durumNotu) { %><div class="small text-muted mt-1"><%= yerliAkr.durumNotu %></div><% } %>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <a href="/accreditations/<%= yerliAkr._id %>/edit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-pen me-1"></i><%= t.edit %></a>
+          <form action="/accreditations/<%= yerliAkr._id %>/status" method="POST" class="d-flex gap-1">
+            <select name="durum" class="form-select form-select-sm" style="width:auto">
+              <% (yerliAkr.durum === 'askida' ? ['aktif', 'iptal', 'cekildi'] : ['askida', 'iptal', 'cekildi']).forEach(k => { %><option value="<%= k %>"><%= t['akr_action_' + k] %></option><% }) %>
+            </select>
+            <input type="text" name="durumNotu" class="form-control form-control-sm" style="width:200px" maxlength="500" placeholder="<%= t.akr_status_note_ph %>">
+            <button class="btn btn-sm btn-outline-warning" onclick="return confirm('<%= t.akr_status_confirm %>')"><%= t.akr_apply %></button>
+          </form>
+          <form action="/accreditations/<%= yerliAkr._id %>/remove" method="POST" onsubmit="return confirm('<%= t.akr_remove_confirm %>')"><button class="btn btn-sm btn-outline-danger" title="<%= t.akr_remove_hint %>"><i class="fas fa-eye-slash me-1"></i><%= t.akr_remove %></button></form>
+        </div>
+      <% } %>
+      <% if (gecmis.length) { %>
+        <hr><div class="small fw-semibold mb-1"><%= t.akr_history %></div>
+        <table class="table table-sm mb-0 small"><tbody>
+        <% gecmis.forEach(a => { const g = A.gorunen(a, 0); %>
+          <tr><td><%= a.hizmetAlani ? a.hizmetAlani.ad : '—' %><%= a.duzey ? ' · ' + a.duzey : '' %></td><td><%= d(a.baslangic) %> – <%= d(a.bitis) %></td><td><span class="badge bg-<%= RENK[g.durum] %>"><%= t['akr_state_' + g.durum] %></span></td><td class="text-end"><a href="/accreditations/<%= a._id %>/edit" class="text-decoration-none"><%= t.edit %></a></td></tr>
+        <% }) %>
+        </tbody></table>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="col-12" id="uyeler">
+    <div class="card p-3">
+      <h6 class="mb-2"><i class="fas fa-users me-1"></i><%= t.ekip_members_title %> <span class="text-muted">(<%= uyeler.length %><%= asgari !== null ? ' / ' + asgari : '' %>)</span></h6>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-3">
+        <thead class="table-light"><tr><th><%= t.ekip_col_person %></th><th><%= t.ekip_col_roles %></th><th><%= t.ekip_col_fit %></th><th></th></tr></thead>
+        <tbody>
+        <% if (!uyeler.length) { %><tr><td colspan="4" class="text-muted text-center py-3"><%= t.ekip_members_empty %></td></tr><% } %>
+        <% uyeler.forEach(u => { %>
+          <tr>
+            <td><a href="/personnel/<%= u.personel._id %>" class="text-decoration-none fw-semibold"><%= ad(u.personel) %></a><div class="small text-muted"><%= u.personel.unvan || '' %></div></td>
+            <td>
+              <form action="/teams/<%= org._id %>/members/<%= u._id %>" method="POST" class="d-flex flex-wrap gap-2 align-items-center">
+                <% gorevler.forEach(g => { %><label class="form-check form-check-inline m-0"><input type="checkbox" class="form-check-input" name="gorevler" value="<%= g._id %>" <%- u.gorevler.some(x => String(x._id) === String(g._id)) ? 'checked' : '' %>> <span class="small"><%= g.ad %></span></label><% }) %>
+                <button class="btn btn-sm btn-outline-secondary py-0"><i class="fas fa-save"></i></button>
+              </form>
+            </td>
+            <td><% if (!yerliAkr) { %><span class="text-muted small">—</span>
+              <% } else if (u.uygun.ok) { %><span class="badge bg-success-subtle text-success"><%= t.ekip_fit_ok %></span>
+              <% } else { %><span class="badge bg-danger"><%= t['ekip_fit_' + u.uygun.neden] %></span><% } %></td>
+            <td class="text-end"><form action="/teams/<%= org._id %>/members/<%= u._id %>/remove" method="POST" onsubmit="return confirm('<%= t.ekip_remove_confirm %>')"><button class="btn btn-sm btn-outline-danger py-0" title="<%= t.ekip_remove %>"><i class="fas fa-user-minus"></i></button></form></td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table></div>
+      <form action="/teams/<%= org._id %>/members" method="POST" class="row g-2 align-items-end">
+        <div class="col-md-4"><label class="form-label small mb-1"><%= t.ekip_add_member %></label>
+          <select name="personel" class="form-select form-select-sm" required><option value=""><%= t.ekip_pick_person %></option>
+            <% adaylar.forEach(p => { %><option value="<%= p._id %>"><%= ad(p) %><%= p.unvan ? ' — ' + p.unvan : '' %></option><% }) %></select></div>
+        <div class="col-md-6"><label class="form-label small mb-1"><%= t.ekip_col_roles %></label><div>
+          <% gorevler.forEach(g => { %><label class="form-check form-check-inline"><input type="checkbox" class="form-check-input" name="gorevler" value="<%= g._id %>"> <span class="small"><%= g.ad %></span></label><% }) %></div></div>
+        <div class="col-md-2"><button class="btn btn-sm btn-primary w-100"><i class="fas fa-user-plus me-1"></i><%= t.ekip_add %></button></div>
+      </form>
+      <div class="form-text"><%= t.ekip_add_hint %></div>
+    </div>
+  </div>
+
+  <div class="col-12" id="mentorler">
+    <div class="card p-3">
+      <h6 class="mb-2"><i class="fas fa-user-graduate me-1"></i><%= t.ekip_mentors_title %></h6>
+      <% if (yerliAkr) { %><div class="text-muted small"><%= t.ekip_mentors_accredited %></div>
+      <% } else { %>
+        <div class="small text-muted mb-2"><%= t.ekip_mentors_hint %></div>
+        <ul class="list-group mb-3">
+          <% if (!mentorlar.length) { %><li class="list-group-item text-muted"><%= t.ekip_mentors_empty %></li><% } %>
+          <% mentorlar.forEach(m => { %>
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+              <span><a href="/personnel/<%= m.personel._id %>" class="text-decoration-none fw-semibold"><%= ad(m.personel) %></a> <span class="small text-muted">· <%= d(m.baslangic) %></span></span>
+              <form action="/teams/<%= org._id %>/mentors/<%= m._id %>/remove" method="POST" onsubmit="return confirm('<%= t.ekip_mentor_remove_confirm %>')"><button class="btn btn-sm btn-outline-danger py-0"><i class="fas fa-user-minus"></i></button></form>
+            </li>
+          <% }) %>
+        </ul>
+        <form action="/teams/<%= org._id %>/mentors" method="POST" class="row g-2 align-items-end">
+          <div class="col-md-8"><select name="personel" class="form-select form-select-sm" required><option value=""><%= t.ekip_pick_mentor %></option>
+            <% mentorAdaylar.forEach(x => { %><option value="<%= x.p._id %>"><%= ad(x.p) %> — <%= x.alanlar.join(', ') %></option><% }) %></select></div>
+          <div class="col-md-2"><button class="btn btn-sm btn-primary w-100"><i class="fas fa-plus me-1"></i><%= t.ekip_add %></button></div>
+        </form>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

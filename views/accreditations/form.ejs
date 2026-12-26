@@ -1,0 +1,79 @@
+<%- include('../partials/header', { title: baslik }) %>
+<%
+  const v = (k, dv) => (typeof ham !== 'undefined' && ham && ham[k] !== undefined) ? ham[k] : dv;
+  const dt = x => x ? new Date(x).toISOString().slice(0, 10) : '';
+  const duzeyAdlari = al => (al.duzeyler || []).map(x => x.ad);
+  const harita = {}; alanlar.forEach(al => { harita[al._id] = duzeyAdlari(al); });
+  const seciliAlan = a ? String(a.hizmetAlani._id) : v('hizmetAlani', '');
+%>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4><i class="fas fa-medal me-2"></i><%= baslik %> <small class="text-muted fs-6">— <%= h.ad %></small></h4>
+  <a href="<%= h.geri %>" class="btn btn-outline-secondary btn-sm"><%= t.back %></a>
+</div>
+<%- include('../partials/alerts') %>
+<div class="card p-4" style="max-width:760px">
+  <% if (!a) { %><div class="alert alert-info py-2 small"><%= h.hedef === 'ekip' ? t.akr_new_hint_ekip : t.akr_new_hint_kisi %></div><% } %>
+  <form action="<%= a ? '/accreditations/' + a._id + '?_method=PUT' : '/accreditations' %>" method="POST" enctype="multipart/form-data">
+    <% if (!a) { %><input type="hidden" name="<%= h.hedef === 'ekip' ? 'ekip' : 'kisi' %>" value="<%= h.hedef === 'ekip' ? h.org._id : h.p._id %>"><% } %>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label fw-semibold"><%= t.akr_f_area %> <span class="text-danger">*</span></label>
+        <% if (a) { %><input type="text" class="form-control" disabled value="<%= a.hizmetAlani.ad %>">
+        <% } else { %><select name="hizmetAlani" id="alan" class="form-select" required><option value=""><%= t.akr_pick_area %></option>
+          <% alanlar.forEach(al => { %><option value="<%= al._id %>" <%- seciliAlan === String(al._id) ? 'selected' : '' %>><%= al.ad %></option><% }) %></select>
+          <% if (!alanlar.length) { %><div class="form-text text-danger"><%= t.akr_no_areas %></div><% } %><% } %>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold"><%= t.akr_f_level %></label>
+        <% if (a) { %><input type="text" class="form-control" disabled value="<%= a.duzey || '—' %>">
+        <% } else { %><select name="duzey" id="duzey" class="form-select"></select><% } %>
+      </div>
+      <div class="col-md-4"><label class="form-label"><%= t.akr_f_no %></label><input type="text" name="belgeNo" class="form-control" maxlength="80" value="<%= v('belgeNo', a ? a.belgeNo : '') %>"></div>
+      <div class="col-md-4"><label class="form-label fw-semibold"><%= t.akr_f_start %> <span class="text-danger">*</span></label><input type="date" name="baslangic" id="bas" class="form-control" required value="<%= v('baslangic', a ? dt(a.baslangic) : '') %>"></div>
+      <div class="col-md-4"><label class="form-label fw-semibold"><%= t.akr_f_end %> <span class="text-danger">*</span></label><input type="date" name="bitis" id="bit" class="form-control" required value="<%= v('bitis', a ? dt(a.bitis) : '') %>"><div class="form-text"><%= t.akr_f_end_note(yil) %></div></div>
+      <div class="col-12"><label class="form-label"><%= t.akr_f_note %></label><textarea name="not" class="form-control" rows="2" maxlength="1000"><%= v('not', a ? a.not : '') %></textarea></div>
+      <div class="col-12">
+        <label class="form-label"><%= t.akr_f_files %></label>
+        <input type="file" name="belge" class="form-control" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+        <div class="form-text"><%= t.akr_f_files_note %></div>
+        <% if (a && (a.dosyalar || []).length) { %>
+          <ul class="list-unstyled mt-2 mb-0 small">
+            <% a.dosyalar.forEach(f => { %><li class="<%= f.aktif === false ? 'text-muted text-decoration-line-through' : '' %>"><i class="fas <%= f.tip === 'pdf' ? 'fa-file-pdf text-danger' : 'fa-file-image text-primary' %> me-1"></i>
+              <% if (f.aktif !== false) { %><a href="/accreditations/<%= a._id %>/files/<%= f._id %>" target="_blank" rel="noopener"><%= f.ad %></a><% } else { %><%= f.ad %><% } %></li><% }) %>
+          </ul>
+        <% } %>
+      </div>
+    </div>
+    <div class="d-flex gap-2 mt-4"><button class="btn btn-primary"><i class="fas fa-save me-1"></i><%= t.save %></button><a href="<%= h.geri %>" class="btn btn-outline-secondary"><%= t.cancel %></a></div>
+  </form>
+  <% if (a && (a.dosyalar || []).some(f => f.aktif !== false)) { %>
+    <hr><div class="small fw-semibold mb-1"><%= t.akr_files_remove_title %></div>
+    <% a.dosyalar.filter(f => f.aktif !== false).forEach(f => { %>
+      <form action="/accreditations/<%= a._id %>/files/<%= f._id %>/remove" method="POST" class="d-inline"><button class="btn btn-sm btn-outline-secondary me-1 mb-1" onclick="return confirm('<%= t.pdoc_confirm_file %>')"><i class="fas fa-times me-1"></i><%= f.ad %></button></form>
+    <% }) %>
+  <% } %>
+</div>
+<script>
+(function () {
+  var harita = <%- JSON.stringify(harita) %>, secili = <%- JSON.stringify(v('duzey', '')) %>, yil = <%= yil %>;
+  var alan = document.getElementById('alan'), duzey = document.getElementById('duzey'), bas = document.getElementById('bas'), bit = document.getElementById('bit');
+  var bitisDegisti = !!bit.value;
+  bit.addEventListener('input', function () { bitisDegisti = true; });
+  function duzeyDoldur() {
+    if (!duzey) return;
+    var liste = harita[alan.value] || [];
+    duzey.innerHTML = '';
+    if (!liste.length) { duzey.disabled = true; var o = document.createElement('option'); o.textContent = '—'; duzey.appendChild(o); return; }
+    duzey.disabled = false;
+    liste.forEach(function (x) { var o = document.createElement('option'); o.value = x; o.textContent = x; if (x === secili) o.selected = true; duzey.appendChild(o); });
+  }
+  if (alan) { alan.addEventListener('change', function () { secili = ''; duzeyDoldur(); }); duzeyDoldur(); }
+  bas.addEventListener('change', function () {
+    if (bitisDegisti || !bas.value) return;
+    var p = bas.value.split('-').map(Number), y = p[0] + yil, m = p[1] - 1, g = p[2];
+    var d = new Date(Date.UTC(y, m, g)); if (d.getUTCMonth() !== m) d = new Date(Date.UTC(y, m + 1, 0));
+    bit.value = d.toISOString().slice(0, 10);
+  });
+})();
+</script>
+<%- include('../partials/footer') %>

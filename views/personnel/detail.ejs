@@ -99,6 +99,31 @@
       <% } else { %><div><% zimmetler.forEach(z => { %><span class="badge bg-light text-dark border me-1 mb-1"><%= z.kalem ? z.kalem.ad : '—' %><%= z.beden ? ' · ' + z.beden : '' %><%= z.adet > 1 ? ' ×' + z.adet : '' %></span><% }) %></div><% } %>
     </div>
   </div>
+  <div class="col-12" id="akreditasyon">
+    <div class="card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="mb-0"><i class="fas fa-medal me-1"></i><%= t.akr_card_title %></h6>
+        <a href="/accreditations/new?kisi=<%= p._id %>" class="btn btn-sm btn-outline-primary"><i class="fas fa-plus me-1"></i><%= t.akr_new %></a>
+      </div>
+      <% const ARENK = { aktif: 'success', yaklasiyor: 'warning', doldu: 'danger', askida: 'warning', iptal: 'danger', cekildi: 'secondary', kapali: 'secondary', pasif: 'secondary' };
+         const gecerli = akrler.filter(x => ['aktif', 'askida'].includes(x.a.durum)), eski = akrler.filter(x => !['aktif', 'askida'].includes(x.a.durum)); %>
+      <% if (!akrler.length) { %><div class="text-muted"><%= t.akr_person_none %></div><% } %>
+      <% gecerli.forEach(x => { %>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+          <span class="fw-semibold"><%= x.a.hizmetAlani ? x.a.hizmetAlani.ad : '—' %></span><%= x.a.duzey ? ' · ' + x.a.duzey : '' %>
+          <span class="badge bg-<%= ARENK[x.g.durum] %>"><%= t['akr_state_' + x.g.durum] %></span>
+          <span class="small text-muted"><%= d(x.a.baslangic) %> – <%= d(x.a.bitis) %><%= x.a.belgeNo ? ' · ' + x.a.belgeNo : '' %></span>
+          <% (x.a.dosyalar || []).filter(f => f.aktif !== false).forEach(f => { %><a href="/accreditations/<%= x.a._id %>/files/<%= f._id %>" target="_blank" rel="noopener" class="small" title="<%= f.ad %>"><i class="fas <%= f.tip === 'pdf' ? 'fa-file-pdf text-danger' : 'fa-file-image text-primary' %>"></i></a><% }) %>
+          <a href="/accreditations/<%= x.a._id %>/edit" class="small text-decoration-none ms-auto"><%= t.edit %></a>
+        </div>
+      <% }) %>
+      <% if (eski.length) { %><div class="small text-muted mt-2"><%= t.akr_history %>: <% eski.forEach((x, i) => { %><%= i ? ', ' : '' %><a href="/accreditations/<%= x.a._id %>/edit" class="text-muted"><%= x.a.hizmetAlani ? x.a.hizmetAlani.ad : '—' %><%= x.a.duzey ? ' · ' + x.a.duzey : '' %> (<%= t['akr_state_' + x.g.durum] %>)</a><% }) %></div><% } %>
+      <% if (uyelikler.length || mentorluklar.length) { %><hr class="my-2">
+        <% uyelikler.forEach(u => { %><div class="small"><i class="fas fa-people-group me-1 text-muted"></i><a href="/teams/<%= u.org._id %>" class="text-decoration-none fw-semibold"><%= u.org.ad %></a> <span class="text-muted">· <%= u.gorevler.length ? u.gorevler.map(g => g.ad).join(', ') : t.ekip_no_role %></span></div><% }) %>
+        <% mentorluklar.forEach(m => { %><div class="small"><i class="fas fa-user-graduate me-1 text-muted"></i><%= t.ekip_mentor_of %> <a href="/teams/<%= m.org._id %>#mentorler" class="text-decoration-none fw-semibold"><%= m.org.ad %></a></div><% }) %>
+      <% } %>
+    </div>
+  </div>
   <% if (p.notlar) { %><div class="col-12"><div class="card p-3"><h6><%= t.pers_f_notes %></h6><div style="white-space:pre-wrap"><%= p.notlar %></div></div></div><% } %>
 </div>
 <script>

@@ -21,6 +21,19 @@
             <div class="form-text"><%= t.set_gen_warn_days_note %></div>
           </div>
         </div>
+        <h6 class="mb-3 mt-4"><%= t.set_gen_sec_accr %></h6>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold"><%= t.set_gen_akr_years %></label>
+            <input type="number" name="akrYil" class="form-control" min="<%= S.akrYil[0] %>" max="<%= S.akrYil[1] %>" step="1" required value="<%= akrYil %>">
+            <div class="form-text"><%= t.set_gen_akr_years_note %></div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold"><%= t.set_gen_akr_warn %></label>
+            <input type="number" name="akrUyariGun" class="form-control" min="<%= S.akrUyariGun[0] %>" max="<%= S.akrUyariGun[1] %>" step="1" required value="<%= akrUyariGun %>">
+            <div class="form-text"><%= t.set_gen_akr_warn_note %></div>
+          </div>
+        </div>
         <div class="d-flex gap-2 mt-4"><button class="btn btn-primary"><i class="fas fa-save me-1"></i><%= t.save %></button></div>
       </form>
     </div>

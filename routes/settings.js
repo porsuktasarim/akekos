@@ -4,6 +4,8 @@ const BirimTuru = require('../models/BirimTuru');
 const Org = require('../models/Organization');
 const BelgeTuru = require('../models/BelgeTuru');
 const HizmetAlani = require('../models/HizmetAlani');
+const EkipGorevi = require('../models/EkipGorevi');
+const EkipUyelik = require('../models/EkipUyelik');
 const Ayar = require('../models/Ayar');
 const KkdKalemi = require('../models/KkdKalemi');
 const KkdZimmet = require('../models/KkdZimmet');
@@ -133,7 +135,24 @@ router.post('/doc-types/:id/toggle', async (req, res) => {
 });
 
 // ─── Hizmet alanları (akreditasyon) ───────────────────────────────────────────
-const duzeyListesi = s => [...new Set(String(s || '').split(',').map(x => x.trim()).filter(Boolean))];
+/** "hafif:20, orta:30, ağır:40" → [{ ad, asgariUye }] (düşükten yükseğe; ":sayı" isteğe bağlı) */
+function duzeyListesi(metin, t) {
+  const out = [], goruldu = new Set();
+  for (const parca of String(metin || '').split(',').map(x => x.trim()).filter(Boolean)) {
+    const i = parca.lastIndexOf(':');
+    let ad = parca, n = null;
+    if (i >= 0) {
+      ad = parca.slice(0, i).trim();
+      const sayi = parca.slice(i + 1).trim();
+      if (sayi !== '') { if (!/^\d{1,5}$/.test(sayi)) throw new Error(t.set_sa_err_level(parca)); n = Number(sayi); }
+    }
+    if (!ad) throw new Error(t.set_sa_err_level(parca));
+    const k = ad.toLocaleLowerCase('tr-TR');
+    if (goruldu.has(k)) continue;
+    goruldu.add(k); out.push({ ad, asgariUye: n });
+  }
+  return out;
+}
 router.get('/service-areas', async (req, res) => {
   const liste = await HizmetAlani.find().sort({ sira: 1, ad: 1 }).lean();
   res.render('settings/service-areas', { baslik: res.locals.t.set_sa_title, liste });
@@ -145,7 +164,7 @@ router.post('/service-areas', async (req, res) => {
     const ad = String(req.body.ad || '').trim();
     if (!ad) throw new Error(t.set_sa_err_name);
     if (await HizmetAlani.exists({ ad })) throw new Error(t.set_sa_err_dup);
-    await HizmetAlani.create({ ad, duzeyler: duzeyListesi(req.body.duzeyler), sira: Number(req.body.sira) || 100 });
+    await HizmetAlani.create({ ad, duzeyler: duzeyListesi(req.body.duzeyler, t), duzeyDenetimi: isaret(req.body.duzeyDenetimi), sira: Number(req.body.sira) || 100 });
     req.flash('basarili', t.set_sa_saved);
     res.redirect('/settings/service-areas');
   } catch (e) { req.flash('hata', e.message); res.redirect('/settings/service-areas/new'); }
@@ -163,7 +182,7 @@ router.put('/service-areas/:id', async (req, res) => {
     const ad = String(req.body.ad || '').trim();
     if (!ad) throw new Error(t.set_sa_err_name);
     if (await HizmetAlani.exists({ ad, _id: { $ne: x._id } })) throw new Error(t.set_sa_err_dup);
-    Object.assign(x, { ad, duzeyler: duzeyListesi(req.body.duzeyler), sira: Number(req.body.sira) || 100 });
+    Object.assign(x, { ad, duzeyler: duzeyListesi(req.body.duzeyler, t), duzeyDenetimi: isaret(req.body.duzeyDenetimi), sira: Number(req.body.sira) || 100 });
     await x.save();
     req.flash('basarili', t.set_sa_saved);
     res.redirect('/settings/service-areas');
@@ -173,6 +192,56 @@ router.post('/service-areas/:id/toggle', async (req, res) => {
   const x = await HizmetAlani.findById(req.params.id);
   if (x) { x.aktif = !x.aktif; await x.save(); req.flash('basarili', res.locals.t.set_toggled(x.ad, x.aktif)); }
   res.redirect('/settings/service-areas');
+});
+
+// ─── Ekip görevleri (alt birim üyeliğinde) ────────────────────────────────────
+const enFazlaOku = (v, t) => {
+  const s = String(v || '').trim(); if (!s) return null;
+  const n = Number(s); if (!Number.isInteger(n) || n < 1 || n > 999) throw new Error(t.set_tr_err_max);
+  return n;
+};
+router.get('/team-roles', async (req, res) => {
+  const liste = await EkipGorevi.find().sort({ sira: 1, ad: 1 }).lean();
+  const sayi = await EkipUyelik.aggregate([{ $match: { aktif: true } }, { $unwind: '$gorevler' }, { $group: { _id: '$gorevler', n: { $sum: 1 } } }]);
+  const m = new Map(sayi.map(x => [String(x._id), x.n]));
+  liste.forEach(x => { x.kisi = m.get(String(x._id)) || 0; });
+  res.render('settings/team-roles', { baslik: res.locals.t.set_tr_title, liste });
+});
+router.get('/team-roles/new', (req, res) => res.render('settings/team-role-form', { baslik: res.locals.t.set_tr_new, x: null }));
+router.post('/team-roles', async (req, res) => {
+  const t = res.locals.t;
+  try {
+    const ad = String(req.body.ad || '').trim();
+    if (!ad) throw new Error(t.set_tr_err_name);
+    if (await EkipGorevi.exists({ ad })) throw new Error(t.set_tr_err_dup);
+    await EkipGorevi.create({ ad, enFazla: enFazlaOku(req.body.enFazla, t), sira: Number(req.body.sira) || 100 });
+    req.flash('basarili', t.set_tr_saved);
+    res.redirect('/settings/team-roles');
+  } catch (e) { req.flash('hata', e.message); res.redirect('/settings/team-roles/new'); }
+});
+router.get('/team-roles/:id/edit', async (req, res) => {
+  const x = require('mongoose').isValidObjectId(req.params.id) ? await EkipGorevi.findById(req.params.id).lean() : null;
+  if (!x) return res.redirect('/settings/team-roles');
+  res.render('settings/team-role-form', { baslik: res.locals.t.set_tr_edit, x });
+});
+router.put('/team-roles/:id', async (req, res) => {
+  const t = res.locals.t;
+  try {
+    const x = require('mongoose').isValidObjectId(req.params.id) ? await EkipGorevi.findById(req.params.id) : null;
+    if (!x) return res.redirect('/settings/team-roles');
+    const ad = String(req.body.ad || '').trim();
+    if (!ad) throw new Error(t.set_tr_err_name);
+    if (await EkipGorevi.exists({ ad, _id: { $ne: x._id } })) throw new Error(t.set_tr_err_dup);
+    Object.assign(x, { ad, enFazla: enFazlaOku(req.body.enFazla, t), sira: Number(req.body.sira) || 100 });
+    await x.save();
+    req.flash('basarili', t.set_tr_saved);
+    res.redirect('/settings/team-roles');
+  } catch (e) { req.flash('hata', e.message); res.redirect('/settings/team-roles/' + req.params.id + '/edit'); }
+});
+router.post('/team-roles/:id/toggle', async (req, res) => {
+  const x = require('mongoose').isValidObjectId(req.params.id) ? await EkipGorevi.findById(req.params.id) : null;
+  if (x) { x.aktif = !x.aktif; await x.save(); req.flash('basarili', res.locals.t.set_toggled(x.ad, x.aktif)); }
+  res.redirect('/settings/team-roles');
 });
 
 // ─── KKD kalemleri ────────────────────────────────────────────────────────────
@@ -280,16 +349,21 @@ router.post('/kkd/:id/stock/:sid/toggle', async (req, res) => {
 // ─── Genel ayarlar ────────────────────────────────────────────────────────────
 router.get('/general', async (req, res) => {
   const V = Ayar.VARSAYILAN;
-  res.render('settings/general', { baslik: res.locals.t.set_gen_title, maxMb: await Ayar.al('belgeMaxMb', V.belgeMaxMb), uyariGun: await Ayar.al('belgeUyariGun', V.belgeUyariGun), S: Ayar.SINIR });
+  res.render('settings/general', { baslik: res.locals.t.set_gen_title, maxMb: await Ayar.al('belgeMaxMb', V.belgeMaxMb), uyariGun: await Ayar.al('belgeUyariGun', V.belgeUyariGun), akrYil: await Ayar.al('akrYil', V.akrYil), akrUyariGun: await Ayar.al('akrUyariGun', V.akrUyariGun), S: Ayar.SINIR });
 });
 router.put('/general', async (req, res) => {
   const t = res.locals.t, S = Ayar.SINIR;
   try {
     const mb = Number(String(req.body.belgeMaxMb || '').replace(',', '.')), gun = parseInt(req.body.belgeUyariGun, 10);
+    const yil = parseInt(req.body.akrYil, 10), agun = parseInt(req.body.akrUyariGun, 10);
     if (!(mb >= S.belgeMaxMb[0] && mb <= S.belgeMaxMb[1])) throw new Error(t.set_gen_err_range(t.set_gen_max_mb, S.belgeMaxMb[0], S.belgeMaxMb[1]));
     if (!(gun >= S.belgeUyariGun[0] && gun <= S.belgeUyariGun[1])) throw new Error(t.set_gen_err_range(t.set_gen_warn_days, S.belgeUyariGun[0], S.belgeUyariGun[1]));
+    if (!(yil >= S.akrYil[0] && yil <= S.akrYil[1])) throw new Error(t.set_gen_err_range(t.set_gen_akr_years, S.akrYil[0], S.akrYil[1]));
+    if (!(agun >= S.akrUyariGun[0] && agun <= S.akrUyariGun[1])) throw new Error(t.set_gen_err_range(t.set_gen_akr_warn, S.akrUyariGun[0], S.akrUyariGun[1]));
     await Ayar.yaz('belgeMaxMb', mb);
     await Ayar.yaz('belgeUyariGun', gun);
+    await Ayar.yaz('akrYil', yil);
+    await Ayar.yaz('akrUyariGun', agun);
     req.flash('basarili', t.set_gen_saved);
   } catch (e) { req.flash('hata', e.message); }
   res.redirect('/settings/general');

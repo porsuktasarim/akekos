@@ -15,7 +15,7 @@ AyarSchema.statics.yaz = function (anahtar, deger) {
 };
 
 /** Varsayılanlar ve sınırlar (tek yerde) */
-AyarSchema.statics.VARSAYILAN = { belgeMaxMb: 10, belgeUyariGun: 60 };
-AyarSchema.statics.SINIR = { belgeMaxMb: [1, 50], belgeUyariGun: [1, 365] };
+AyarSchema.statics.VARSAYILAN = { belgeMaxMb: 10, belgeUyariGun: 60, akrYil: 3, akrUyariGun: 90 };
+AyarSchema.statics.SINIR = { belgeMaxMb: [1, 50], belgeUyariGun: [1, 365], akrYil: [1, 10], akrUyariGun: [1, 365] };
 
 module.exports = mongoose.model('Ayar', AyarSchema);

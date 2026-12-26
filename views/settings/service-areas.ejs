@@ -16,7 +16,7 @@
         <% liste.forEach(x => { %>
           <tr class="<%= x.aktif ? '' : 'text-muted' %>">
             <td class="fw-semibold"><%= x.ad %><% if (!x.aktif) { %> <span class="badge badge-pasif"><%= t.set_ut_passive %></span><% } %></td>
-            <td><%= x.duzeyler.length ? x.duzeyler.join(', ') : '—' %></td>
+            <td><%= x.duzeyler.length ? x.duzeyler.map(d => d.ad + (d.asgariUye !== null && d.asgariUye !== undefined ? ' (' + t.set_sa_min(d.asgariUye) + ')' : '')).join(', ') : '—' %><% if (x.duzeyDenetimi) { %> <span class="badge bg-info-subtle text-info"><%= t.set_sa_level_check_badge %></span><% } %></td>
             <td class="text-end text-nowrap">
               <a href="/settings/service-areas/<%= x._id %>/edit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-pen"></i></a>
               <form action="/settings/service-areas/<%= x._id %>/toggle" method="POST" class="d-inline"><button class="btn btn-sm btn-outline-secondary" title="<%= x.aktif ? t.set_ut_deactivate : t.set_ut_activate %>"><i class="fas <%= x.aktif ? 'fa-eye-slash' : 'fa-eye' %>"></i></button></form>

@@ -1,0 +1,47 @@
+<%- include('../partials/header', { title: baslik }) %>
+<%
+  const d = x => x ? new Date(x).toLocaleDateString('tr-TR', { timeZone: 'UTC' }) : '—';
+  const RENK = { aktif: 'success', yaklasiyor: 'warning', doldu: 'danger', askida: 'warning', iptal: 'danger', cekildi: 'secondary', kapali: 'secondary', pasif: 'secondary' };
+%>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4><i class="fas fa-medal me-2"></i><%= t.akr_track_title %></h4>
+  <div class="d-flex gap-2">
+    <a href="/data/accreditations/import" class="btn btn-outline-secondary btn-sm"><i class="fas fa-upload me-1"></i><%= t.data_import %></a>
+    <a href="/data/accreditations/export.xlsx" class="btn btn-outline-secondary btn-sm"><i class="fas fa-download me-1"></i><%= t.data_export %></a>
+    <a href="/teams" class="btn btn-outline-secondary btn-sm"><i class="fas fa-people-group me-1"></i><%= t.team_title %></a>
+  </div>
+</div>
+<%- include('../partials/alerts') %>
+<p class="text-muted small"><%= t.akr_track_hint(uyariGun) %></p>
+<form method="get" class="row g-2 mb-3 align-items-center">
+  <div class="col-auto"><select name="durum" class="form-select form-select-sm" onchange="this.form.submit()">
+    <option value="sorun" <%- filtre.durum === 'sorun' ? 'selected' : '' %>><%= t.akr_track_problems %></option>
+    <option value="aktif" <%- filtre.durum === 'aktif' ? 'selected' : '' %>><%= t.akr_state_aktif %></option>
+    <option value="hepsi" <%- filtre.durum === 'hepsi' ? 'selected' : '' %>><%= t.akr_track_all %></option>
+  </select></div>
+  <div class="col-auto"><select name="tur" class="form-select form-select-sm" onchange="this.form.submit()">
+    <option value=""><%= t.akr_track_all_targets %></option>
+    <option value="ekip" <%- filtre.tur === 'ekip' ? 'selected' : '' %>><%= t.akr_target_ekip %></option>
+    <option value="kisi" <%- filtre.tur === 'kisi' ? 'selected' : '' %>><%= t.akr_target_kisi %></option>
+  </select></div>
+  <div class="col-auto d-flex gap-1"><% ['doldu', 'askida', 'yaklasiyor'].forEach(k => { if (sayac[k]) { %><span class="badge bg-<%= RENK[k] %>"><%= t['akr_state_' + k] %>: <%= sayac[k] %></span><% } }) %>
+    <% if (altinda) { %><span class="badge bg-danger"><%= t.team_below_min %>: <%= altinda %></span><% } %></div>
+</form>
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+  <thead class="table-light"><tr><th><%= t.akr_col_target %></th><th><%= t.akr_col_area %></th><th><%= t.akr_col_status %></th><th><%= t.akr_col_valid %></th><th><%= t.akr_col_note %></th></tr></thead>
+  <tbody>
+  <% if (!satirlar.length) { %><tr><td colspan="5" class="text-muted text-center py-4"><%= t.akr_track_empty %></td></tr><% } %>
+  <% satirlar.forEach(s => { %>
+    <tr style="cursor:pointer" onclick="location.href='<%= s.url %>'">
+      <td><a href="<%= s.url %>" class="fw-semibold text-decoration-none"><%= s.ad %></a> <span class="badge bg-light text-muted border"><%= t['akr_target_' + s.a.hedef] %></span></td>
+      <td><%= s.a.hizmetAlani ? s.a.hizmetAlani.ad : '—' %><%= s.a.duzey ? ' · ' + s.a.duzey : '' %></td>
+      <td><span class="badge bg-<%= RENK[s.g.durum] %>"><%= t['akr_state_' + s.g.durum] %></span></td>
+      <td><%= d(s.a.bitis) %><% if (s.g.gun !== null && ['aktif', 'yaklasiyor', 'doldu'].includes(s.g.durum)) { %> <span class="small <%= s.g.gun < 0 ? 'text-danger' : 'text-muted' %>">(<%= s.g.gun < 0 ? t.pdoc_days_over(s.g.gun) : t.pdoc_days_left(s.g.gun) %>)</span><% } %></td>
+      <td class="small"><% if (s.o) { %><span class="<%= s.o.altinda ? 'text-danger fw-semibold' : 'text-muted' %>"><%= t.akr_members_of(s.o.uye, s.o.asgari) %></span><% } %></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>
+<%- include('../partials/footer') %>

@@ -29,14 +29,15 @@ function temizAd(orijinal) {
   return ad.slice(0, 150) || 'belge';
 }
 
-async function kaydet(personelId, file) {
+/** alt: _ozel altındaki klasör (personel | akreditasyon) */
+async function kaydet(kayitId, file, alt = 'personel') {
   const tip = tipBul(file.buffer);
   if (!tip) throw new Error('tür');
-  const dir = path.join(OZEL, 'personel', String(personelId));
+  const dir = path.join(OZEL, alt, String(kayitId));
   await fs.promises.mkdir(dir, { recursive: true });
   const name = crypto.randomBytes(16).toString('hex') + '.' + tip;
   await fs.promises.writeFile(path.join(dir, name), file.buffer);
-  return { ad: temizAd(file.originalname), yol: `_ozel/personel/${personelId}/${name}`, boyut: file.size || file.buffer.length, tip };
+  return { ad: temizAd(file.originalname), yol: `_ozel/${alt}/${kayitId}/${name}`, boyut: file.size || file.buffer.length, tip };
 }
 
 function yolBul(yol) {

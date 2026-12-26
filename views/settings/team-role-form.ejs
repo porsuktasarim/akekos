@@ -1,0 +1,20 @@
+<%- include('../partials/head') %>
+<%- include('../partials/sidebar') %>
+<div id="main">
+  <%- include('../partials/topbar') %>
+  <div class="content">
+    <%- include('../partials/alerts') %>
+    <div class="card p-4" style="max-width:560px">
+      <h5 class="mb-4"><%= baslik %></h5>
+      <form action="<%= x ? '/settings/team-roles/' + x._id + '?_method=PUT' : '/settings/team-roles' %>" method="POST">
+        <div class="row g-3">
+          <div class="col-md-8"><label class="form-label fw-semibold"><%= t.set_tr_col_name %> <span class="text-danger">*</span></label><input type="text" name="ad" class="form-control" required maxlength="80" value="<%= x ? x.ad : '' %>"></div>
+          <div class="col-md-4"><label class="form-label"><%= t.set_ut_f_order %></label><input type="number" name="sira" class="form-control" value="<%= x ? x.sira : 100 %>"></div>
+          <div class="col-12"><label class="form-label"><%= t.set_tr_f_max %></label><input type="number" name="enFazla" class="form-control" min="1" max="999" step="1" value="<%= x && x.enFazla ? x.enFazla : '' %>" style="max-width:160px"><div class="form-text"><%= t.set_tr_f_max_note %></div></div>
+        </div>
+        <div class="d-flex gap-2 mt-4"><button class="btn btn-primary"><i class="fas fa-save me-1"></i><%= t.save %></button><a href="/settings/team-roles" class="btn btn-outline-secondary"><%= t.cancel %></a></div>
+      </form>
+    </div>
+  </div>
+</div>
+<%- include('../partials/foot') %>
