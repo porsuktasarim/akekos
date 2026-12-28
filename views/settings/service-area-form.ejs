@@ -1,3 +1,4 @@
+<% const egList = typeof egitimler === 'undefined' ? [] : egitimler; %>
 <%- include('../partials/head') %>
 <%- include('../partials/sidebar') %>
 <div id="main">
@@ -11,6 +12,15 @@
           <div class="col-md-9"><label class="form-label fw-semibold"><%= t.set_sa_col_name %> <span class="text-danger">*</span></label><input type="text" name="ad" class="form-control" required value="<%= x ? x.ad : '' %>" placeholder="<%= t.set_sa_f_name_ph %>"></div>
           <div class="col-md-3"><label class="form-label"><%= t.set_ut_f_order %></label><input type="number" name="sira" class="form-control" value="<%= x ? x.sira : 100 %>"></div>
           <div class="col-12"><label class="form-label"><%= t.set_sa_f_levels %></label><input type="text" name="duzeyler" class="form-control" value="<%= x ? x.duzeyler.map(d => d.ad + (d.asgariUye !== null && d.asgariUye !== undefined ? ':' + d.asgariUye : '')).join(', ') : '' %>" placeholder="<%= t.set_sa_f_levels_ph %>"><small class="text-muted"><%= t.set_sa_f_levels_note %></small></div>
+          <div class="col-12" id="gerekliKutu">
+            <label class="form-label fw-semibold"><i class="fas fa-graduation-cap me-1"></i><%= t.set_sa_f_req %></label>
+            <div class="form-text mb-2"><%= t.set_sa_f_req_note %></div>
+            <% if (!egList.length) { %><div class="alert alert-info py-2 small mb-0"><%= t.set_sa_req_none %> <a href="/settings/training-types/new"><%= t.set_eg_new %></a></div><% } else { %>
+            <ul class="nav nav-tabs" id="gSekmeler"></ul>
+            <div class="border border-top-0 rounded-bottom p-3" id="gIcerik"></div>
+            <div class="form-text text-muted d-none" id="gBos"><%= t.set_sa_req_levels_first %></div><% } %>
+          </div>
+          <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="egitimDenetimi" id="ed" <%- x && x.egitimDenetimi ? 'checked' : '' %>><label class="form-check-label" for="ed"><%= t.set_sa_f_train_check %></label></div><div class="form-text"><%= t.set_sa_f_train_check_note %></div></div>
           <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="duzeyDenetimi" id="dd" <%- x && x.duzeyDenetimi ? 'checked' : '' %>><label class="form-check-label" for="dd"><%= t.set_sa_f_level_check %></label></div><div class="form-text"><%= t.set_sa_f_level_check_note %></div></div>
         </div>
         <div class="d-flex gap-2 mt-4"><button class="btn btn-primary"><i class="fas fa-save me-1"></i><%= t.save %></button><a href="/settings/service-areas" class="btn btn-outline-secondary"><%= t.cancel %></a></div>
@@ -18,4 +28,44 @@
     </div>
   </div>
 </div>
+<% if (egList.length) { %><script>
+(function () {
+  var EG = <%- JSON.stringify(egList.map(function (e) { return { id: String(e._id), ad: e.ad }; })) %>;
+  var ONCE = <%- JSON.stringify(x ? Object.fromEntries((x.duzeyler || []).map(function (d) { return [d.ad.toLocaleLowerCase('tr-TR'), (d.gerekliEgitimler || []).map(String)]; })) : {}) %>;
+  var girdi = document.querySelector('input[name="duzeyler"]'), sekme = document.getElementById('gSekmeler'), icerik = document.getElementById('gIcerik'), bos = document.getElementById('gBos');
+  var secili = {}, aktif = 0;   // ad(küçük harf) → { eğitimId: true }
+  Object.keys(ONCE).forEach(function (k) { secili[k] = {}; ONCE[k].forEach(function (id) { secili[k][id] = true; }); });
+  function adlar() {   // "hafif:20, orta:30" → ["hafif", "orta"] (yazım sırası; yinelenenler atlanır)
+    var gor = {}, out = [];
+    String(girdi.value || '').split(',').forEach(function (p) {
+      var i = p.lastIndexOf(':'), ad = (i >= 0 ? p.slice(0, i) : p).trim(); if (!ad) return;
+      var k = ad.toLocaleLowerCase('tr-TR'); if (gor[k]) return; gor[k] = 1; out.push({ ad: ad, k: k });
+    });
+    return out;
+  }
+  function yakala() {   // ekrandaki işaretleri hafızaya al (sekme yeniden çizilirken kaybolmasın)
+    icerik.querySelectorAll('[data-k]').forEach(function (c) { var k = c.getAttribute('data-k'); secili[k] = secili[k] || {}; if (c.checked) secili[k][c.value] = true; else delete secili[k][c.value]; });
+  }
+  function ciz() {
+    yakala();
+    var L = adlar(); if (aktif >= L.length) aktif = 0;
+    sekme.innerHTML = ''; icerik.innerHTML = ''; bos.classList.toggle('d-none', L.length > 0);
+    L.forEach(function (d, i) {
+      var li = document.createElement('li'); li.className = 'nav-item';
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'nav-link' + (i === aktif ? ' active' : ''); b.textContent = d.ad;
+      b.addEventListener('click', function () { yakala(); aktif = i; ciz(); }); li.appendChild(b); sekme.appendChild(li);
+      var pane = document.createElement('div'); pane.style.display = i === aktif ? '' : 'none';
+      EG.forEach(function (e) {
+        var w = document.createElement('div'); w.className = 'form-check';
+        var c = document.createElement('input'); c.type = 'checkbox'; c.className = 'form-check-input'; c.name = 'gerekli_' + i; c.value = e.id; c.id = 'g' + i + '_' + e.id; c.setAttribute('data-k', d.k);
+        c.checked = !!(secili[d.k] && secili[d.k][e.id]);
+        var l = document.createElement('label'); l.className = 'form-check-label'; l.htmlFor = c.id; l.textContent = e.ad;
+        w.appendChild(c); w.appendChild(l); pane.appendChild(w);
+      });
+      icerik.appendChild(pane);
+    });
+  }
+  girdi.addEventListener('input', ciz); ciz();
+})();
+</script><% } %>
 <%- include('../partials/foot') %>

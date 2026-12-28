@@ -17,6 +17,9 @@ const Organization = require('../models/Organization');
 const Personel = require('../models/Personel');
 const BelgeTuru = require('../models/BelgeTuru');
 const PersonelBelge = require('../models/PersonelBelge');
+const EgitimTuru = require('../models/EgitimTuru');
+const PersonelEgitim = require('../models/PersonelEgitim');
+const Eg = require('../utils/egitim');
 const Ayar = require('../models/Ayar');
 const B = require('../utils/belge');
 
@@ -84,7 +87,12 @@ router.get('/documents', async (req, res) => {
       BelgeTuru.find({ aktif: true }).sort({ sira: 1, ad: 1 }).lean(),
       Organization.find({ kademe: { $in: ['ake', 'alt_birim'] }, aktif: true }).select('ad').sort('ad').lean(),
     ]);
-    const belgeler = await PersonelBelge.find({ personel: { $in: kisiler.map(k => k._id) }, aktif: true }).lean();
+    const [belgeler0, egTurler, egKayit] = await Promise.all([
+      PersonelBelge.find({ personel: { $in: kisiler.map(k => k._id) }, aktif: true }).lean(),
+      EgitimTuru.find({ belgeTuru: { $ne: null } }).lean(),
+      PersonelEgitim.find({ personel: { $in: kisiler.map(k => k._id) }, aktif: true }).lean(),
+    ]);
+    const belgeler = [...belgeler0, ...Eg.belgeKayitlari(egKayit, new Map(egTurler.map(x => [String(x._id), x])))];   // eğitim kayıtları ilgili belgenin karşılığı sayılır
     const grup = new Map();
     belgeler.forEach(b => { const k = String(b.personel); if (!grup.has(k)) grup.set(k, []); grup.get(k).push(b); });
     const satirlar = [];

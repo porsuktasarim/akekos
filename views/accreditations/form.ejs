@@ -28,6 +28,17 @@
         <% if (a) { %><input type="text" class="form-control" disabled value="<%= a.duzey || '—' %>">
         <% } else { %><select name="duzey" id="duzey" class="form-select"></select><% } %>
       </div>
+      <% if (typeof egitimPaneli !== 'undefined' && egitimPaneli) { %>
+      <div class="col-12" id="egPanel" style="display:none">
+        <div class="border rounded p-3 bg-light">
+          <div class="fw-semibold mb-1"><i class="fas fa-graduation-cap me-1"></i><%= t.eg_akr_panel %></div>
+          <ul class="list-unstyled mb-1" id="egListe"></ul>
+          <div class="small text-muted" id="egBos"><%= t.eg_akr_panel_none %></div>
+          <div class="small text-danger" id="egEngel" style="display:none"><%= t.eg_akr_panel_block %></div>
+          <div class="small text-muted"><%= t.eg_akr_panel_hint %> <a href="/personnel/<%= h.p._id %>#egitimler"><%= t.eg_card_title %></a></div>
+        </div>
+      </div>
+      <% } %>
       <div class="col-md-4"><label class="form-label"><%= t.akr_f_no %></label><input type="text" name="belgeNo" class="form-control" maxlength="80" value="<%= v('belgeNo', a ? a.belgeNo : '') %>"></div>
       <div class="col-md-4"><label class="form-label fw-semibold"><%= t.akr_f_start %> <span class="text-danger">*</span></label><input type="date" name="baslangic" id="bas" class="form-control" required value="<%= v('baslangic', a ? dt(a.baslangic) : '') %>"></div>
       <div class="col-md-4"><label class="form-label fw-semibold"><%= t.akr_f_end %> <span class="text-danger">*</span></label><input type="date" name="bitis" id="bit" class="form-control" required value="<%= v('bitis', a ? dt(a.bitis) : '') %>"><div class="mt-1 d-flex gap-1"><button type="button" class="btn btn-sm btn-outline-secondary py-0" data-yil="<%= yil %>"><%= t.akr_f_plus(yil) %></button><% if (yilUzatma !== yil) { %><button type="button" class="btn btn-sm btn-outline-secondary py-0" data-yil="<%= yilUzatma %>"><%= t.akr_f_plus(yilUzatma) %></button><% } %></div><div class="form-text"><%= t.akr_f_end_hint(yil, yilUzatma) %></div></div>
@@ -74,6 +85,28 @@
     liste.forEach(function (x) { var o = document.createElement('option'); o.value = x; o.textContent = x; if (x === secili) o.selected = true; duzey.appendChild(o); });
   }
   if (alan) { alan.addEventListener('change', function () { secili = ''; duzeyDoldur(); }); duzeyDoldur(); }
+  <% if (typeof egitimPaneli !== 'undefined' && egitimPaneli) { %>
+  var EP = <%- JSON.stringify(egitimPaneli) %>, SABIT = <%- JSON.stringify(a ? { alan: String(a.hizmetAlani._id), duzey: a.duzey || '' } : null) %>;
+  var DURUM = <%- JSON.stringify({ tamam: t.pdoc_status_tamam, yaklasiyor: t.pdoc_status_yaklasiyor, bekliyor: t.pdoc_status_bekliyor, eksik: t.pdoc_status_eksik, gecmis: t.pdoc_status_gecmis }) %>;
+  var RENK = { tamam: 'success', yaklasiyor: 'warning', bekliyor: 'warning', eksik: 'danger', gecmis: 'danger' };
+  function egPanel() {
+    var a = SABIT ? SABIT.alan : (alan && alan.value), d = SABIT ? SABIT.duzey : (duzey && duzey.value);
+    var kutu = document.getElementById('egPanel'), ul = document.getElementById('egListe');
+    var liste = a && EP.harita[a] && EP.harita[a][d] ? EP.harita[a][d] : [];
+    ul.innerHTML = '';
+    liste.forEach(function (x) {
+      var li = document.createElement('li'), b = document.createElement('span');
+      b.className = 'badge bg-' + RENK[x.durum] + ' me-2'; b.textContent = DURUM[x.durum] || x.durum;
+      li.appendChild(b); li.appendChild(document.createTextNode(x.ad)); ul.appendChild(li);
+    });
+    document.getElementById('egBos').style.display = liste.length ? 'none' : '';
+    document.getElementById('egEngel').style.display = liste.length && EP.engel[a] && liste.some(function (x) { return ['eksik', 'gecmis'].indexOf(x.durum) >= 0; }) ? '' : 'none';
+    kutu.style.display = a ? '' : 'none';
+  }
+  if (alan) { alan.addEventListener('change', egPanel); }
+  if (duzey) { duzey.addEventListener('change', egPanel); }
+  <% } %>
+  if (typeof egPanel === 'function') egPanel();
   // "+N yıl" düğmeleri: yalnız tıklanınca başlangıca yıl ekleyip bitişi doldurur (bitiş elle de yazılır)
   document.querySelectorAll('[data-yil]').forEach(function (b) {
     b.addEventListener('click', function () {

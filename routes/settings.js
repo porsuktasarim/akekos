@@ -4,6 +4,9 @@ const BirimTuru = require('../models/BirimTuru');
 const Org = require('../models/Organization');
 const BelgeTuru = require('../models/BelgeTuru');
 const HizmetAlani = require('../models/HizmetAlani');
+const EgitimTuru = require('../models/EgitimTuru');
+const PersonelEgitim = require('../models/PersonelEgitim');
+const mongoose = require('mongoose');
 const EkipGorevi = require('../models/EkipGorevi');
 const EkipUyelik = require('../models/EkipUyelik');
 const Ayar = require('../models/Ayar');
@@ -138,6 +141,60 @@ router.post('/doc-types/:id/toggle', async (req, res) => {
   res.redirect('/settings/doc-types');
 });
 
+// ─── Eğitim türleri ───────────────────────────────────────────────────────────
+async function egitimAlanlari(body, t, mevcutId) {
+  const ad = String(body.ad || '').trim();
+  if (!ad) throw new Error(t.set_eg_err_name);
+  if (await EgitimTuru.exists({ ad, ...(mevcutId ? { _id: { $ne: mevcutId } } : {}) })) throw new Error(t.set_eg_err_dup);
+  let belgeTuru = null;
+  if (body.belgeTuru) {
+    if (!mongoose.isValidObjectId(body.belgeTuru) || !(await BelgeTuru.exists({ _id: body.belgeTuru }))) throw new Error(t.set_eg_err_doc);
+    belgeTuru = body.belgeTuru;
+  }
+  let gecerlilikYil = null;
+  if (String(body.gecerlilikYil || '').trim() !== '') { gecerlilikYil = Number(body.gecerlilikYil); if (!Number.isInteger(gecerlilikYil) || gecerlilikYil < 1 || gecerlilikYil > 20) throw new Error(t.set_eg_err_year); }
+  return { ad, aciklama: String(body.aciklama || '').trim().slice(0, 500), belgeTuru, zorunlu: isaret(body.zorunlu), sureli: isaret(body.sureli), gecerlilikYil, sira: Number(body.sira) || 100 };
+}
+router.get('/training-types', async (req, res) => {
+  const [liste, sayilar, kullanim] = await Promise.all([
+    EgitimTuru.find().populate('belgeTuru', 'ad').sort({ sira: 1, ad: 1 }).lean(),
+    PersonelEgitim.aggregate([{ $match: { aktif: true } }, { $group: { _id: '$tur', n: { $addToSet: '$personel' } } }]),
+    HizmetAlani.find({ aktif: true }).select('ad duzeyler').lean(),
+  ]);
+  const kisi = new Map(sayilar.map(x => [String(x._id), x.n.length]));
+  liste.forEach(x => {
+    x.kisi = kisi.get(String(x._id)) || 0;
+    x.gerekliDuzeyler = [];
+    kullanim.forEach(a => (a.duzeyler || []).forEach(d => { if ((d.gerekliEgitimler || []).some(id => String(id) === String(x._id))) x.gerekliDuzeyler.push(d.ad ? `${a.ad} · ${d.ad}` : a.ad); }));
+  });
+  res.render('settings/training-types', { baslik: res.locals.t.set_eg_title, liste });
+});
+router.get('/training-types/new', async (req, res) => res.render('settings/training-type-form', { baslik: res.locals.t.set_eg_new, x: null, belgeler: await BelgeTuru.find({ aktif: true }).sort({ sira: 1, ad: 1 }).lean() }));
+router.post('/training-types', async (req, res) => {
+  const t = res.locals.t;
+  try { await EgitimTuru.create(await egitimAlanlari(req.body, t)); req.flash('basarili', t.set_eg_saved); res.redirect('/settings/training-types'); }
+  catch (e) { req.flash('hata', e.message); res.redirect('/settings/training-types/new'); }
+});
+router.get('/training-types/:id/edit', async (req, res) => {
+  const x = mongoose.isValidObjectId(req.params.id) ? await EgitimTuru.findById(req.params.id).lean() : null;
+  if (!x) return res.redirect('/settings/training-types');
+  res.render('settings/training-type-form', { baslik: res.locals.t.set_eg_edit, x, belgeler: await BelgeTuru.find({ $or: [{ aktif: true }, { _id: x.belgeTuru }] }).sort({ sira: 1, ad: 1 }).lean() });
+});
+router.put('/training-types/:id', async (req, res) => {
+  const t = res.locals.t;
+  try {
+    const x = await EgitimTuru.findById(req.params.id);
+    if (!x) return res.redirect('/settings/training-types');
+    Object.assign(x, await egitimAlanlari(req.body, t, x._id));
+    await x.save(); req.flash('basarili', t.set_eg_saved); res.redirect('/settings/training-types');
+  } catch (e) { req.flash('hata', e.message); res.redirect('/settings/training-types/' + req.params.id + '/edit'); }
+});
+router.post('/training-types/:id/toggle', async (req, res) => {
+  const x = mongoose.isValidObjectId(req.params.id) ? await EgitimTuru.findById(req.params.id) : null;
+  if (x) { x.aktif = !x.aktif; await x.save(); req.flash('basarili', res.locals.t.set_toggled(x.ad, x.aktif)); }
+  res.redirect('/settings/training-types');
+});
+
 // ─── Hizmet alanları (akreditasyon) ───────────────────────────────────────────
 /** "hafif:20, orta:30, ağır:40" → [{ ad, asgariUye }] (düşükten yükseğe; ":sayı" isteğe bağlı) */
 function duzeyListesi(metin, t) {
@@ -161,14 +218,21 @@ router.get('/service-areas', async (req, res) => {
   const liste = await HizmetAlani.find().sort({ sira: 1, ad: 1 }).lean();
   res.render('settings/service-areas', { baslik: res.locals.t.set_sa_title, liste });
 });
-router.get('/service-areas/new', (req, res) => res.render('settings/service-area-form', { baslik: res.locals.t.set_sa_new, x: null }));
+/** Formdaki gerekli_<i>[] alanlarını düzeylere işler (i = düzeyin yazım sırası) */
+async function gerekliEgitimleriIsle(duzeyler, body) {
+  const gecerli = new Set((await EgitimTuru.find({ aktif: true }).select('_id').lean()).map(x => String(x._id)));
+  duzeyler.forEach((d, i) => { d.gerekliEgitimler = [...new Set([].concat(body['gerekli_' + i] || []).map(String))].filter(id => gecerli.has(id)); });
+  return duzeyler;
+}
+const alanFormVeri = async () => ({ egitimler: await EgitimTuru.find({ aktif: true }).sort({ sira: 1, ad: 1 }).select('ad').lean() });
+router.get('/service-areas/new', async (req, res) => res.render('settings/service-area-form', { baslik: res.locals.t.set_sa_new, x: null, ...(await alanFormVeri()) }));
 router.post('/service-areas', async (req, res) => {
   const t = res.locals.t;
   try {
     const ad = String(req.body.ad || '').trim();
     if (!ad) throw new Error(t.set_sa_err_name);
     if (await HizmetAlani.exists({ ad })) throw new Error(t.set_sa_err_dup);
-    await HizmetAlani.create({ ad, duzeyler: duzeyListesi(req.body.duzeyler, t), duzeyDenetimi: isaret(req.body.duzeyDenetimi), sira: Number(req.body.sira) || 100 });
+    await HizmetAlani.create({ ad, duzeyler: await gerekliEgitimleriIsle(duzeyListesi(req.body.duzeyler, t), req.body), duzeyDenetimi: isaret(req.body.duzeyDenetimi), egitimDenetimi: isaret(req.body.egitimDenetimi), sira: Number(req.body.sira) || 100 });
     req.flash('basarili', t.set_sa_saved);
     res.redirect('/settings/service-areas');
   } catch (e) { req.flash('hata', e.message); res.redirect('/settings/service-areas/new'); }
@@ -176,7 +240,7 @@ router.post('/service-areas', async (req, res) => {
 router.get('/service-areas/:id/edit', async (req, res) => {
   const x = await HizmetAlani.findById(req.params.id).lean();
   if (!x) return res.redirect('/settings/service-areas');
-  res.render('settings/service-area-form', { baslik: res.locals.t.set_sa_edit, x });
+  res.render('settings/service-area-form', { baslik: res.locals.t.set_sa_edit, x, ...(await alanFormVeri()) });
 });
 router.put('/service-areas/:id', async (req, res) => {
   const t = res.locals.t;
@@ -186,7 +250,7 @@ router.put('/service-areas/:id', async (req, res) => {
     const ad = String(req.body.ad || '').trim();
     if (!ad) throw new Error(t.set_sa_err_name);
     if (await HizmetAlani.exists({ ad, _id: { $ne: x._id } })) throw new Error(t.set_sa_err_dup);
-    Object.assign(x, { ad, duzeyler: duzeyListesi(req.body.duzeyler, t), duzeyDenetimi: isaret(req.body.duzeyDenetimi), sira: Number(req.body.sira) || 100 });
+    Object.assign(x, { ad, duzeyler: await gerekliEgitimleriIsle(duzeyListesi(req.body.duzeyler, t), req.body), duzeyDenetimi: isaret(req.body.duzeyDenetimi), egitimDenetimi: isaret(req.body.egitimDenetimi), sira: Number(req.body.sira) || 100 });
     await x.save();
     req.flash('basarili', t.set_sa_saved);
     res.redirect('/settings/service-areas');

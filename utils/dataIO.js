@@ -22,6 +22,8 @@ const SarfHareketi = require('../models/SarfHareketi');
 const Aksesuar     = require('../models/Aksesuar');
 const Personel     = require('../models/Personel');
 const PersonelBelge = require('../models/PersonelBelge');
+const EgitimTuru   = require('../models/EgitimTuru');
+const PersonelEgitim = require('../models/PersonelEgitim');
 const BelgeTuru    = require('../models/BelgeTuru');
 const KkdKalemi    = require('../models/KkdKalemi');
 const KkdZimmet    = require('../models/KkdZimmet');
@@ -145,6 +147,12 @@ STRUCTURE.personnel_docs = { sheet: 'personel_belgeleri', listUrl: '/personnel/d
   ['dosya', 'X', 'text'], ['birim', 'X', 'text'],
 ] };
 
+STRUCTURE.personnel_training = { sheet: 'personel_egitimleri', listUrl: '/trainings', fields: [
+  ['tc', 'C', 'text'], ['ad', 'C', 'text'], ['soyad', 'C', 'text'], ['dogumTarihi', 'N', 'date'],
+  ['egitimTuru', 'Y', 'text'], ['tarih', 'Y', 'date'], ['gecerlilik', 'N', 'date'], ['veren', 'N', 'text'], ['saat', 'N', 'text'], ['belgeNo', 'N', 'text'],
+  ['not', 'N', 'text'], ['aktif', 'N', 'bool', BOOL_OPTS], ['dosya', 'X', 'text'], ['birim', 'X', 'text'],
+] };
+
 STRUCTURE.personnel_kkd = { sheet: 'personel_kkd', listUrl: '/personnel', fields: [
   ['tc', 'C', 'text'], ['ad', 'C', 'text'], ['soyad', 'C', 'text'], ['dogumTarihi', 'N', 'date'],
   ['kalem', 'Y', 'text'], ['beden', 'C', 'text'], ['marka', 'N', 'text'], ['model', 'N', 'text'], ['renk', 'N', 'text'], ['adet', 'N', 'int'], ['teslimTarihi', 'N', 'date'], ['iadeTarihi', 'N', 'date'],
@@ -181,7 +189,7 @@ for (const [id, st] of Object.entries(STRUCTURE)) {
   };
 }
 
-const ORDER = ['organization', 'categories', 'types', 'locations', 'equipment', 'maintenance', 'consumables', 'accessories', 'personnel', 'personnel_docs', 'personnel_kkd', 'accreditations', 'team_members', 'team_mentors'];
+const ORDER = ['organization', 'categories', 'types', 'locations', 'equipment', 'maintenance', 'consumables', 'accessories', 'personnel', 'personnel_docs', 'personnel_training', 'personnel_kkd', 'accreditations', 'team_members', 'team_mentors'];
 const REQ_LABEL = t.data_req_label;
 
 function optionsOf(f) {
@@ -1010,6 +1018,31 @@ async function processPersonnelDocs(vals, ctx, commit) {
   return { action, label };
 }
 
+async function processPersonnelTraining(vals, ctx, commit) {
+  const kisi = await importKisi(vals);
+  if (!has(vals, 'egitimTuru')) throw new Error(t.data_err.required_new('egitimTuru'));
+  if (!has(vals, 'tarih')) throw new Error(t.data_err.required_new('tarih'));
+  const tur = await EgitimTuru.findOne({ ad: nameRe(vals.egitimTuru) });
+  if (!tur) throw new Error(t.data_err.egitim_type_none(vals.egitimTuru));
+  let saat;
+  if (has(vals, 'saat')) { saat = Number(String(vals.saat).replace(',', '.')); if (!(saat >= 0 && saat <= 9999)) throw new Error(t.eg_err_hours); }
+  const doc = await PersonelEgitim.findOne({ personel: kisi._id, tur: tur._id, tarih: vals.tarih });
+  const action = doc ? 'update' : 'create';
+  const label = `${kisi.ad} ${kisi.soyad} — ${tur.ad}`;
+  const g = vals.gecerlilik === CLEAR ? null : (has(vals, 'gecerlilik') ? vals.gecerlilik : (doc ? doc.gecerlilik : null));
+  if (g && g < vals.tarih) throw new Error(t.pdoc_err_order);
+  if (tur.sureli && !g) throw new Error(t.eg_err_valid_req(tur.ad));
+  if (!commit) return { action, label };
+
+  const e = doc || new PersonelEgitim({ personel: kisi._id, tur: tur._id, tarih: vals.tarih });
+  if (vals.gecerlilik === CLEAR) e.gecerlilik = null; else if (vals.gecerlilik) e.gecerlilik = vals.gecerlilik;
+  for (const k of ['veren', 'belgeNo', 'not']) if (vals[k] !== undefined) e.set(k, val(vals, k));
+  if (saat !== undefined) e.saat = saat;
+  if (typeof vals.aktif === 'boolean') e.aktif = vals.aktif;
+  await e.save();
+  return { action, label };
+}
+
 async function processPersonnelKkd(vals, ctx, commit) {
   const kisi = await importKisi(vals);
   if (!has(vals, 'kalem')) throw new Error(t.data_err.required_new('kalem'));
@@ -1156,7 +1189,7 @@ async function processTeamMentors(vals, ctx, commit) {
   return { action: 'create', label };
 }
 
-const PROCESSORS = { organization: processOrganization, categories: processCategory, types: processType, locations: processLocation, equipment: processEquipment, maintenance: processMaintenance, consumables: processConsumable, accessories: processAccessory, personnel: processPersonnel, personnel_docs: processPersonnelDocs, personnel_kkd: processPersonnelKkd, accreditations: processAccreditations, team_members: processTeamMembers, team_mentors: processTeamMentors };
+const PROCESSORS = { organization: processOrganization, categories: processCategory, types: processType, locations: processLocation, equipment: processEquipment, maintenance: processMaintenance, consumables: processConsumable, accessories: processAccessory, personnel: processPersonnel, personnel_docs: processPersonnelDocs, personnel_training: processPersonnelTraining, personnel_kkd: processPersonnelKkd, accreditations: processAccreditations, team_members: processTeamMembers, team_mentors: processTeamMentors };
 
 /**
  * parsed: readFile çıktısı. commit=false önizleme yapar, veritabanına yazmaz.
@@ -1317,6 +1350,23 @@ async function loadRows(id) {
         const o = k.orgId ? om.get(String(k.orgId)) : null, tr = tm.get(String(b.tur));
         return { ad: k.ad, soyad: k.soyad, dogumTarihi: fmtDate(k.dogumTarihi), belgeTuru: tr ? tr.ad : '', baslik: b.baslik || '', belgeNo: b.belgeNo || '',
           verilisTarihi: fmtDate(b.verilisTarihi), gecerlilik: fmtDate(b.gecerlilik), uygunluk: b.uygunluk || '', not: b.not || '', aktif: boolOut(b.aktif !== false),
+          dosya: (b.dosyalar || []).some(f => f.aktif !== false) ? t.data_bool_yes : t.data_bool_no, birim: o ? (o.slug || o.ad) : '' };
+      });
+  }
+  if (id === 'personnel_training') {
+    const [list, kisiler, turler, orglar] = await Promise.all([
+      PersonelEgitim.find().lean(),
+      Personel.find().select('ad soyad dogumTarihi orgId').lean(),
+      EgitimTuru.find().select('ad').lean(),
+      Organization.find().select('slug ad').lean(),
+    ]);
+    const km = new Map(kisiler.map(k => [String(k._id), k])), tm = new Map(turler.map(x => [String(x._id), x])), om = new Map(orglar.map(o => [String(o._id), o]));
+    return list.map(b => ({ b, k: km.get(String(b.personel)) })).filter(x => x.k)
+      .sort((a, c) => `${a.k.ad} ${a.k.soyad}`.localeCompare(`${c.k.ad} ${c.k.soyad}`, 'tr'))
+      .map(({ b, k }) => {
+        const o = k.orgId ? om.get(String(k.orgId)) : null, tr = tm.get(String(b.tur));
+        return { ad: k.ad, soyad: k.soyad, dogumTarihi: fmtDate(k.dogumTarihi), egitimTuru: tr ? tr.ad : '', tarih: fmtDate(b.tarih), gecerlilik: fmtDate(b.gecerlilik),
+          veren: b.veren || '', saat: b.saat === null || b.saat === undefined ? '' : b.saat, belgeNo: b.belgeNo || '', not: b.not || '', aktif: boolOut(b.aktif !== false),
           dosya: (b.dosyalar || []).some(f => f.aktif !== false) ? t.data_bool_yes : t.data_bool_no, birim: o ? (o.slug || o.ad) : '' };
       });
   }

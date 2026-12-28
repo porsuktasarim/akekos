@@ -72,10 +72,10 @@
             <td>
               <% s.kayitlar.forEach(k => { const b = k.b; %>
                 <div class="mb-1">
-                  <a href="/personnel/<%= p._id %>/docs/<%= b._id %>/edit" class="text-decoration-none"><%= [b.baslik, b.belgeNo].filter(Boolean).join(' · ') || t.edit %></a>
+                  <a href="/personnel/<%= p._id %>/<%= b._egitim ? 'egitim' : 'docs' %>/<%= b._id %>/edit" class="text-decoration-none"><%= [b.baslik, b.belgeNo].filter(Boolean).join(' · ') || t.edit %></a><% if (b._egitim) { %> <span class="badge bg-light text-muted border"><%= t.eg_badge_training %></span><% } %>
                   <% if (b.gecerlilik) { %><span class="small <%= k.sure.durum === 'gecmis' ? 'text-danger' : (k.sure.durum === 'yaklasiyor' ? 'text-warning' : 'text-muted') %>">· <%= d(b.gecerlilik) %> (<%= k.sure.gun < 0 ? t.pdoc_days_over(k.sure.gun) : t.pdoc_days_left(k.sure.gun) %>)</span><% } else if (b.verilisTarihi || b.baslik || b.belgeNo) { %><span class="small text-muted">· <%= t.pdoc_perpetual %></span><% } %>
                   <% if (b.uygunluk) { %><span class="badge bg-<%= b.uygunluk === 'uygun' ? 'success' : 'danger' %>-subtle text-<%= b.uygunluk === 'uygun' ? 'success' : 'danger' %>"><%= t['pdoc_fit_' + b.uygunluk] %></span><% } %>
-                  <% (b.dosyalar || []).filter(f => f.aktif !== false).forEach(f => { %><a href="/personnel/<%= p._id %>/docs/<%= b._id %>/files/<%= f._id %>" target="_blank" rel="noopener" class="ms-2 small" title="<%= f.ad %>"><i class="fas <%= f.tip === 'pdf' ? 'fa-file-pdf text-danger' : 'fa-file-image text-primary' %>"></i></a><% }) %>
+                  <% (b.dosyalar || []).filter(f => f.aktif !== false).forEach(f => { %><a href="/personnel/<%= p._id %>/<%= b._egitim ? 'egitim' : 'docs' %>/<%= b._id %>/files/<%= f._id %>" target="_blank" rel="noopener" class="ms-2 small" title="<%= f.ad %>"><i class="fas <%= f.tip === 'pdf' ? 'fa-file-pdf text-danger' : 'fa-file-image text-primary' %>"></i></a><% }) %>
                 </div>
               <% }) %>
             </td>
@@ -84,6 +84,41 @@
         <% }) %>
         </tbody>
       </table></div>
+      <% } %>
+    </div>
+  </div>
+  <div class="col-12" id="egitimler">
+    <div class="card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <h6 class="mb-0"><i class="fas fa-graduation-cap me-1"></i><%= t.eg_card_title %></h6>
+        <div class="d-flex gap-2 align-items-center"><a href="/trainings" class="small text-decoration-none"><%= t.nav_trainings %></a>
+        <% if (typeof yeter === 'undefined' || yeter(duzey, 'duzenle')) { %><a href="/personnel/<%= p._id %>/egitim/new" class="btn btn-sm btn-outline-primary"><i class="fas fa-plus me-1"></i><%= t.eg_card_add %></a><% } %></div>
+      </div>
+      <% const egitimSat = typeof egitimSatirlari === 'undefined' ? [] : egitimSatirlari; %>
+      <% if (!egitimSat.length) { %><div class="text-muted"><%= t.eg_card_empty %></div>
+      <% } else { %>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0"><tbody>
+      <% egitimSat.forEach(s => { %>
+        <tr>
+          <td style="width:30%"><span class="fw-semibold"><%= s.tur.ad %></span><% if (s.zorunlu) { %> <span class="badge bg-light text-muted border"><%= t.pdoc_required_badge %></span><% } %>
+            <% if (s.akr.length) { %><div class="small text-muted"><%= s.akr.join(', ') %></div><% } %>
+            <% if (s.tur.belgeTuru) { %><div class="small text-muted"><i class="fas fa-link me-1"></i><%= s.tur.belgeTuru.ad %></div><% } %></td>
+          <td style="width:16%"><span class="badge bg-<%= RENK[s.durum] %>"><%= t['pdoc_status_' + s.durum] %></span></td>
+          <td>
+            <% s.kayitlar.forEach(k => { const b = k.b; %>
+              <div class="mb-1">
+                <a href="/personnel/<%= p._id %>/egitim/<%= b._id %>/edit" class="text-decoration-none"><%= d(b.tarih) %></a>
+                <% if (b.gecerlilik) { %><span class="small <%= k.sure.durum === 'gecmis' ? 'text-danger' : (k.sure.durum === 'yaklasiyor' ? 'text-warning' : 'text-muted') %>">· <%= d(b.gecerlilik) %> (<%= k.sure.gun < 0 ? t.pdoc_days_over(k.sure.gun) : t.pdoc_days_left(k.sure.gun) %>)</span><% } else { %><span class="small text-muted">· <%= t.pdoc_perpetual %></span><% } %>
+                <% if (b.veren) { %><span class="small text-muted">· <%= b.veren %></span><% } %>
+                <% (b.dosyalar || []).filter(f => f.aktif !== false).forEach(f => { %><a href="/personnel/<%= p._id %>/egitim/<%= b._id %>/files/<%= f._id %>" target="_blank" rel="noopener" class="ms-2 small" title="<%= f.ad %>"><i class="fas <%= f.tip === 'pdf' ? 'fa-file-pdf text-danger' : 'fa-file-image text-primary' %>"></i></a><% }) %>
+              </div>
+            <% }) %>
+            <% if (!s.kayitlar.length) { %><span class="small text-muted"><%= t.eg_card_no_record %></span><% } %>
+          </td>
+          <td class="text-end text-nowrap" style="width:1%"><% if (typeof yeter === 'undefined' || yeter(duzey, 'duzenle')) { %><a href="/personnel/<%= p._id %>/egitim/new?tur=<%= s.tur._id %>" class="btn btn-sm btn-outline-secondary"><i class="fas fa-plus me-1"></i><%= t.eg_card_add_this %></a><% } %></td>
+        </tr>
+      <% }) %>
+      </tbody></table></div>
       <% } %>
     </div>
   </div>

@@ -1,0 +1,84 @@
+<%
+  const h = (typeof ham !== 'undefined' && ham) || {};
+  const v = (k, d) => (h[k] !== undefined ? h[k] : (e && e[k] !== undefined && e[k] !== null ? e[k] : d));
+  const gg = x => (x ? new Date(x).toLocaleDateString('tr-TR', { timeZone: 'UTC' }) : '');
+  const tarihDeger = k => (h[k] !== undefined ? h[k] : gg(e && e[k]));
+  const turId = String(secili || '');
+  const aktifDosya = e ? (e.dosyalar || []).filter(f => f.aktif !== false) : [];
+  const turBilgi = {}; turler.forEach(x => { turBilgi[String(x._id)] = { belge: x.belgeTuru ? x.belgeTuru.ad : '', yil: x.gecerlilikYil || 0, sureli: !!x.sureli }; });
+%>
+<%- include('../partials/header', { title: baslik }) %>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4><i class="fas fa-graduation-cap me-2"></i><%= baslik %> <span class="text-muted fs-6">— <%= p.ad %> <%= p.soyad %></span></h4>
+  <a href="/personnel/<%= p._id %>#egitimler" class="btn btn-outline-secondary btn-sm"><%= t.back %></a>
+</div>
+<%- include('../partials/alerts') %>
+<div class="card p-4" style="max-width:760px">
+  <form action="<%= e ? '/personnel/' + p._id + '/egitim/' + e._id + '?_method=PUT' : '/personnel/' + p._id + '/egitim' %>" method="POST" enctype="multipart/form-data">
+    <div class="row g-3">
+      <div class="col-md-8">
+        <label class="form-label fw-semibold"><%= t.eg_f_type %> <span class="text-danger">*</span></label>
+        <select name="tur" id="tur" class="form-select" required <%= e ? 'disabled' : '' %>>
+          <option value="">—</option>
+          <% turler.forEach(x => { %><option value="<%= x._id %>" <%- String(x._id) === turId ? 'selected' : '' %>><%= x.ad %><%= x.aktif === false ? ' (' + t.set_ut_passive + ')' : '' %></option><% }) %>
+        </select>
+        <% if (!turler.length) { %><div class="form-text text-danger"><%= t.eg_no_types %></div><% } %>
+        <div class="form-text" id="belgeNot" style="display:none"><i class="fas fa-link me-1"></i><span></span></div>
+      </div>
+      <div class="col-md-4"><label class="form-label"><%= t.pdoc_f_no %></label><input type="text" name="belgeNo" class="form-control" maxlength="80" value="<%= v('belgeNo', '') %>"></div>
+      <div class="col-md-4"><label class="form-label fw-semibold"><%= t.eg_f_date %> <span class="text-danger">*</span></label><input type="text" name="tarih" id="tarih" class="form-control" required placeholder="GG.AA.YYYY" value="<%= tarihDeger('tarih') %>"></div>
+      <div class="col-md-4">
+        <label class="form-label"><%= t.pdoc_f_valid %></label>
+        <input type="text" name="gecerlilik" id="gecerlilik" class="form-control" placeholder="GG.AA.YYYY" value="<%= tarihDeger('gecerlilik') %>">
+        <div class="mt-1"><button type="button" class="btn btn-sm btn-outline-secondary py-0" id="yilBtn" style="display:none"></button></div>
+        <div class="form-text"><%= t.pdoc_f_valid_note %></div>
+      </div>
+      <div class="col-md-4"><label class="form-label"><%= t.eg_f_hours %></label><input type="text" name="saat" inputmode="decimal" class="form-control" maxlength="6" value="<%= v('saat', '') %>"></div>
+      <div class="col-12"><label class="form-label"><%= t.eg_f_issuer %></label><input type="text" name="veren" class="form-control" maxlength="150" value="<%= v('veren', '') %>"></div>
+      <div class="col-12"><label class="form-label"><%= t.pdoc_f_note %></label><textarea name="not" rows="2" class="form-control" maxlength="1000"><%= v('not', '') %></textarea></div>
+      <% if (aktifDosya.length) { %>
+      <div class="col-12">
+        <label class="form-label"><%= t.pdoc_files_current %></label>
+        <ul class="list-group">
+          <% aktifDosya.forEach(f => { %>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <span><i class="fas <%= f.tip === 'pdf' ? 'fa-file-pdf text-danger' : 'fa-file-image text-primary' %> me-2"></i><a href="/personnel/<%= p._id %>/egitim/<%= e._id %>/files/<%= f._id %>" target="_blank" rel="noopener"><%= f.ad %></a> <span class="text-muted small">(<%= (f.boyut / 1048576).toFixed(2) %> MB)</span></span>
+            <button type="submit" class="btn btn-sm btn-outline-danger" formaction="/personnel/<%= p._id %>/egitim/<%= e._id %>/files/<%= f._id %>/remove" formmethod="post" formenctype="application/x-www-form-urlencoded" formnovalidate onclick="return confirm('<%= t.pdoc_confirm_file %>')"><i class="fas fa-xmark"></i></button>
+          </li>
+          <% }) %>
+        </ul>
+      </div>
+      <% } %>
+      <div class="col-12">
+        <label class="form-label"><%= t.eg_f_files %></label>
+        <input type="file" name="belge" class="form-control" multiple accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png">
+        <div class="form-text"><%= t.pdoc_f_files_note(maxMb) %></div>
+      </div>
+    </div>
+    <div class="d-flex gap-2 mt-4">
+      <button class="btn btn-primary"><i class="fas fa-save me-1"></i><%= t.save %></button>
+      <a href="/personnel/<%= p._id %>#egitimler" class="btn btn-outline-secondary"><%= t.cancel %></a>
+      <% if (e) { %><button type="submit" class="btn btn-outline-danger ms-auto" formaction="/personnel/<%= p._id %>/egitim/<%= e._id %>/remove" formmethod="post" formenctype="application/x-www-form-urlencoded" formnovalidate onclick="return confirm('<%= t.eg_confirm_remove %>')"><i class="fas fa-trash me-1"></i><%= t.eg_remove %></button><% } %>
+    </div>
+  </form>
+</div>
+<script>
+(function () {
+  var B = <%- JSON.stringify(turBilgi) %>, L = { yil: <%- JSON.stringify(t.eg_plus_years('{n}')) %>, belge: <%- JSON.stringify(t.eg_counts_as('{ad}')) %> };
+  var tur = document.getElementById('tur'), btn = document.getElementById('yilBtn'), not = document.getElementById('belgeNot'), tarih = document.getElementById('tarih'), gec = document.getElementById('gecerlilik');
+  function guncelle() {
+    var b = B[tur.value] || null;
+    not.style.display = b && b.belge ? '' : 'none'; if (b && b.belge) not.querySelector('span').textContent = L.belge.replace('{ad}', b.belge);
+    btn.style.display = b && b.yil ? '' : 'none'; if (b && b.yil) { btn.textContent = L.yil.replace('{n}', b.yil); btn.setAttribute('data-yil', b.yil); }
+  }
+  // "+N yıl": yalnız tıklanınca eğitim tarihine yıl ekleyip geçerlilik bitişini doldurur (elle de yazılır)
+  btn.addEventListener('click', function () {
+    var m = String(tarih.value).trim().match(/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})$/); if (!m) { tarih.focus(); return; }
+    var y = +m[3] + Number(btn.getAttribute('data-yil')), ay = +m[2] - 1, g = +m[1];
+    var d = new Date(Date.UTC(y, ay, g)); if (d.getUTCMonth() !== ay) d = new Date(Date.UTC(y, ay + 1, 0));
+    gec.value = ('0' + d.getUTCDate()).slice(-2) + '.' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '.' + d.getUTCFullYear();
+  });
+  tur.addEventListener('change', guncelle); guncelle();
+})();
+</script>
+<%- include('../partials/footer') %>

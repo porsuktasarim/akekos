@@ -23,6 +23,9 @@ const D = require('../utils/degisiklik');
 const B = require('../utils/belge');
 const A = require('../utils/akreditasyon');
 const E = require('../utils/ekip');
+const Eg = require('../utils/egitim');
+const EgitimTuru = require('../models/EgitimTuru');
+const PersonelEgitim = require('../models/PersonelEgitim');
 const { _yukle: yukle } = require('./personnelDocs');
 
 const Y = require('../utils/yetki');
@@ -51,7 +54,33 @@ async function hedefBul(src) {
   return null;
 }
 
-async function formVeri() { return { alanlar: await alanlarOf(), ...(await ayarlar()), A }; }
+/** Kişisel akreditasyonda gerekli eğitimlerin durumu: { alanId: { düzey: [{ad, durum}] } } — formdaki panel için */
+async function egitimVerisi(h) {
+  if (!h || h.hedef !== 'kisi') return { egitimPaneli: null };
+  const [alanlar, turler, kayitlar, uyariGun] = await Promise.all([
+    alanlarOf(), EgitimTuru.find({ aktif: true }).lean(),
+    PersonelEgitim.find({ personel: h.p._id, aktif: true }).lean(), Ayar.al('belgeUyariGun', Ayar.VARSAYILAN.belgeUyariGun),
+  ]);
+  const turMap = new Map(turler.map(x => [String(x._id), x])), harita = {}, engel = {};
+  for (const al of alanlar) {
+    engel[al._id] = !!al.egitimDenetimi; harita[al._id] = {};
+    for (const d of al.duzeyler || []) harita[al._id][d.ad] = Eg.durumlar(al, d.ad, turMap, kayitlar, Number(uyariGun) || 60).map(x => ({ ad: x.tur.ad, durum: x.durum }));
+  }
+  return { egitimPaneli: { harita, engel } };
+}
+async function formVeri(h) { return { alanlar: await alanlarOf(), ...(await ayarlar()), ...(await egitimVerisi(h)), A }; }
+
+/** Kişisel akreditasyon kaydı öncesi: seçilen düzeyin gerekli eğitimlerinden eksik olanlar. Dönüş: { engel, eksik: [ad] } */
+async function egitimKontrol(h, alanId, duzey) {
+  if (!h || h.hedef !== 'kisi' || !gecerliId(alanId)) return { engel: false, eksik: [] };
+  const [alan, turler, kayitlar, uyariGun] = await Promise.all([
+    HizmetAlani.findById(alanId).lean(), EgitimTuru.find({ aktif: true }).lean(),
+    PersonelEgitim.find({ personel: h.p._id, aktif: true }).lean(), Ayar.al('belgeUyariGun', Ayar.VARSAYILAN.belgeUyariGun),
+  ]);
+  if (!alan) return { engel: false, eksik: [] };
+  const eksik = Eg.eksikler(alan, duzey, new Map(turler.map(x => [String(x._id), x])), kayitlar, Number(uyariGun) || 60).map(x => x.tur.ad);
+  return { engel: !!alan.egitimDenetimi && eksik.length > 0, eksik };
+}
 
 /** Form alanlarını okur. Dönüş: { hata } | { alanlar } */
 function oku(body, t) {
@@ -102,7 +131,7 @@ router.get('/', async (req, res) => {
 router.get('/new', Y.akrHedefGerek('duzenle'), async (req, res) => {
   const h = await hedefBul(req.query);
   if (!h) return res.redirect('/teams');
-  res.render('accreditations/form', { baslik: res.locals.t.akr_new, h, a: null, ...(await formVeri()) });
+  res.render('accreditations/form', { baslik: res.locals.t.akr_new, h, a: null, ...(await formVeri(h)) });
 });
 
 router.post('/', yukle, Y.akrHedefGerek('duzenle'), async (req, res) => {
@@ -111,16 +140,18 @@ router.post('/', yukle, Y.akrHedefGerek('duzenle'), async (req, res) => {
     const h = await hedefBul(req.body);
     if (!h) return res.redirect('/teams');
     const r = oku(req.body, t);
-    if (r.hata) { res.locals.hata = [r.hata]; return res.render('accreditations/form', { baslik: t.akr_new, h, a: null, ham: req.body, ...(await formVeri()) }); }
+    if (r.hata) { res.locals.hata = [r.hata]; return res.render('accreditations/form', { baslik: t.akr_new, h, a: null, ham: req.body, ...(await formVeri(h)) }); }
     const id = new mongoose.Types.ObjectId();
     const d = await dosyalariIsle(req.files, id, t);
-    if (d.hata) { res.locals.hata = [d.hata]; return res.render('accreditations/form', { baslik: t.akr_new, h, a: null, ham: req.body, ...(await formVeri()) }); }
+    if (d.hata) { res.locals.hata = [d.hata]; return res.render('accreditations/form', { baslik: t.akr_new, h, a: null, ham: req.body, ...(await formVeri(h)) }); }
+    const ek = await egitimKontrol(h, req.body.hizmetAlani, req.body.duzey);
+    if (ek.engel) { res.locals.hata = [t.eg_akr_blocked(ek.eksik.join(', '))]; return res.render('accreditations/form', { baslik: t.akr_new, h, a: null, ham: req.body, ...(await formVeri(h)) }); }
     let s;
     try {
       s = await E.akrKaydet({ _id: id, ...r.alanlar, hedef: h.hedef, org: h.org && h.org._id, personel: h.p && h.p._id, hizmetAlani: req.body.hizmetAlani, duzey: req.body.duzey, dosyalar: d.dosyalar });
-    } catch (e) { res.locals.hata = [e.message]; return res.render('accreditations/form', { baslik: t.akr_new, h, a: null, ham: req.body, ...(await formVeri()) }); }
+    } catch (e) { res.locals.hata = [e.message]; return res.render('accreditations/form', { baslik: t.akr_new, h, a: null, ham: req.body, ...(await formVeri(h)) }); }
     await D.yaz(req, { tur: 'akreditasyon', hedef: s.kayit._id, org: h.org && h.org._id, personel: h.p && h.p._id, islem: 'olustur', ozet: `${req.body.baslangic} – ${req.body.bitis}` });
-    req.flash('basarili', t.akr_saved(s.kapanan, s.mentorBitti));
+    req.flash('basarili', t.akr_saved(s.kapanan, s.mentorBitti) + (ek.eksik.length ? t.eg_akr_warn(ek.eksik.join(', ')) : ''));
     res.redirect(h.geri);
   } catch (e) { req.flash('hata', t.pdoc_err_generic + e.message); res.redirect('/teams'); }
 });
@@ -141,7 +172,7 @@ const gecmisOku = a => DegisiklikKaydi.find({ tur: 'akreditasyon', hedef: a._id 
 router.get('/:id/edit', Y.akrGerek('duzenle'), async (req, res) => {
   const { a } = await kayitBul(req, res); if (!a) return;
   const h = await hedefOf(a); if (!h) return res.redirect('/teams');
-  res.render('accreditations/form', { baslik: res.locals.t.akr_edit, h, a, gecmis: await gecmisOku(a), ...(await formVeri()) });
+  res.render('accreditations/form', { baslik: res.locals.t.akr_edit, h, a, gecmis: await gecmisOku(a), ...(await formVeri(h)) });
 });
 
 router.put('/:id', Y.akrGerek('duzenle'), yukle, async (req, res) => {
@@ -149,7 +180,7 @@ router.put('/:id', Y.akrGerek('duzenle'), yukle, async (req, res) => {
   try {
     const { a } = await kayitBul(req, res); if (!a) return;
     const h = await hedefOf(a); if (!h) return res.redirect('/teams');
-    const hata = async m => { res.locals.hata = [m]; return res.render('accreditations/form', { baslik: t.akr_edit, h, a, ham: req.body, gecmis: await gecmisOku(a), ...(await formVeri()) }); };
+    const hata = async m => { res.locals.hata = [m]; return res.render('accreditations/form', { baslik: t.akr_edit, h, a, ham: req.body, gecmis: await gecmisOku(a), ...(await formVeri(h)) }); };
     const r = oku(req.body, t); if (r.hata) return hata(r.hata);
     let aciklama; try { aciklama = D.aciklamaOku(req.body.aciklama, t); } catch (e) { return hata(e.message); }
     const d = await dosyalariIsle(req.files, a._id, t); if (d.hata) return hata(d.hata);

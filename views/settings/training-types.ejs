@@ -1,0 +1,34 @@
+<%- include('../partials/head') %>
+<%- include('../partials/sidebar') %>
+<div id="main">
+  <%- include('../partials/topbar') %>
+  <div class="content">
+    <%- include('../partials/alerts') %>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <p class="text-muted mb-0 small"><%= t.set_eg_hint %></p>
+      <a href="/settings/training-types/new" class="btn btn-primary btn-sm"><i class="fas fa-plus me-1"></i><%= t.set_eg_new %></a>
+    </div>
+    <div class="card p-0"><div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th><%= t.set_eg_col_name %></th><th><%= t.set_eg_col_doc %></th><th><%= t.set_eg_col_required %></th><th><%= t.set_eg_col_levels %></th><th><%= t.set_eg_col_people %></th><th></th></tr></thead>
+        <tbody>
+        <% if (!liste.length) { %><tr><td colspan="6" class="text-center text-muted py-4"><%= t.set_eg_empty %></td></tr><% } %>
+        <% liste.forEach(x => { %>
+          <tr class="<%= x.aktif ? '' : 'text-muted' %>">
+            <td class="fw-semibold"><%= x.ad %><% if (x.sureli) { %> <span class="badge bg-light text-muted border"><%= t.set_eg_timed_badge %></span><% } %><% if (!x.aktif) { %> <span class="badge badge-pasif"><%= t.set_ut_passive %></span><% } %><% if (x.aciklama) { %><div class="small text-muted fw-normal"><%= x.aciklama %></div><% } %></td>
+            <td><%= x.belgeTuru ? x.belgeTuru.ad : '—' %></td>
+            <td><%= x.zorunlu ? t.yes : '—' %></td>
+            <td class="small"><%= x.gerekliDuzeyler.length ? x.gerekliDuzeyler.join(', ') : '—' %></td>
+            <td><%= x.kisi %></td>
+            <td class="text-end text-nowrap">
+              <a href="/settings/training-types/<%= x._id %>/edit" class="btn btn-sm btn-outline-secondary"><i class="fas fa-pen"></i></a>
+              <form action="/settings/training-types/<%= x._id %>/toggle" method="POST" class="d-inline"><button class="btn btn-sm btn-outline-secondary" title="<%= x.aktif ? t.set_ut_deactivate : t.set_ut_activate %>"><i class="fas <%= x.aktif ? 'fa-eye-slash' : 'fa-eye' %>"></i></button></form>
+            </td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table>
+    </div></div>
+  </div>
+</div>
+<%- include('../partials/foot') %>

@@ -17,6 +17,9 @@ const KkdZimmet = require('../models/KkdZimmet');
 const Akreditasyon = require('../models/Akreditasyon');
 const EkipUyelik = require('../models/EkipUyelik');
 const EkipMentor = require('../models/EkipMentor');
+const EgitimTuru = require('../models/EgitimTuru');
+const PersonelEgitim = require('../models/PersonelEgitim');
+const Eg = require('../utils/egitim');
 const A = require('../utils/akreditasyon');
 const B = require('../utils/belge');
 const G = require('../utils/gizli');
@@ -187,16 +190,23 @@ router.get('/:id', Y.kisiGerek('oku'), async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.redirect('/personnel');
   const p = await Personel.findById(req.params.id).populate('orgId', 'ad slug').lean();
   if (!p) return res.redirect('/personnel');
-  const [turler, belgeler, uyariGun, zimmetler, akrler, uyelikler, mentorluklar, akrUyariGun] = await Promise.all([
+  const [turler, belgeler0, uyariGun, zimmetler, akrler, uyelikler, mentorluklar, akrUyariGun, egitimTurleri, egitimKayitlari] = await Promise.all([
     BelgeTuru.find({ aktif: true, ...(p.tur === 'dis' ? { dis: true } : { ic: true }) }).sort({ sira: 1, ad: 1 }).lean(),
     PersonelBelge.find({ personel: p._id, aktif: true }).sort('-createdAt').lean(),
     Ayar.al('belgeUyariGun', Ayar.VARSAYILAN.belgeUyariGun),
     KkdZimmet.find({ personel: p._id, aktif: true, iadeTarihi: null }).populate('kalem', 'ad').lean(),
-    Akreditasyon.find({ hedef: 'kisi', personel: p._id, aktif: true }).populate('hizmetAlani', 'ad').sort('-baslangic').lean(),
+    Akreditasyon.find({ hedef: 'kisi', personel: p._id, aktif: true }).populate('hizmetAlani', 'ad duzeyler egitimDenetimi').sort('-baslangic').lean(),
     EkipUyelik.find({ personel: p._id, aktif: true }).populate('org', 'ad').populate('gorevler', 'ad').lean(),
     EkipMentor.find({ personel: p._id, aktif: true }).populate('org', 'ad').lean(),
     Ayar.al('akrUyariGun', Ayar.VARSAYILAN.akrUyariGun),
+    EgitimTuru.find({ aktif: true }).populate('belgeTuru', 'ad').sort({ sira: 1, ad: 1 }).lean(),
+    PersonelEgitim.find({ personel: p._id, aktif: true }).sort('-tarih').lean(),
   ]);
+  // Eğitim kayıtları, türü bir belge türüne bağlıysa belge kontrol listesinde o belgenin karşılığı sayılır
+  const eTurMap = new Map(egitimTurleri.map(x => [String(x._id), x]));
+  const belgeler = [...belgeler0, ...Eg.belgeKayitlari(egitimKayitlari, eTurMap)];
+  const gerekli = Eg.gerekliHarita(akrler);
+  const egitim = Eg.ozet(egitimTurleri, egitimKayitlari, gerekli, p.tur !== 'dis', Number(uyariGun) || 60);
   const ek = [...new Set(belgeler.map(b => String(b.tur)))].filter(id => !turler.some(x => String(x._id) === id));   // pasife alınmış / bu personele uygulanmayan türlerin kayıtları da görünsün
   if (ek.length) turler.push(...await BelgeTuru.find({ _id: { $in: ek } }).lean());
   // Ekip üyelikleri: ekibin yerli akreditasyonu (hizmet alanı · düzey) ve ekibe ekleme/çıkarma için gerekenler
@@ -211,7 +221,7 @@ router.get('/:id', Y.kisiGerek('oku'), async (req, res) => {
   const ekipSecenek = aday.filter(x => !uyeOlunan.has(String(x._id))).map(x => ({ _id: x._id, ad: x.ad, ust: x.ust && x.ust.ad, akr: adayAkrHarita[String(x._id)] || null }));
   const ekipGorevleri = ekipSecenek.length ? await EkipGorevi.find({ aktif: true }).sort({ sira: 1, ad: 1 }).select('ad').lean() : [];
   const yonetebilir = u => !!(req.yetki && (req.yetki.tam || (yonetilen || []).includes(String(u.org._id))));
-  res.render('personnel/detail', { baslik: `${p.ad} ${p.soyad}`, p, P: Personel, ekipAkr, ekipSecenek, ekipGorevleri, yonetebilir, belge: B.ozet(turler, belgeler, Number(uyariGun) || 60), zimmetler, akrler: akrler.map(a => ({ a, g: A.gorunen(a, Number(akrUyariGun) || 90) })), uyelikler, mentorluklar, duzey: await Y.kisiDuzeyi(req, p._id) });
+  res.render('personnel/detail', { baslik: `${p.ad} ${p.soyad}`, p, P: Personel, ekipAkr, ekipSecenek, ekipGorevleri, yonetebilir, belge: B.ozet(turler, belgeler, Number(uyariGun) || 60), egitim, egitimSatirlari: egitim.satirlar.filter(s => s.zorunlu || s.akr.length || s.kayitlar.length), zimmetler, akrler: akrler.map(a => ({ a, g: A.gorunen(a, Number(akrUyariGun) || 90) })), uyelikler, mentorluklar, duzey: await Y.kisiDuzeyi(req, p._id) });
 });
 
 router.get('/:id/edit', Y.kisiGerek('duzenle'), async (req, res) => {
