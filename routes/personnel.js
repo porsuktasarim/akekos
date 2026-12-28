@@ -59,6 +59,7 @@ async function oku(b, t, mevcut) {
     sektor: Personel.SEKTORLER.includes(b.sektor) ? b.sektor : 'kamu',
     calistigiYer: metin(b.calistigiYer, 200), yedek: b.yedek === 'on',
     kanGrubu: Personel.KAN_GRUPLARI.includes(b.kanGrubu) ? b.kanGrubu : '',
+    telsizCagriKodu: metin(b.telsizCagriKodu, 20).toLocaleUpperCase('en-US').replace(/\s+/g, ''),
     telefon: metin(b.telefon, 40), eposta: metin(b.eposta, 150), adres: metin(b.adres, 500),
     unvan: metin(b.unvan, 100), ogrenim: Personel.OGRENIM.includes(b.ogrenim) ? b.ogrenim : '',
     ilDegisikligi: ['evet', 'hayir'].includes(b.ilDegisikligi) ? b.ilDegisikligi : '',
@@ -66,6 +67,7 @@ async function oku(b, t, mevcut) {
     acilKisi: { ad: metin(b.acilAd, 100), yakinlik: metin(b.acilYakinlik, 50), telefon: metin(b.acilTelefon, 40) },
   };
   if (!a.ad || !a.soyad) return { hata: t.pers_err_name };
+  if (a.telsizCagriKodu && !/^[A-Z0-9]{3,12}(\/[A-Z0-9]{1,6})?$/.test(a.telsizCagriKodu)) return { hata: t.pers_err_callsign };
   const dt = tarih(b.dogumTarihi); if (dt === undefined) return { hata: t.pers_err_date(b.dogumTarihi) }; a.dogumTarihi = dt;
 
   a.orgId = null;

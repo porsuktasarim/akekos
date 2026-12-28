@@ -1,0 +1,104 @@
+<%
+  const tarihTr = d => new Date(d).toLocaleDateString('tr-TR', { timeZone: 'UTC' });
+  const zaman = simdi.toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'short', timeStyle: 'short' });
+  const telHref = s => 'tel:' + String(s).replace(/[^\d+]/g, '');
+  const satir = (et, deger) => `<div class="sat"><span>${et}</span><b>${deger}</b></div>`;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const iletisim = i => (i.telefon ? satir(t.k_phone, `<a href="${esc(telHref(i.telefon))}">${esc(i.telefon)}</a>`) : '')
+    + (i.email ? satir(t.k_email, `<a href="mailto:${esc(i.email)}">${esc(i.email)}</a>`) : '')
+    + (i.adres ? satir(t.k_address, esc(i.adres)) : '');
+  const renk = { aktif: 'ok', yaklasiyor: 'uy', doldu: 'kt', askida: 'uy' };
+%><!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title><%= t.k_title %></title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#eef0f3;font-family:'Myriad Pro','Source Sans 3','Segoe UI',Arial,sans-serif;color:#2b2d30;-webkit-text-size-adjust:100%}
+    .w{max-width:440px;margin:0 auto;background:#fff;min-height:100vh}
+    .bant{background:#e30613;color:#fff;display:flex;align-items:center;gap:10px;padding:14px}
+    .bant img{width:44px;height:44px;flex:none}
+    .bant div{flex:1;text-align:center;font-weight:700;text-transform:uppercase;line-height:1.25;font-size:13px}
+    .bant small{display:block;font-weight:600;font-size:11px}
+    .durum{margin:16px;padding:12px 14px;border-radius:10px;font-weight:700;display:flex;gap:10px;align-items:center}
+    .durum i{width:26px;height:26px;border-radius:50%;color:#fff;display:grid;place-items:center;font-style:normal;flex:none}
+    .durum small{display:block;font-weight:400}
+    .durum.gecerli{background:#e8f5ec;color:#17692f}.durum.gecerli i{background:#1f9d4a}.durum.gecerli small{color:#3f6b4c}
+    .durum.kotu{background:#fdecee;color:#b3000f}.durum.kotu i{background:#e30613}.durum.kotu small{color:#8a2a33}
+    .kisi{text-align:center;padding:4px 16px 8px}
+    .foto{width:120px;height:144px;margin:0 auto 12px;background:#dfe3e6;border-radius:6px;overflow:hidden;border:1px solid #cfd4d8}
+    .foto img,.foto svg{width:100%;height:100%;object-fit:cover;display:block}
+    h1{font-size:22px;margin:0;letter-spacing:.3px}
+    .unvan{color:#5b5e63;margin-top:2px}
+    .etiketler{margin-top:8px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+    .et{display:inline-block;padding:3px 12px;border-radius:20px;font-weight:700;font-size:14px}
+    .et.kan{background:#fdecee;color:#b3000f}.et.tel{background:#eef1f5;color:#2f3a4a}
+    .gorev{margin:14px 16px;border:2px solid #e30613;border-radius:10px;padding:10px 12px;background:#fff6f6}
+    .gorev h2{margin:0 0 4px;font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:#e30613}
+    .gorev b{display:block;font-size:16px}.gorev span{color:#5b5e63}
+    .kart{margin:14px 16px;border:1px solid #e1e4e8;border-radius:10px;overflow:hidden}
+    .kart h2{margin:0;padding:8px 12px;background:#f5f6f8;font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:#7a7d82}
+    .sat{padding:10px 12px;border-top:1px solid #eef0f2;display:flex;justify-content:space-between;gap:12px}
+    .sat:first-of-type{border-top:0}
+    .sat span{color:#7a7d82;flex:none}.sat b{text-align:right;word-break:break-word}
+    .sat a{color:#0b5cad;text-decoration:none}
+    .ayrac{border-top:6px solid #f5f6f8}
+    .rozet{display:inline-block;padding:2px 9px;border-radius:20px;font-size:13px}
+    .rozet.ok{background:#e8f5ec;color:#17692f}.rozet.uy{background:#fff3d6;color:#8a5a00}.rozet.kt{background:#fdecee;color:#b3000f}
+    .not{padding:12px;color:#7a7d82}
+    .bos{padding:36px 20px;text-align:center}
+    .alt{padding:12px 16px 24px;text-align:center;color:#8a8d91;font-size:12px;line-height:1.5}
+  </style>
+</head>
+<body><div class="w">
+  <div class="bant"><img src="<%= rozet.bayrak %>" alt=""><div><%= t.kimlik_top1 %> <%= t.kimlik_top2 %><small><%= t.k_band_sub %></small></div><img src="<%= rozet.bakanlik %>" alt=""></div>
+
+<% if (durum !== 'gecerli') { %>
+  <div class="durum kotu"><i>!</i><div><%= durum === 'gecersiz' ? t.k_invalid : t.k_none %><small><%= durum === 'gecersiz' ? t.k_invalid_note : t.k_none_note %></small></div></div>
+  <% if (durum === 'gecersiz') { %><div class="kart"><h2><%= t.kimlik_phone_label %></h2><%- satir(t.k_phone, `<a href="${telHref(t.kimlik_phone)}">${esc(t.kimlik_phone)}</a>`) %></div><% } %>
+  <div class="alt"><%= t.k_verified(zaman) %></div>
+<% } else { const p = v.p; %>
+  <div class="durum gecerli"><i>✓</i><div><%= t.k_valid %><small><%= t.k_valid_note %></small></div></div>
+
+  <div class="kisi">
+    <div class="foto"><% if (p.fotoVar) { %><img src="/k/<%= kod %>/foto" alt=""><% } else { %><svg viewBox="0 0 25 30"><circle cx="12.5" cy="11" r="5.2" fill="#aab1b7"/><path d="M2 30c0-8 4.5-12 10.5-12S23 22 23 30z" fill="#aab1b7"/></svg><% } %></div>
+    <h1><%= p.adSoyad %></h1>
+    <% if (p.unvan) { %><div class="unvan"><%= p.unvan %></div><% } %>
+    <% if (p.kanGrubu || p.telsiz) { %><div class="etiketler">
+      <% if (p.kanGrubu) { %><span class="et kan"><%= t.k_blood %>: <%= p.kanGrubu %></span><% } %>
+      <% if (p.telsiz) { %><span class="et tel"><%= t.k_callsign %>: <%= p.telsiz %></span><% } %>
+    </div><% } %>
+  </div>
+
+  <% if (v.gorev) { %><div class="gorev"><h2><%= t.k_task_active %></h2><b><%= v.gorev.ad %></b><span><%= v.gorev.yer %><% if (v.gorev.baslangic) { %> · <%= t.k_task_since(tarihTr(v.gorev.baslangic)) %><% } %></span></div><% } %>
+
+  <% if (v.ekipler.length) { %><div class="kart"><h2><%= t.k_sec_team %></h2>
+    <% v.ekipler.forEach(e => { %><%- satir(t.k_team, esc(e.ad)) %><%- satir(t.k_role, esc(e.gorevler.length ? e.gorevler.join(', ') : t.k_role_member)) %><% }) %>
+  </div><% } %>
+
+  <div class="kart"><h2><%= t.k_sec_accr %></h2>
+    <% if (!v.akrler.length) { %><div class="not"><%= t.k_accr_none %></div><% } %>
+    <% v.akrler.forEach((a, i) => { %>
+      <% if (i) { %><div class="ayrac"></div><% } %>
+      <%- satir(t.k_accr_field, esc(a.alan)) %>
+      <% if (a.duzey) { %><%- satir(t.k_accr_level, esc(a.duzey)) %><% } %>
+      <%- satir(t.k_accr_status, `<span class="rozet ${renk[a.durum] || 'uy'}">${esc(t['akr_state_' + a.durum] || a.durum)}</span>`) %>
+      <%- satir(t.k_accr_until, a.durum === 'doldu' ? t.k_accr_expired_val(tarihTr(a.bitis)) : t.k_accr_until_val(tarihTr(a.bitis))) %>
+    <% }) %>
+  </div>
+
+  <% if (v.birim || p.calistigiYer) { %><div class="kart"><h2><%= t.k_sec_unit %></h2>
+    <% if (v.birim) { %><%- satir(t.k_ake, esc(v.birim.tamAd + (v.birim.antet ? ` (${v.birim.antet})` : ''))) %><% } %>
+    <% if (p.calistigiYer) { %><%- satir(t.k_workplace, esc(p.calistigiYer)) %><% } %>
+  </div><% } %>
+
+  <% if (v.mudurluk && (v.mudurluk.telefon || v.mudurluk.email || v.mudurluk.adres)) { %><div class="kart"><h2><%= t.k_sec_dir(v.mudurluk.ad) %></h2><%- iletisim(v.mudurluk) %></div><% } %>
+  <% if (v.akeIletisim) { %><div class="kart"><h2><%= t.k_sec_ake(v.akeIletisim.ad) %></h2><%- iletisim(v.akeIletisim) %></div><% } %>
+
+  <div class="alt"><%= t.k_verified(zaman) %><br><%= t.k_privacy %></div>
+<% } %>
+</div></body></html>

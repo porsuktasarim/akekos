@@ -31,6 +31,7 @@ const PersonelSchema = new mongoose.Schema({
 
   dogumTarihi: { type: Date, default: null },
   kanGrubu:  { type: String, enum: [...KAN_GRUPLARI, ''], default: '' },
+  telsizCagriKodu: { type: String, default: '', trim: true, uppercase: true },   // amatör telsiz çağrı kodu (ör. TA1ABC); isteğe bağlı, karekod sayfasında görünür
   telefon:   { type: String, default: '', trim: true },
   eposta:    { type: String, default: '', trim: true, lowercase: true },
   adres:     { type: String, default: '', trim: true },

@@ -24,6 +24,7 @@
     </div>
     <div class="col-md-4"><label class="form-label"><%= t.pers_f_blood %></label>
       <select name="kanGrubu" class="form-select"><option value=""></option><% P.KAN_GRUPLARI.forEach(k => { %><option <%- g('kanGrubu', a.kanGrubu) === k ? 'selected' : '' %>><%= k %></option><% }) %></select></div>
+    <div class="col-md-4"><label class="form-label"><%= t.pers_f_callsign %></label><input name="telsizCagriKodu" class="form-control text-uppercase" maxlength="20" placeholder="TA1ABC" value="<%= g('telsizCagriKodu', a.telsizCagriKodu) %>"></div>
     <div class="col-md-4"><label class="form-label"><%= t.pers_f_phone %></label><input name="telefon" class="form-control" value="<%= g('telefon', a.telefon) %>"></div>
     <div class="col-md-6"><label class="form-label"><%= t.pers_f_email %></label><input type="email" name="eposta" class="form-control" value="<%= g('eposta', a.eposta) %>"></div>
     <div class="col-12"><label class="form-label"><%= t.pers_f_address %></label><textarea name="adres" rows="2" class="form-control"><%= g('adres', a.adres) %></textarea></div>

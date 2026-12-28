@@ -70,6 +70,9 @@ app.use((req, res, next) => {
   next();
 });
 
+// Kimlik kartı karekodu: herkese açık doğrulama sayfası (oturum denetiminden ÖNCE)
+app.use('/k', require('./routes/kimlikAcik'));
+
 // Auth middleware
 app.use((req, res, next) => {
   const open = ['/login', '/logout', '/public', '/uploads'];

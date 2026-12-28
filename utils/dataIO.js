@@ -130,7 +130,7 @@ STRUCTURE.personnel = { sheet: 'personel', listUrl: '/personnel', fields: [
   ['tc', 'C', 'text'], ['ad', 'C', 'text'], ['soyad', 'C', 'text'], ['dogumTarihi', 'N', 'date'],
   ['tur', 'N', 'enum', PERS_TUR_OPTS], ['sektor', 'N', 'enum', PERS_SEKTOR_OPTS], ['calistigiYer', 'N', 'text'], ['yedek', 'N', 'bool', BOOL_OPTS],
   ['birim', 'C', 'text'], ['unvan', 'N', 'text'], ['ogrenim', 'N', 'enum', PERS_OGRENIM_OPTS], ['kanGrubu', 'N', 'enum', PERS_KAN_OPTS],
-  ['telefon', 'N', 'text'], ['eposta', 'N', 'text'], ['adres', 'N', 'text'],
+  ['telsizCagriKodu', 'N', 'text'], ['telefon', 'N', 'text'], ['eposta', 'N', 'text'], ['adres', 'N', 'text'],
   ['acilAd', 'N', 'text'], ['acilYakinlik', 'N', 'text'], ['acilTelefon', 'N', 'text'],
   ['pasaportTur', 'N', 'text'], ['pasaportNo', 'N', 'text'], ['pasaportGecerlilik', 'N', 'date'],
   ['ilDegisikligi', 'N', 'enum', EVET_HAYIR_OPTS], ['ehliyetler', 'N', 'text'],
@@ -940,6 +940,7 @@ async function processPersonnel(vals, ctx, commit) {
   if (has(vals, 'tur')) doc.tur = vals.tur;
   if (has(vals, 'sektor')) doc.sektor = vals.sektor;
   if (has(vals, 'ogrenim')) doc.ogrenim = vals.ogrenim; else if (vals.ogrenim === CLEAR) doc.ogrenim = '';
+  if (has(vals, 'telsizCagriKodu')) doc.telsizCagriKodu = String(vals.telsizCagriKodu).toLocaleUpperCase('en-US').replace(/\s+/g, ''); else if (vals.telsizCagriKodu === CLEAR) doc.telsizCagriKodu = '';
   if (has(vals, 'kanGrubu')) doc.kanGrubu = vals.kanGrubu; else if (vals.kanGrubu === CLEAR) doc.kanGrubu = '';
   if (has(vals, 'ilDegisikligi')) doc.ilDegisikligi = vals.ilDegisikligi; else if (vals.ilDegisikligi === CLEAR) doc.ilDegisikligi = '';
   if (typeof vals.yedek === 'boolean') doc.yedek = vals.yedek;
@@ -1296,7 +1297,7 @@ async function loadRows(id) {
     return list.map(p => {
       const o = p.orgId ? orgMap.get(String(p.orgId)) : null, ac = p.acilKisi || {}, ps = p.pasaport || {};
       return { tcMaske: p.tcMaske || '', ad: p.ad, soyad: p.soyad, dogumTarihi: fmtDate(p.dogumTarihi), tur: p.tur, sektor: p.sektor, calistigiYer: p.calistigiYer || '',
-        yedek: boolOut(!!p.yedek), birim: o ? (o.slug || o.ad) : '', unvan: p.unvan || '', ogrenim: p.ogrenim || '', kanGrubu: p.kanGrubu || '',
+        yedek: boolOut(!!p.yedek), birim: o ? (o.slug || o.ad) : '', unvan: p.unvan || '', ogrenim: p.ogrenim || '', kanGrubu: p.kanGrubu || '', telsizCagriKodu: p.telsizCagriKodu || '',
         telefon: p.telefon || '', eposta: p.eposta || '', adres: p.adres || '', acilAd: ac.ad || '', acilYakinlik: ac.yakinlik || '', acilTelefon: ac.telefon || '',
         pasaportTur: ps.tur || '', pasaportGecerlilik: fmtDate(ps.gecerlilik), ilDegisikligi: p.ilDegisikligi || '', ehliyetler: ehl(p.ehliyetler),
         kullaniciAdi: p.kullaniciAdi || '', notlar: p.notlar || '', aktif: boolOut(p.aktif !== false), olusturma: fmtDate(p.createdAt) };

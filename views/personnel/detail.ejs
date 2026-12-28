@@ -21,6 +21,7 @@
         <%- satir(t.pers_f_tc, p.tcMaske ? `<span id="tcDeger" class="font-monospace">${p.tcMaske}</span> ${(typeof yeter === 'undefined' || yeter(duzey, 'yonet')) ? `<button type="button" class="btn btn-link btn-sm py-0" data-goster="/personnel/${p._id}/tc" data-hedef="tcDeger">${t.pers_show}</button>` : ''}` : '—') %>
         <%- satir(t.pers_f_birth, d(p.dogumTarihi)) %>
         <%- satir(t.pers_f_blood, p.kanGrubu || '—') %>
+        <%- satir(t.pers_f_callsign, p.telsizCagriKodu || '—') %>
         <%- satir(t.pers_f_phone, p.telefon || '—') %>
         <%- satir(t.pers_f_email, p.eposta ? p.eposta.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) : '—') %>
         <tr><th class="text-muted fw-normal"><%= t.pers_f_address %></th><td><%= p.adres || '—' %></td></tr>
