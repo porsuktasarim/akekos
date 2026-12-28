@@ -68,6 +68,9 @@ seeds/            anaKategori.js, ekipmanTipi.js, birimTuru.js, belgeTuru.js, kk
 
 Yeni modül eklerken: dil anahtarları → model → route → view → `utils/dataIO.js` (`STRUCTURE`, `ORDER`, `PROCESSORS`, `loadRows`) → liste sayfasına İçe/Dışa Aktar düğmeleri.
 
+### Ekip noktaları
+Personel listesinde her kişinin bağlı birimi (AKE/birim) sütununda, aktif üyesi olduğu her ekip (alt birim) için bir renkli nokta görünür; üzerine gelince ekibin adı (varsa kısa adı) yazar. Renk birim formundan seçilir (`renk`, #rrggbb); seçilmezse birimin kimliğinden sabit bir renk türetilir (`utils/renk.js`). `renk` sütunu organizasyon toplu aktarımında da vardır.
+
 ### Liste sıralaması
 Her liste tablosunda sütun başlığına tıklanınca sıralanır (ikinci tıklamada ters yön; Türkçe harf ve doğal sayı sırası, boşlar hep sonda).
 - Sayfalamalı listeler (kişiler, ekipman, sarf/aksesuar) **sunucuda**, tüm kayıtlar üzerinden sıralanır: `?sirala=<alan>&yon=asc|desc` (`utils/siralama.js`, görünümde `siraTh(alan, etiket)`; tabloya `data-siralama="sunucu"`).

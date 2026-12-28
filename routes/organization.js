@@ -46,6 +46,7 @@ router.get('/', async (req, res) => {
 
 // ---------- Birim türü yardımcıları ----------
 const BirimTuru = require('../models/BirimTuru');
+const RK = require('../utils/renk');
 async function turListesi() { return BirimTuru.find({ aktif: true }).sort({ sira: 1, ad: 1 }).lean(); }
 async function turParents(turId, haric) {
   const tur = await BirimTuru.findById(turId).lean();
@@ -89,7 +90,7 @@ router.get('/new', async (req, res) => {
 router.post('/', async (req, res) => {
   const t = res.locals.t;
   try {
-    const { ad, kisaAd, antetAdi, birimTuru, ust, merkezIl, adres, telefon, email, aciklama } = req.body;
+    const { ad, kisaAd, antetAdi, birimTuru, ust, merkezIl, adres, telefon, email, aciklama, renk, renkOtomatik } = req.body;
     const tur = await BirimTuru.findById(birimTuru).lean();
     if (!tur) { req.flash('hata', t.org_flash_no_type); return res.redirect('/organization/new'); }
     if (tur.rol !== 'bakanlik' && !ust) {
@@ -105,6 +106,7 @@ router.post('/', async (req, res) => {
       ust:       tur.rol === 'bakanlik' ? null : ust,
       merkezIl:  merkezIl || undefined,
       adres, telefon, email, aciklama,
+      renk:      renkOtomatik ? undefined : RK.temizle(renk),
     });
 
     await org.save();
@@ -212,7 +214,7 @@ router.get('/:id/edit', async (req, res) => {
 router.put('/:id', async (req, res) => {
   const t = res.locals.t;
   try {
-    const { ad, kisaAd, antetAdi, birimTuru, ust, merkezIl, adres, telefon, email, aciklama } = req.body;
+    const { ad, kisaAd, antetAdi, birimTuru, ust, merkezIl, adres, telefon, email, aciklama, renk, renkOtomatik } = req.body;
 
     const org = await Org.findById(req.params.id);
     if (!org) { req.flash('hata', t.org_flash_not_found); return res.redirect('/organization'); }
@@ -227,6 +229,7 @@ router.put('/:id', async (req, res) => {
     org.telefon  = telefon;
     org.email    = email;
     org.aciklama = aciklama;
+    org.renk     = renkOtomatik ? undefined : RK.temizle(renk);
 
     await org.save();
     req.flash('basarili', t.org_flash_updated(org.ad));

@@ -66,6 +66,7 @@ const OrgSchema = new mongoose.Schema({
   telefon:   { type: String, trim: true },
   email:     { type: String, trim: true, lowercase: true },
   aciklama:  { type: String, trim: true },
+  renk:      { type: String, trim: true },   // ekip/birim rengi (#rrggbb); boşsa otomatik (utils/renk.js)
   logo:      { yol: { type: String, default: '' }, tarih: { type: Date } },   // uploads/logos/ altındaki dosya adı
   aktif:     { type: Boolean, default: true },
 }, { timestamps: true });

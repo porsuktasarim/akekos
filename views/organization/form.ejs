@@ -76,6 +76,16 @@
             <small class="text-muted"><%= t.org_field_center_note %></small>
           </div>
 
+          <!-- Renk (personel listesinde ekip noktası) -->
+          <div class="col-md-6">
+            <label class="form-label fw-semibold"><%= t.org_field_color %></label>
+            <div class="d-flex align-items-center gap-3">
+              <input type="color" name="renk" id="renkSecici" class="form-control form-control-color" value="<%= org && org.renk ? org.renk : '#0d6efd' %>" <%= !(org && org.renk) ? 'disabled' : '' %>>
+              <div class="form-check m-0"><input class="form-check-input" type="checkbox" name="renkOtomatik" value="1" id="renkOto" <%= !(org && org.renk) ? 'checked' : '' %> onchange="document.getElementById('renkSecici').disabled=this.checked"><label class="form-check-label small" for="renkOto"><%= t.org_field_color_auto %></label></div>
+            </div>
+            <small class="text-muted"><%= t.org_field_color_note %></small>
+          </div>
+
           <!-- Telefon -->
           <div class="col-md-6">
             <label class="form-label"><%= t.org_field_phone %></label>

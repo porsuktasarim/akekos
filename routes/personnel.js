@@ -23,6 +23,7 @@ const G = require('../utils/gizli');
 
 const Y = require('../utils/yetki');
 const SR = require('../utils/siralama');
+const RK = require('../utils/renk');
 const router = express.Router();
 const LIMIT = 30;
 const metin = (v, n = 300) => String(v || '').trim().slice(0, n);
@@ -153,7 +154,12 @@ router.get('/', async (req, res) => {
       return SR.idSirasinaDiz(await Personel.find({ _id: { $in: idler } }).populate('orgId', 'ad slug').lean(), idler);
     };
     const [toplam, liste, orglar] = await Promise.all([Personel.countDocuments(sorgu), getir(), orgSecenekleri()]);
-    res.render('personnel/list', { baslik: res.locals.t.pers_title, liste, toplam, sayfa, sayfaSayisi: Math.max(1, Math.ceil(toplam / LIMIT)), filtre: f, orglar });
+    // Üyesi olduğu ekipler (alt birimler): listede her ekip için bir renkli nokta
+    const uyelikler = liste.length ? await EkipUyelik.find({ personel: { $in: liste.map(x => x._id) }, aktif: true }).populate('org', 'ad kisaAd renk').lean() : [];
+    const ekipler = {};
+    uyelikler.forEach(u => { if (u.org) (ekipler[String(u.personel)] = ekipler[String(u.personel)] || []).push({ ad: u.org.kisaAd || u.org.ad, renk: RK.rengi(u.org) }); });
+    Object.values(ekipler).forEach(a => a.sort((p, q) => p.ad.localeCompare(q.ad, 'tr')));
+    res.render('personnel/list', { baslik: res.locals.t.pers_title, ekipler, liste, toplam, sayfa, sayfaSayisi: Math.max(1, Math.ceil(toplam / LIMIT)), filtre: f, orglar });
   } catch (e) { req.flash('hata', e.message); res.redirect('/'); }
 });
 
