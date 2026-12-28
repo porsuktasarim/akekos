@@ -23,6 +23,7 @@ connectDB().then(async () => {
     await require('./seeds/birimTuru')();
     await require('./seeds/belgeTuru')();
     await require('./seeds/kkdKalemi')();
+    await require('./seeds/egitimTuru')();
     await require('./seeds/hizmetAlani')();
     await require('./seeds/ekipGorevi')();
     await seedAnaKategoriler();
