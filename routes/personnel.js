@@ -22,6 +22,7 @@ const B = require('../utils/belge');
 const G = require('../utils/gizli');
 
 const Y = require('../utils/yetki');
+const SR = require('../utils/siralama');
 const router = express.Router();
 const LIMIT = 30;
 const metin = (v, n = 300) => String(v || '').trim().slice(0, n);
@@ -138,11 +139,20 @@ router.get('/', async (req, res) => {
     if (f.durum === 'aktif') sorgu.aktif = true; else if (f.durum === 'pasif') sorgu.aktif = false;
     if (f.yedek === '1') sorgu.yedek = true;
     const sayfa = Math.max(1, parseInt(req.query.sayfa) || 1);
-    const [toplam, liste, orglar] = await Promise.all([
-      Personel.countDocuments(sorgu),
-      Personel.find(sorgu).populate('orgId', 'ad slug').sort('ad soyad').collation({ locale: 'tr' }).skip((sayfa - 1) * LIMIT).limit(LIMIT).lean(),
-      orgSecenekleri(),
-    ]);
+    const t = res.locals.t;
+    const SIRA = {   // sütun → sıralama değeri (başlığa tıklanınca tüm kayıtlar üzerinden, sunucuda)
+      ad: x => `${x.ad} ${x.soyad}`, unvan: x => x.unvan, org: x => (x.orgId ? x.orgId.ad : x.calistigiYer),
+      tur: x => `${t['pers_type_' + x.tur] || ''} · ${t['pers_sector_' + x.sektor] || ''}`, telefon: x => x.telefon,
+    };
+    const sr = SR.oku(req.query, SIRA);
+    SR.goruntuye(res, sr);
+    const getir = async () => {
+      if (!sr) return Personel.find(sorgu).populate('orgId', 'ad slug').sort('ad soyad').collation({ locale: 'tr' }).skip((sayfa - 1) * LIMIT).limit(LIMIT).lean();
+      const hafif = await Personel.find(sorgu).select('ad soyad unvan orgId calistigiYer tur sektor telefon').populate('orgId', 'ad').sort('ad soyad').collation({ locale: 'tr' }).lean();
+      const { idler } = SR.sayfaIdleri(hafif, SIRA[sr.alan], sr, sayfa, LIMIT);
+      return SR.idSirasinaDiz(await Personel.find({ _id: { $in: idler } }).populate('orgId', 'ad slug').lean(), idler);
+    };
+    const [toplam, liste, orglar] = await Promise.all([Personel.countDocuments(sorgu), getir(), orgSecenekleri()]);
     res.render('personnel/list', { baslik: res.locals.t.pers_title, liste, toplam, sayfa, sayfaSayisi: Math.max(1, Math.ceil(toplam / LIMIT)), filtre: f, orglar });
   } catch (e) { req.flash('hata', e.message); res.redirect('/'); }
 });

@@ -68,6 +68,12 @@ seeds/            anaKategori.js, ekipmanTipi.js, birimTuru.js, belgeTuru.js, kk
 
 Yeni modül eklerken: dil anahtarları → model → route → view → `utils/dataIO.js` (`STRUCTURE`, `ORDER`, `PROCESSORS`, `loadRows`) → liste sayfasına İçe/Dışa Aktar düğmeleri.
 
+### Liste sıralaması
+Her liste tablosunda sütun başlığına tıklanınca sıralanır (ikinci tıklamada ters yön; Türkçe harf ve doğal sayı sırası, boşlar hep sonda).
+- Sayfalamalı listeler (kişiler, ekipman, sarf/aksesuar) **sunucuda**, tüm kayıtlar üzerinden sıralanır: `?sirala=<alan>&yon=asc|desc` (`utils/siralama.js`, görünümde `siraTh(alan, etiket)`; tabloya `data-siralama="sunucu"`).
+- Diğer tüm tablolar **tarayıcıda** sıralanır (`views/partials/siralama.ejs`; tarih gg.aa.yyyy ve Türkçe sayı biçimi tanınır). Hücreye `data-v` ile sıralama değeri verilebilir; `<th data-sirala="hayir">` ve işlem sütunları (başlığı boş) hariç; tabloyu hariç tutmak için `data-siralama="kapali"`.
+- Yeni liste görünümleri bu düzene uymalıdır.
+
 ## Kurallar
 
 - Silme yerine pasife alma; AKE silinmez, slug'ı başkasına verilmez.

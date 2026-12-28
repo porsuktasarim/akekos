@@ -1,0 +1,80 @@
+<%# Sütun başlığına tıklayarak sıralama (sayfalamasız tablolar, tarayıcıda).
+    Sunucuda sıralanan listeler <table data-siralama="sunucu">, hiç sıralanmayacaklar data-siralama="kapali" ile atlanır;
+    tek bir başlık data-sirala="hayir" ile dışarıda bırakılır. Hücrede data-v varsa sıralama değeri odur. %>
+<style>
+  th.sira-th { cursor: pointer; user-select: none; white-space: nowrap; }
+  th.sira-th > a { cursor: pointer; }
+  .sira-ikon { opacity: .35; font-size: .75em; }
+  th[aria-sort="ascending"] .sira-ikon, th[aria-sort="descending"] .sira-ikon { opacity: 1; }
+</style>
+<script data-ipucu="<%= t.sira_ipucu %>">
+(function () {
+  var IPUCU = (document.currentScript && document.currentScript.getAttribute('data-ipucu')) || '';
+  var COL = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' });
+  var TARIH = /^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?$/;
+  var SAYI = /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/;
+  function deger(td) {
+    var v = td.hasAttribute('data-v') ? td.getAttribute('data-v') : td.textContent;
+    v = String(v).replace(/\s+/g, ' ').trim();
+    if (v === '' || v === '—' || v === '-') return null;
+    var m = TARIH.exec(v);
+    if (m) return Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0));
+    if (SAYI.test(v)) return parseFloat(v.replace(/\./g, '').replace(',', '.'));
+    return v;
+  }
+  function karsilastir(a, b) {
+    if (typeof a === 'number' && typeof b === 'number') return a - b;
+    return COL.compare(String(a), String(b));
+  }
+  function kur(tablo) {
+    var thead = tablo.tHead;
+    if (!thead || !thead.rows.length) return;
+    var basliklar = Array.prototype.slice.call(thead.rows[thead.rows.length - 1].cells);
+    if (!basliklar.length || basliklar.some(function (h) { return h.colSpan > 1; })) return;
+    var N = basliklar.length;
+    // her gövdede yalnız tam hücreli satırlar varsa sıralanır (boş-liste satırı, açıklama satırı vb. olan gövde atlanır)
+    var govdeler = Array.prototype.filter.call(tablo.tBodies, function (g) {
+      return g.rows.length > 1 && Array.prototype.every.call(g.rows, function (r) {
+        return r.cells.length === N && !Array.prototype.some.call(r.cells, function (c) { return c.colSpan > 1; });
+      });
+    });
+    if (!govdeler.length) return;
+    var sirali = null;   // { ix, yon }
+    basliklar.forEach(function (th, ix) {
+      if (th.getAttribute('data-sirala') === 'hayir' || !th.textContent.trim()) return;
+      th.classList.add('sira-th'); th.setAttribute('aria-sort', 'none'); th.setAttribute('tabindex', '0'); th.setAttribute('role', 'button');
+      if (IPUCU) th.title = IPUCU;
+      var ikon = document.createElement('i'); ikon.className = 'fas fa-sort sira-ikon ms-1'; th.appendChild(ikon);
+      function calistir(e) {
+        if (e.target.closest && e.target.closest('a, button, input, select, label, form') && e.target !== th) return;
+        var yon = sirali && sirali.ix === ix && sirali.yon === 'asc' ? 'desc' : 'asc';
+        var k = yon === 'desc' ? -1 : 1;
+        govdeler.forEach(function (g) {
+          var satirlar = Array.prototype.map.call(g.rows, function (r, i) { return { r: r, i: i, v: deger(r.cells[ix]) }; });
+          satirlar.sort(function (a, b) {
+            var ab = a.v === null, bb = b.v === null;
+            if (ab || bb) return ab === bb ? a.i - b.i : (ab ? 1 : -1);   // boşlar her iki yönde sonda
+            var c = karsilastir(a.v, b.v);
+            return c ? c * k : a.i - b.i;
+          });
+          satirlar.forEach(function (o) { g.appendChild(o.r); });
+        });
+        basliklar.forEach(function (h) {
+          var i2 = h.querySelector('.sira-ikon'); if (!i2) return;
+          var aktif = h === th;
+          h.setAttribute('aria-sort', aktif ? (yon === 'asc' ? 'ascending' : 'descending') : 'none');
+          i2.className = 'fas sira-ikon ms-1 ' + (aktif ? (yon === 'asc' ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort');
+        });
+        sirali = { ix: ix, yon: yon };
+      }
+      th.addEventListener('click', calistir);
+      th.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); calistir(e); } });
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('table'), function (t) {
+    var d = t.getAttribute('data-siralama');
+    if (d === 'sunucu' || d === 'kapali') return;
+    kur(t);
+  });
+})();
+</script>

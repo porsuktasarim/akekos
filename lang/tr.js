@@ -872,6 +872,7 @@ module.exports = {
     akrAskiGun:     ['Uygunsuzluk giderilmezse askı süresi (gün)', 'Uygunsuzluk giderilemezse akreditasyonun askıda kalacağı süre; hatırlatma olarak gösterilir.', 'Yönetmelik md. 23(4): bir yıl (365 gün)'],
     akrBildirimGun: ['Değişiklik ve eksiklik bildirim süresi (gün)', 'Üye, belge, donanım değişikliklerinin il müdürlüğüne bildirileceği süre; asgari üye sayısı uyarısında gösterilir.', 'Yönetmelik md. 14(3) ve md. 21(2): on beş gün'],
   },
+  sira_ipucu:            'Sıralamak için tıklayınız',
   yetki_err:             'Bu işlem için yetkiniz bulunmamaktadır.',
   yetki_err_self:        'Kendi kullanıcı adınızı "sistem yöneticisi" işaretlemeden kişiye bağlamak erişiminizi kapatır; lütfen işaretleyiniz.',
   yetki_ad:              { yok: 'Yalnız kendi ekip sayfası', duzenle: 'Ekibin kişilerini görür ve düzenler', yonet: 'Ayrıca pasife alır, TC gösterir, ekibi yönetir' },

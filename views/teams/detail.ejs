@@ -68,7 +68,7 @@
         <% uyeler.forEach(u => { %>
           <tr>
             <td><a href="/personnel/<%= u.personel._id %>" class="text-decoration-none fw-semibold"><%= ad(u.personel) %></a><div class="small text-muted"><%= u.personel.unvan || '' %></div></td>
-            <td>
+            <td data-v="<%= u.gorevler.map(x => x.ad).join(', ') %>">
               <% if (typeof yeter === 'undefined' || yeter(duzey, 'yonet')) { %><form action="/teams/<%= org._id %>/members/<%= u._id %>" method="POST" class="d-flex flex-wrap gap-2 align-items-center">
                 <% gorevler.forEach(g => { %><label class="form-check form-check-inline m-0"><input type="checkbox" class="form-check-input" name="gorevler" value="<%= g._id %>" <%- u.gorevler.some(x => String(x._id) === String(g._id)) ? 'checked' : '' %>> <span class="small"><%= g.ad %></span></label><% }) %>
                 <input type="text" name="aciklama" class="form-control form-control-sm" style="width:170px" required minlength="5" maxlength="1000" placeholder="<%= t.ekip_reason_ph %>">

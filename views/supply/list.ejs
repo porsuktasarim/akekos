@@ -1,6 +1,7 @@
+<% if (typeof siraTh === 'undefined') { var siraTh = (a, e, c) => '<th' + (c ? ' class="' + c + '"' : '') + '>' + e + '</th>'; } if (typeof siraEk === 'undefined') { var siraEk = {}; } %>
 <%
   const baslik = t[kind + '_title'];
-  const sorgu = (ek) => '?' + new URLSearchParams({ q: filtre.q || '', org: filtre.org || '', kategori: filtre.kategori || '', durum: filtre.durum || '', uyari: filtre.uyari || '', konum: filtre.konum || '', ...ek }).toString();
+  const sorgu = (ek) => '?' + new URLSearchParams({ q: filtre.q || '', org: filtre.org || '', kategori: filtre.kategori || '', durum: filtre.durum || '', uyari: filtre.uyari || '', konum: filtre.konum || '', ...siraEk, ...ek }).toString();
 %>
 <%- include('../partials/header', { title: baslik }) %>
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -42,12 +43,12 @@
 </form>
 
 <div class="table-responsive">
-<table class="table table-hover align-middle">
+<table class="table table-hover align-middle" data-siralama="sunucu">
   <thead class="table-light">
     <tr>
-      <th><%= t.sup_col_name %></th>
-      <% if (sarfMi) { %><th><%= t.sup_col_category %></th><th class="text-end"><%= t.sup_col_stock %></th><th><%= t.sup_col_expiry %></th><% } else { %><th><%= t.sup_field_brand %> / <%= t.sup_field_model %></th><th><%= t.sup_col_status %></th><% } %>
-      <th><%= t.sup_col_org %></th><th><%= t.sup_col_location %></th>
+      <%- siraTh('ad', t.sup_col_name) %>
+      <% if (sarfMi) { %><%- siraTh('kategori', t.sup_col_category) %><%- siraTh('stok', t.sup_col_stock, 'text-end') %><%- siraTh('skt', t.sup_col_expiry) %><% } else { %><%- siraTh('marka', t.sup_field_brand + ' / ' + t.sup_field_model) %><%- siraTh('durum', t.sup_col_status) %><% } %>
+      <%- siraTh('org', t.sup_col_org) %><%- siraTh('konum', t.sup_col_location) %>
     </tr>
   </thead>
   <tbody>

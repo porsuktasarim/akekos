@@ -83,6 +83,10 @@ app.use((req, res, next) => {
 const Y = require('./utils/yetki');
 app.use(Y.yukle);
 
+// Sütun başlığı sıralaması (sunucu tarafı): görünümlerde <%- siraTh('alan', etiket) %>
+const SR = require('./utils/siralama');
+app.use((req, res, next) => { res.locals.siraTh = (alan, etiket, sinif) => SR.baslik(req, res.locals.siralama, alan, etiket, sinif); next(); });
+
 // Routes
 app.use('/',             require('./routes/auth'));
 app.use('/',             require('./routes/dashboard'));

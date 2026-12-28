@@ -13,6 +13,7 @@ const BakimKaydi = require('../models/BakimKaydi');
 const Konum = require('../models/Konum');
 const KonumHareketi = require('../models/KonumHareketi');
 const KONUM = require('../utils/konum');
+const SR = require('../utils/siralama');
 const { saveDoc, docPath, MIME } = require('../utils/docs');
 const uploadDoc = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 5 } });
 // Ana görsel: seçilmişse ve aktifse o, değilse ilk aktif fotoğraf. Aktif fotoğrafları ana görsel başta olacak biçimde döndürür.
@@ -245,15 +246,32 @@ router.get('/', async (req, res) => {
     { const gf = GARANTI.garantiFiltre(garanti); if (gf) Object.assign(filtre, gf); }
 
     const limit = 25;
-    const skip  = (parseInt(sayfa) - 1) * limit;
+    const skip  = ((parseInt(sayfa) || 1) - 1) * limit;
     const toplam = await Demirbase.countDocuments(filtre);
 
-    const demirbaslar = await Demirbase.find(filtre)
-      .populate({ path: 'ekipmanTipi', populate: { path: 'anaKategori', select: 'ad ikon' } })
-      .populate('orgId', 'ad slug')
-      .sort({ createdAt: -1 })
-      .skip(skip).limit(limit)
-      .lean();
+    const t = res.locals.t;
+    const SIRA = {   // sütun → sıralama değeri (başlığa tıklanınca tüm kayıtlar üzerinden, sunucuda)
+      barkod: d => d.barkod,
+      kategori: d => d.ekipmanTipi && d.ekipmanTipi.anaKategori && d.ekipmanTipi.anaKategori.ad,
+      tip: d => d.ekipmanTipi && `${d.ekipmanTipi.altKategori || ''} ${d.ekipmanTipi.tipNotu || ''}`.trim(),
+      marka: d => [d.marka, d.model].filter(Boolean).join(' '),
+      durum: d => t['equip_status_' + d.durum] || d.durum,
+      org: d => d.orgId && d.orgId.ad,
+      tkys: d => d.tkys && d.tkys.tifNo && String(d.tkys.tifNo).trim(),
+    };
+    const sr = SR.oku(req.query, SIRA);
+    SR.goruntuye(res, sr);
+    const tamPopulate = q => q.populate({ path: 'ekipmanTipi', populate: { path: 'anaKategori', select: 'ad ikon' } }).populate('orgId', 'ad slug');
+    let demirbaslar;
+    if (!sr) {
+      demirbaslar = await tamPopulate(Demirbase.find(filtre)).sort({ createdAt: -1 }).skip(skip).limit(limit).lean();
+    } else {
+      const hafif = await Demirbase.find(filtre).select('barkod ekipmanTipi marka model durum orgId tkys.tifNo')
+        .populate({ path: 'ekipmanTipi', select: 'altKategori tipNotu anaKategori', populate: { path: 'anaKategori', select: 'ad' } })
+        .populate('orgId', 'ad').sort({ createdAt: -1 }).lean();
+      const { idler } = SR.sayfaIdleri(hafif, SIRA[sr.alan], sr, parseInt(sayfa) || 1, limit);
+      demirbaslar = SR.idSirasinaDiz(await tamPopulate(Demirbase.find({ _id: { $in: idler } })).lean(), idler);
+    }
 
     demirbaslar.forEach(d => { anaFotoAyarla(d); d.fotograflar = d.fotograflar.slice(0, 1); });
     const orglar  = await orgSecenekleri();

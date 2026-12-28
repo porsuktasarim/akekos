@@ -19,6 +19,7 @@ const SarfHareketi = require('../models/SarfHareketi');
 const Aksesuar = require('../models/Aksesuar');
 const KONUM = require('../utils/konum');
 const M = require('../utils/malzeme');
+const SR = require('../utils/siralama');
 
 const metin = (v, n = 300) => String(v || '').trim().slice(0, n);
 const qrSvg = (text) => QRCode.toString(String(text), { type: 'svg', margin: 0, errorCorrectionLevel: 'M' });
@@ -92,11 +93,26 @@ function olustur(kind) {
       if (q) { const re = new RegExp(esc(q), 'i'); f.$and = (f.$and || []).concat([{ $or: [{ ad: re }, { marka: re }, { barkod: re }] }]); }
       if (sarfMi && uyari === '1') f.$and = (f.$and || []).concat([M.sarfUyariFiltre()]);
       const sf = Math.max(1, parseInt(sayfa) || 1);
-      const [toplam, liste, orglar, { map, yol }] = await Promise.all([
-        Model.countDocuments(f),
-        Model.find(f).populate('orgId', 'ad').sort({ ad: 1 }).skip((sf - 1) * LIMIT).limit(LIMIT).lean(),
-        orgSecenekleri(), KONUM.yolHaritasi(),
-      ]);
+      const konumYolu = (x, harita) => (x.konumId && harita.map.get(String(x.konumId)) ? harita.yol(harita.map.get(String(x.konumId))) : '');
+      const SIRA = {   // sütun → sıralama değeri (başlığa tıklanınca tüm kayıtlar üzerinden, sunucuda)
+        ad: x => x.ad, org: x => x.orgId && x.orgId.ad, konum: x => x._konumYol,
+        ...(sarfMi
+          ? { kategori: x => t['sup_cat_' + x.kategori], stok: x => x.miktar, skt: x => { const d = x.skt || x.tett; return d ? new Date(d).getTime() : null; } }
+          : { marka: x => [x.marka, x.model].filter(Boolean).join(' / '), durum: x => t['sup_status_' + x.durum] || x.durum }),
+      };
+      const sr = SR.oku(req.query, SIRA);
+      SR.goruntuye(res, sr);
+      const [toplam, orglar, harita] = await Promise.all([Model.countDocuments(f), orgSecenekleri(), KONUM.yolHaritasi()]);
+      const { map, yol } = harita;
+      let liste;
+      if (!sr) {
+        liste = await Model.find(f).populate('orgId', 'ad').sort({ ad: 1 }).skip((sf - 1) * LIMIT).limit(LIMIT).lean();
+      } else {
+        const hafif = await Model.find(f).select('ad kategori miktar skt tett marka model durum orgId konumId').populate('orgId', 'ad').sort({ ad: 1 }).lean();
+        hafif.forEach(x => { x._konumYol = konumYolu(x, harita); });
+        const { idler } = SR.sayfaIdleri(hafif, SIRA[sr.alan], sr, sf, LIMIT);
+        liste = SR.idSirasinaDiz(await Model.find({ _id: { $in: idler } }).populate('orgId', 'ad').lean(), idler);
+      }
       liste.forEach(x => { x.konumYol = x.konumId && map.get(String(x.konumId)) ? yol(map.get(String(x.konumId))) : ''; if (sarfMi) x.uyari = M.sarfUyari(x); });
       res.render('supply/list', { ...ortak, liste, orglar, filtre: req.query, sayfa: sf, toplam, toplamSayfa: Math.ceil(toplam / LIMIT), Sarf, Aksesuar });
     } catch (e) { req.flash('hata', t.sup_err_generic + e.message); res.redirect('/'); }

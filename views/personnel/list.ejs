@@ -1,5 +1,6 @@
+<% if (typeof siraTh === 'undefined') { var siraTh = (a, e, c) => '<th' + (c ? ' class="' + c + '"' : '') + '>' + e + '</th>'; } if (typeof siraEk === 'undefined') { var siraEk = {}; } %>
 <%
-  const q = (ek) => '?' + new URLSearchParams({ q: filtre.q || '', org: filtre.org || '', tur: filtre.tur || '', durum: filtre.durum || '', yedek: filtre.yedek || '', ...ek }).toString();
+  const q = (ek) => '?' + new URLSearchParams({ q: filtre.q || '', org: filtre.org || '', tur: filtre.tur || '', durum: filtre.durum || '', yedek: filtre.yedek || '', ...siraEk, ...ek }).toString();
 %>
 <%- include('../partials/header', { title: baslik }) %>
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -21,8 +22,8 @@
   <div class="col-auto"><button class="btn btn-sm btn-outline-primary"><i class="fas fa-search"></i></button> <a href="/personnel" class="btn btn-outline-secondary btn-sm"><i class="fas fa-times"></i></a></div>
 </form>
 <div class="table-responsive">
-<table class="table table-hover align-middle">
-  <thead class="table-light"><tr><th><%= t.pers_col_name %></th><th><%= t.pers_f_title %></th><th><%= t.pers_f_org %></th><th><%= t.pers_f_type %></th><th><%= t.pers_f_phone %></th></tr></thead>
+<table class="table table-hover align-middle" data-siralama="sunucu">
+  <thead class="table-light"><tr><%- siraTh('ad', t.pers_col_name) %><%- siraTh('unvan', t.pers_f_title) %><%- siraTh('org', t.pers_f_org) %><%- siraTh('tur', t.pers_f_type) %><%- siraTh('telefon', t.pers_f_phone) %></tr></thead>
   <tbody>
   <% if (!liste.length) { %><tr><td colspan="5" class="text-muted text-center py-4"><%= t.pers_none %></td></tr><% } %>
   <% liste.forEach(x => { %>
