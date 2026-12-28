@@ -92,6 +92,7 @@ app.use('/',             require('./routes/auth'));
 app.use('/',             require('./routes/dashboard'));
 app.use('/organization', require('./routes/organization'));
 app.use('/settings',     Y.tamGerek, require('./routes/settings'));
+app.use('/personnel',    require('./routes/personnelKimlik')); // /:id/foto, /:id/kimlik (kimlik kartı)
 app.use('/personnel',    require('./routes/personnelKkd'));    // /:id/kkd ve tutanak
 app.use('/personnel',    require('./routes/personnelDocs'));   // /personnel/documents ve belge rotaları, /:id'den önce
 app.use('/personnel',    require('./routes/personnel'));

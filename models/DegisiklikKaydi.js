@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 /** Değişiklik günlüğü: akreditasyon ve ekip kayıtlarında yapılan her değişiklik açıklamasıyla (gerekçe) saklanır. Silinmez. */
 const DegisiklikKaydiSchema = new mongoose.Schema({
-  tur:       { type: String, enum: ['akreditasyon', 'ekip_uyelik', 'ekip_mentor'], required: true },
+  tur:       { type: String, enum: ['akreditasyon', 'ekip_uyelik', 'ekip_mentor', 'kimlik'], required: true },
   hedef:     { type: mongoose.Schema.Types.ObjectId, required: true },
   org:       { type: mongoose.Schema.Types.ObjectId, ref: 'Organization', default: null },
   personel:  { type: mongoose.Schema.Types.ObjectId, ref: 'Personel', default: null },

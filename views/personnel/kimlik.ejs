@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title><%= t.kimlik_doc_title %> — <%= p.ad %> <%= p.soyad %></title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <style>
+    /* Bakanlık Kurumsal Kimlik Kılavuzu 4.5: 8,5 × 5,5 cm kart, yazı Myriad Pro, kırmızı PANTONE 199C; kart burada dikey (55 × 85 mm) */
+    @page { size: 55mm 85mm; margin: 0; }
+    * { box-sizing: border-box; }
+    body { background: #e9ecf1; font-family: 'Myriad Pro', 'Source Sans 3', 'Segoe UI', Arial, sans-serif; }
+    .yuzler { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; padding: 16px; }
+    .kart { width: 55mm; height: 85mm; background: #fff; border: .2mm solid #9aa0a6; border-radius: 3mm; overflow: hidden; position: relative; color: #4d4f53; margin: 0; break-after: page; page-break-after: always; }
+    .kart:last-child { break-after: auto; page-break-after: auto; }
+    .bant { background: #e30613; color: #fff; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 700; text-transform: uppercase; }
+    .on .bant { height: 17mm; padding: 1.6mm 1.5mm; gap: 1mm; }
+    .roz { flex: none; width: 10mm; height: 10mm; }
+    .antet { flex: 1; line-height: 1.25; font-size: 5.2pt; }
+    .antet .a { font-size: 5.6pt; } .antet .t { font-size: 5pt; } .antet .d { font-weight: 600; font-size: 4.6pt; }
+    .foto { position: absolute; left: 15mm; top: 19mm; width: 25mm; height: 30mm; background: #dfe3e6; border: .2mm solid #b9bfc4; overflow: hidden; }
+    .foto img, .foto svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .ad { position: absolute; left: 2mm; right: 2mm; top: 50mm; text-align: center; font-weight: 700; font-size: 9pt; white-space: nowrap; color: #2b2d30; }
+    .unvan { position: absolute; left: 2mm; right: 2mm; top: 55.3mm; text-align: center; font-size: 6.6pt; white-space: nowrap; }
+    .alan { position: absolute; left: 3mm; right: 3mm; top: 60mm; text-align: center; line-height: 1.2; }
+    .alan b { display: block; font-size: 4.4pt; letter-spacing: .2pt; color: #8a8d91; font-weight: 700; text-transform: uppercase; }
+    .alan span { display: block; font-size: 6.6pt; font-weight: 600; color: #2b2d30; white-space: nowrap; }
+    .qr { position: absolute; left: 19.5mm; top: 66mm; width: 16mm; height: 16mm; }
+    .qr svg { width: 100%; height: 100%; display: block; }
+    .arka .bant { height: 10mm; font-size: 5.6pt; line-height: 1.25; }
+    .il { position: absolute; left: 4mm; right: 4mm; top: 13mm; text-align: center; font-weight: 700; font-size: 6.4pt; line-height: 1.25; color: #2b2d30; text-transform: uppercase; }
+    .ake { position: absolute; left: 4mm; right: 4mm; top: 21.5mm; text-align: center; font-size: 5.6pt; font-weight: 600; }
+    .ayrac { position: absolute; left: 6mm; right: 6mm; top: 27mm; border-top: .2mm solid #c9ced2; }
+    .metin { position: absolute; left: 5mm; right: 5mm; top: 29.5mm; font-size: 5.1pt; line-height: 1.35; text-align: center; }
+    .metin p { margin: 0; } .metin p + p { margin-top: 1.6mm; }
+    .tel { position: absolute; left: 5mm; right: 5mm; top: 58mm; text-align: center; }
+    .tel b { display: block; font-size: 4.4pt; letter-spacing: .2pt; color: #8a8d91; text-transform: uppercase; }
+    .tel span { font-size: 8pt; font-weight: 700; color: #2b2d30; }
+    .imza { position: absolute; right: 5mm; bottom: 5mm; text-align: center; width: 24mm; font-size: 5.2pt; }
+    .imza .c { border-top: .2mm solid #8a8d91; margin: 7mm 0 .6mm; } .imza b { display: block; font-weight: 700; color: #2b2d30; }
+    .alt { position: absolute; left: 5mm; bottom: 5mm; width: 22mm; font-size: 4.6pt; line-height: 1.3; color: #8a8d91; }
+    @media print { body { background: #fff; } .yuzler { display: block; padding: 0; } .kart { border: 0; border-radius: 0; } .no-print { display: none !important; } }
+  </style>
+</head>
+<body>
+<div class="no-print text-center py-2">
+  <button class="btn btn-primary btn-sm" onclick="window.print()"><i class="fas fa-print me-1"></i><%= t.kimlik_print_btn %></button>
+  <a href="/personnel/<%= p._id %>" class="btn btn-outline-secondary btn-sm"><%= t.back %></a>
+  <div class="small text-muted mt-1"><%= t.kimlik_print_hint %></div>
+  <% if (!fotoVar) { %><div class="alert alert-warning py-1 small mx-auto mt-2" style="max-width:520px"><%= t.kimlik_no_photo_warn %></div><% } %>
+  <% if (!yaz.birim) { %><div class="alert alert-warning py-1 small mx-auto mt-2" style="max-width:520px"><%= t.kimlik_no_unit_warn %></div><% } %>
+</div>
+<div class="yuzler">
+  <div class="kart on">
+    <div class="bant"><img class="roz" src="<%= rozet.bayrak %>" alt="">
+      <div class="antet"><div class="a"><%= t.kimlik_top1 %></div><div class="t"><%= t.kimlik_top2 %></div><div class="d"><%= t.kimlik_top3 %></div><div class="d"><%= t.kimlik_top4 %></div></div>
+      <img class="roz" src="<%= rozet.bakanlik %>" alt=""></div>
+    <div class="foto"><% if (fotoVar) { %><img src="/personnel/<%= p._id %>/foto" alt=""><% } else { %><svg viewBox="0 0 25 30"><circle cx="12.5" cy="11" r="5.2" fill="#aab1b7"/><path d="M2 30c0-8 4.5-12 10.5-12S23 22 23 30z" fill="#aab1b7"/></svg><% } %></div>
+    <div class="ad" id="ad"><%= yaz.adSoyad %></div>
+    <div class="unvan" id="unvan"><%= yaz.unvan %></div>
+    <div class="alan"><b><%= t.kimlik_unit_label %></b><span id="birim"><%= yaz.birim %></span></div>
+    <div class="qr"><%- qr %></div>
+  </div>
+  <div class="kart arka">
+    <div class="bant"><div><%= t.kimlik_top1 %><br><%= t.kimlik_top2 %></div></div>
+    <% if (ilAd) { %><div class="il"><%= ilAd %></div><% } %>
+    <div class="ake"><%= t.kimlik_back_team %></div>
+    <div class="ayrac"></div>
+    <div class="metin"><p><%= t.kimlik_back_p1 %></p><p><%= t.kimlik_back_p2 %></p><p><%= t.kimlik_back_p3 %></p></div>
+    <div class="tel"><b><%= t.kimlik_phone_label %></b><span><%= t.kimlik_phone %></span></div>
+    <div class="alt"><%= t.kimlik_back_note %></div>
+    <div class="imza"><div class="c"></div><b><%= t.kimlik_sign_title %></b></div>
+  </div>
+</div>
+<script>
+// Uzun ad / unvan / birim tek satırda kalsın: sığana dek küçült
+[['ad', 9], ['unvan', 6.6], ['birim', 6.6]].forEach(function (x) {
+  var e = document.getElementById(x[0]); if (!e) return; e.style.display = 'block';
+  var s = x[1]; while (e.scrollWidth > e.clientWidth && s > 3.8) { s -= .2; e.style.fontSize = s + 'pt'; }
+});
+</script>
+</body>
+</html>

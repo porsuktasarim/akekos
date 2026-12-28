@@ -44,6 +44,10 @@ const PersonelSchema = new mongoose.Schema({
   ehliyetler:[{ ad: { type: String, trim: true }, gecerlilik: { type: Date, default: null } }],   // Ehliyet B, SRC-1 …
   ilDegisikligi: { type: String, enum: ['evet', 'hayir', ''], default: '' },                    // 5 yıl içinde il değişikliği düşünüyor mu
 
+  foto:      { yol: { type: String, default: '' }, tarih: { type: Date, default: null } },   // kimlik kartı fotoğrafı (uploads/_ozel/personel/<id>/)
+  kimlikKodu:{ type: String, trim: true, unique: true, sparse: true },    // kimlik kartı karekodundaki rastgele kod (/k/<kod>); kart kaybolunca yenilenir
+  kimlikKoduTarihi: { type: Date, default: null },
+
   kullaniciAdi: { type: String, trim: true, lowercase: true, unique: true, sparse: true },   // iç personelde hesap; dış/geçici için isteğe bağlı
   rol:       { type: String, default: 'uye', trim: true },                                    // roller sonraki işte; şimdilik yer tutucu
   notlar:    { type: String, default: '', trim: true },

@@ -99,6 +99,32 @@
       <% } else { %><div><% zimmetler.forEach(z => { %><span class="badge bg-light text-dark border me-1 mb-1"><%= z.kalem ? z.kalem.ad : '—' %><%= z.beden ? ' · ' + z.beden : '' %><%= z.adet > 1 ? ' ×' + z.adet : '' %></span><% }) %></div><% } %>
     </div>
   </div>
+  <% if (typeof yeter === 'undefined' || yeter(duzey, 'duzenle')) { %><div class="col-12" id="kimlik">
+    <div class="card p-3">
+      <h6 class="mb-2"><i class="fas fa-id-card me-1"></i><%= t.kimlik_card_title %></h6>
+      <div class="d-flex flex-wrap gap-3 align-items-start">
+        <div style="width:60px;height:72px;background:#e9ecef;border:1px solid #ced4da;overflow:hidden;flex:none"><% if (p.foto && p.foto.yol) { %><img src="/personnel/<%= p._id %>/foto" alt="" style="width:100%;height:100%;object-fit:cover"><% } else { %><div class="text-muted small p-1 text-center" style="line-height:1.1;padding-top:22px"><i class="fas fa-user"></i></div><% } %></div>
+        <div class="flex-grow-1">
+          <form action="/personnel/<%= p._id %>/foto" method="POST" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-center">
+            <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" class="form-control form-control-sm" style="max-width:280px" required>
+            <button class="btn btn-sm btn-outline-primary"><i class="fas fa-upload me-1"></i><%= t.kimlik_photo_upload %></button>
+          </form>
+          <div class="form-text"><%= p.foto && p.foto.yol ? t.kimlik_photo_hint : t.kimlik_photo_none + ' ' + t.kimlik_photo_hint %></div>
+        </div>
+        <div class="d-flex flex-column gap-1">
+          <a href="/personnel/<%= p._id %>/kimlik" target="_blank" rel="noopener" class="btn btn-sm btn-primary"><i class="fas fa-id-card me-1"></i><%= t.kimlik_open %></a>
+          <% if (typeof yeter === 'undefined' || yeter(duzey, 'yonet')) { %>
+            <% if (p.foto && p.foto.yol) { %><form action="/personnel/<%= p._id %>/foto/remove" method="POST"><button class="btn btn-sm btn-outline-secondary w-100"><%= t.kimlik_photo_remove %></button></form><% } %>
+            <details><summary class="small text-muted" style="cursor:pointer"><%= t.kimlik_code_renew %></summary>
+              <form action="/personnel/<%= p._id %>/kimlik/kod" method="POST" class="mt-1" onsubmit="return confirm('<%= t.kimlik_code_renew_confirm %>')">
+                <input type="text" name="aciklama" class="form-control form-control-sm mb-1" required minlength="5" maxlength="1000" placeholder="<%= t.ekip_reason_ph %>">
+                <button class="btn btn-sm btn-outline-danger w-100"><%= t.kimlik_code_renew %></button>
+                <div class="form-text"><%= t.kimlik_code_renew_hint %></div></form></details>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  </div><% } %>
   <div class="col-12" id="akreditasyon">
     <div class="card p-3">
       <div class="d-flex justify-content-between align-items-center mb-2">
