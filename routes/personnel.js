@@ -24,6 +24,7 @@ const G = require('../utils/gizli');
 const Y = require('../utils/yetki');
 const SR = require('../utils/siralama');
 const RK = require('../utils/renk');
+const EkipGorevi = require('../models/EkipGorevi');
 const router = express.Router();
 const LIMIT = 30;
 const metin = (v, n = 300) => String(v || '').trim().slice(0, n);
@@ -196,7 +197,19 @@ router.get('/:id', Y.kisiGerek('oku'), async (req, res) => {
   ]);
   const ek = [...new Set(belgeler.map(b => String(b.tur)))].filter(id => !turler.some(x => String(x._id) === id));   // pasife alınmış / bu personele uygulanmayan türlerin kayıtları da görünsün
   if (ek.length) turler.push(...await BelgeTuru.find({ _id: { $in: ek } }).lean());
-  res.render('personnel/detail', { baslik: `${p.ad} ${p.soyad}`, p, P: Personel, belge: B.ozet(turler, belgeler, Number(uyariGun) || 60), zimmetler, akrler: akrler.map(a => ({ a, g: A.gorunen(a, Number(akrUyariGun) || 90) })), uyelikler, mentorluklar, duzey: await Y.kisiDuzeyi(req, p._id) });
+  // Ekip üyelikleri: ekibin yerli akreditasyonu (hizmet alanı · düzey) ve ekibe ekleme/çıkarma için gerekenler
+  const ekipIdler = uyelikler.map(u => u.org && u.org._id).filter(Boolean);
+  const ekipAkrler = ekipIdler.length ? await Akreditasyon.find({ hedef: 'ekip', org: { $in: ekipIdler }, aktif: true, durum: { $in: ['aktif', 'askida'] } }).populate('hizmetAlani', 'ad').lean() : [];
+  const ekipAkr = {}; ekipAkrler.forEach(a => { ekipAkr[String(a.org)] = a; });
+  const yonetilen = req.yetki && req.yetki.tam ? null : Y.ekipIdleri((req.yetki || {}).ekipler, 'yonet');
+  const uyeOlunan = new Set(ekipIdler.map(String));
+  const aday = await Organization.find({ kademe: 'alt_birim', aktif: true, ...(yonetilen ? { _id: { $in: yonetilen } } : {}) }).select('ad slug ust').populate('ust', 'ad').sort('slug').lean();
+  const adayAkr = aday.length ? await Akreditasyon.find({ hedef: 'ekip', org: { $in: aday.map(x => x._id) }, aktif: true, durum: { $in: ['aktif', 'askida'] } }).populate('hizmetAlani', 'ad').lean() : [];
+  const adayAkrHarita = {}; adayAkr.forEach(a => { adayAkrHarita[String(a.org)] = a; });
+  const ekipSecenek = aday.filter(x => !uyeOlunan.has(String(x._id))).map(x => ({ _id: x._id, ad: x.ad, ust: x.ust && x.ust.ad, akr: adayAkrHarita[String(x._id)] || null }));
+  const ekipGorevleri = ekipSecenek.length ? await EkipGorevi.find({ aktif: true }).sort({ sira: 1, ad: 1 }).select('ad').lean() : [];
+  const yonetebilir = u => !!(req.yetki && (req.yetki.tam || (yonetilen || []).includes(String(u.org._id))));
+  res.render('personnel/detail', { baslik: `${p.ad} ${p.soyad}`, p, P: Personel, ekipAkr, ekipSecenek, ekipGorevleri, yonetebilir, belge: B.ozet(turler, belgeler, Number(uyariGun) || 60), zimmetler, akrler: akrler.map(a => ({ a, g: A.gorunen(a, Number(akrUyariGun) || 90) })), uyelikler, mentorluklar, duzey: await Y.kisiDuzeyi(req, p._id) });
 });
 
 router.get('/:id/edit', Y.kisiGerek('duzenle'), async (req, res) => {

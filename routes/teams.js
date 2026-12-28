@@ -27,6 +27,8 @@ const Y = require('../utils/yetki');
 
 const router = express.Router();
 const gecerliId = id => mongoose.isValidObjectId(id);
+/** Kişi sayfasından gelen istekler (donus=personel:<id>) aynı kişi sayfasına döner; yoksa ekip sayfasına */
+const geri = (req, org) => { const m = /^personel:([0-9a-f]{24})$/.exec(String(req.body.donus || '')); return m ? `/personnel/${m[1]}#ekipler` : `/teams/${org._id}#uyeler`; };
 const liste = v => (Array.isArray(v) ? v : v ? [v] : []).filter(gecerliId);
 
 async function bildirimGun() { const V = Ayar.VARSAYILAN; return Number(await Ayar.al('akrBildirimGun', V.akrBildirimGun)) || V.akrBildirimGun; }
@@ -110,7 +112,7 @@ router.post('/:id/members', Y.ekipGerek('yonet'), async (req, res) => {
     await D.yaz(req, { tur: 'ekip_uyelik', hedef: u._id, org: org._id, personel: p._id, islem: 'ekle', ozet: `${E.adSoyad(p)} (${new Date(giris).toISOString().slice(0, 10)})` });
     req.flash('basarili', t.ekip_member_added(E.adSoyad(p)));
   } catch (e) { req.flash('hata', e.message); }
-  res.redirect(`/teams/${org._id}#uyeler`);
+  res.redirect(geri(req, org));
 });
 
 router.post('/:id/members/:mid', Y.ekipGerek('yonet'), async (req, res) => {
@@ -143,7 +145,7 @@ router.post('/:id/members/:mid/remove', Y.ekipGerek('yonet'), async (req, res) =
     await D.yaz(req, { tur: 'ekip_uyelik', hedef: u._id, org: org._id, personel: u.personel, islem: 'cikar', ozet: new Date(cikis).toISOString().slice(0, 10), aciklama });
     req.flash('basarili', t.ekip_member_removed);
   } catch (e) { req.flash('hata', e.message); }
-  res.redirect(`/teams/${org._id}#uyeler`);
+  res.redirect(geri(req, org));
 });
 
 // ── Mentörler ────────────────────────────────────────────────────────────────

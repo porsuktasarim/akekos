@@ -71,6 +71,9 @@ Yeni modül eklerken: dil anahtarları → model → route → view → `utils/d
 ### Ekip noktaları
 Personel listesinde her kişinin bağlı birimi (AKE/birim) sütununda, aktif üyesi olduğu her ekip (alt birim) için bir renkli nokta görünür; üzerine gelince ekibin adı (varsa kısa adı) yazar. Renk birim formundan seçilir (`renk`, #rrggbb); seçilmezse birimin kimliğinden sabit bir renk türetilir (`utils/renk.js`). `renk` sütunu organizasyon toplu aktarımında da vardır.
 
+### Kişi sayfasında ekipler
+Personel sayfasında üyesi olunan her ekip "ekip adı – akreditasyon (hizmet alanı) – düzey" biçiminde yazılır (ekibin akreditasyonu yoksa "akreditasyonsuz"). Ekipte `yonet` düzeyi olanlar buradan ekibe ekleyebilir (giriş tarihi, görevler) ve ekipten çıkarabilir (çıkış tarihi, açıklama); işlem ekip sayfasındaki rotaları kullanır (`donus=personel:<id>` ile kişi sayfasına döner), aynı denetimler ve değişiklik günlüğü geçerlidir.
+
 ### Liste sıralaması
 Her liste tablosunda sütun başlığına tıklanınca sıralanır (ikinci tıklamada ters yön; Türkçe harf ve doğal sayı sırası, boşlar hep sonda).
 - Sayfalamalı listeler (kişiler, ekipman, sarf/aksesuar) **sunucuda**, tüm kayıtlar üzerinden sıralanır: `?sirala=<alan>&yon=asc|desc` (`utils/siralama.js`, görünümde `siraTh(alan, etiket)`; tabloya `data-siralama="sunucu"`).

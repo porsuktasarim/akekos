@@ -118,9 +118,27 @@
         </div>
       <% }) %>
       <% if (eski.length) { %><div class="small text-muted mt-2"><%= t.akr_history %>: <% eski.forEach((x, i) => { %><%= i ? ', ' : '' %><a href="/accreditations/<%= x.a._id %>/edit" class="text-muted"><%= x.a.hizmetAlani ? x.a.hizmetAlani.ad : '—' %><%= x.a.duzey ? ' · ' + x.a.duzey : '' %> (<%= t['akr_state_' + x.g.durum] %>)</a><% }) %></div><% } %>
-      <% if (uyelikler.length || mentorluklar.length) { %><hr class="my-2">
-        <% uyelikler.forEach(u => { %><div class="small"><i class="fas fa-people-group me-1 text-muted"></i><a href="/teams/<%= u.org._id %>" class="text-decoration-none fw-semibold"><%= u.org.ad %></a> <span class="text-muted">· <%= u.gorevler.length ? u.gorevler.map(g => g.ad).join(', ') : t.ekip_no_role %></span></div><% }) %>
+      <% const _ea = typeof ekipAkr === 'undefined' ? {} : ekipAkr, _es = typeof ekipSecenek === 'undefined' ? [] : ekipSecenek, _yb = typeof yonetebilir === 'function' ? yonetebilir : (() => false); %>
+      <% if (uyelikler.length || mentorluklar.length || _es.length) { %><hr class="my-2" id="ekipler">
+        <% uyelikler.forEach(u => { const ea = _ea[String(u.org._id)]; %><div class="small d-flex flex-wrap align-items-center gap-1 mb-1"><i class="fas fa-people-group me-1 text-muted"></i><a href="/teams/<%= u.org._id %>" class="text-decoration-none fw-semibold"><%= u.org.ad %></a>
+          <span>– <%= ea && ea.hizmetAlani ? ea.hizmetAlani.ad : t.pers_team_unaccr %><%= ea ? ' – ' + (ea.duzey || t.pers_team_no_level) : '' %></span>
+          <span class="text-muted">· <%= u.gorevler.length ? u.gorevler.map(g => g.ad).join(', ') : t.ekip_no_role %></span>
+          <% if (_yb(u)) { %><details class="ms-auto"><summary class="text-danger" style="cursor:pointer;list-style:none"><i class="fas fa-user-minus" title="<%= t.ekip_remove %>"></i></summary>
+            <form action="/teams/<%= u.org._id %>/members/<%= u._id %>/remove" method="POST" class="d-flex flex-wrap gap-1 mt-1" onsubmit="return confirm('<%= t.ekip_remove_confirm %>')">
+              <input type="hidden" name="donus" value="personel:<%= p._id %>">
+              <input type="date" name="cikis" class="form-control form-control-sm" style="width:auto" required title="<%= t.ekip_f_exit %>">
+              <input type="text" name="aciklama" class="form-control form-control-sm" style="width:170px" required minlength="5" maxlength="1000" placeholder="<%= t.ekip_reason_ph %>">
+              <button class="btn btn-sm btn-outline-danger py-0"><%= t.ekip_remove %></button></form></details><% } %></div><% }) %>
         <% mentorluklar.forEach(m => { %><div class="small"><i class="fas fa-user-graduate me-1 text-muted"></i><%= t.ekip_mentor_of %> <a href="/teams/<%= m.org._id %>#mentorler" class="text-decoration-none fw-semibold"><%= m.org.ad %></a></div><% }) %>
+        <% if (_es.length) { %><details class="mt-1"><summary class="small text-primary" style="cursor:pointer"><i class="fas fa-plus me-1"></i><%= t.pers_team_add %></summary>
+          <form method="POST" class="row g-2 align-items-end mt-1" onsubmit="this.action='/teams/' + this.ekip.value + '/members'">
+            <input type="hidden" name="donus" value="personel:<%= p._id %>"><input type="hidden" name="personel" value="<%= p._id %>">
+            <div class="col-12"><select name="ekip" class="form-select form-select-sm" required><option value=""><%= t.pers_team_pick %></option>
+              <% _es.forEach(e => { %><option value="<%= e._id %>"><%= e.ad %> – <%= e.akr && e.akr.hizmetAlani ? e.akr.hizmetAlani.ad + ' – ' + (e.akr.duzey || t.pers_team_no_level) : t.pers_team_unaccr %></option><% }) %></select></div>
+            <div class="col-auto"><label class="form-label small mb-0"><%= t.ekip_f_entry %></label><input type="date" name="giris" class="form-control form-control-sm" required></div>
+            <div class="col"><label class="form-label small mb-0"><%= t.ekip_col_roles %></label><div class="d-flex flex-wrap gap-2"><% (typeof ekipGorevleri === 'undefined' ? [] : ekipGorevleri).forEach(g => { %><label class="form-check form-check-inline m-0 small"><input type="checkbox" class="form-check-input" name="gorevler" value="<%= g._id %>"> <%= g.ad %></label><% }) %></div></div>
+            <div class="col-auto"><button class="btn btn-sm btn-primary"><%= t.ekip_add %></button></div>
+          </form><div class="form-text"><%= t.pers_team_add_hint %></div></details><% } %>
       <% } %>
     </div>
   </div>
