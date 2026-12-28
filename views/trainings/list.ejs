@@ -6,6 +6,7 @@
   <h4><i class="fas fa-graduation-cap me-2"></i><%= t.eg_track_title %></h4>
   <div class="d-flex gap-2">
     <% if (typeof yetki === 'undefined' || yetki.tam) { %><a href="/data/personnel_training/import" class="btn btn-outline-secondary btn-sm"><i class="fas fa-upload me-1"></i><%= t.data_import %></a>
+    <a href="/data/personnel_training/template.xlsx" class="btn btn-outline-secondary btn-sm"><i class="fas fa-file-excel me-1"></i><%= t.data_template %></a>
     <a href="/data/personnel_training/export.xlsx" class="btn btn-outline-secondary btn-sm"><i class="fas fa-download me-1"></i><%= t.data_export %></a>
     <a href="/settings/training-types" class="btn btn-outline-secondary btn-sm"><i class="fas fa-gear me-1"></i><%= t.set_eg_title %></a><% } %>
     <a href="/personnel" class="btn btn-outline-secondary btn-sm"><%= t.back %></a>
