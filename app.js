@@ -104,6 +104,7 @@ app.use('/personnel',    require('./routes/personnel'));
 app.use('/trainings',     require('./routes/trainings'));       // Eğitim Takibi
 app.use('/accreditations', require('./routes/accreditations'));
 app.use('/teams',        require('./routes/teams'));
+app.use('/operations',   require('./routes/operations'));   // Operasyon Takibi + AFAD formları
 app.use('/equipment',    require('./routes/equipment'));
 app.use('/depot',        require('./routes/depot'));
 app.use('/consumables',  require('./routes/supply').sarf);

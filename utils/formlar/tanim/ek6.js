@@ -1,0 +1,37 @@
+'use strict';
+const Y = require('../yardimci');
+const kutu = (id, k, o = {}) => ({ id, giris: 'metin', k, ...o });
+module.exports = {
+  kod: 'ek6', ek: 'EK-6', sablon: 'ek6-calisma-alani-rapor.pdf', baslik: 'Çalışma Alanı Rapor Formu', cok: true,
+  alanlar: [
+    kutu('calisma_alani', [132, 141, 219, 164], { hiza: 'orta' }),
+    kutu('gps_enlem', [330, 141, 431, 164], { beyazla: true, boyut: 8 }),
+    kutu('gps_boylam', [431, 141, 527, 164], { beyazla: true, boyut: 8 }),
+    { id: 'adres', giris: 'metin', sonra: 'E3. Adres' },
+    { id: 'sinir_aciklama', giris: 'cok', tur: 'cok', k: [53, 224, 525, 239] },
+    { id: 'baslangic_tarihi', giris: 'tarih', tur: 'parcali', kutular: [[236, 259, 284, 283], [284, 259, 330, 283], [330, 259, 371, 283]], parcala: Y.gunAyYil, beyazla: true },
+    { id: 'baslangic_saati', giris: 'saat', tur: 'parcali', kutular: [[452, 259, 492, 283], [492, 259, 527, 283]], parcala: Y.saatDk, beyazla: true },
+    kutu('donem_suresi', [236, 283, 527, 304]),
+    kutu('ekip1_kodu', [236, 304, 284, 328], { beyazla: true, hiza: 'orta' }),
+    kutu('ekip1_no', [284, 304, 351, 328], { beyazla: true, hiza: 'orta' }),
+    kutu('ekip2_kodu', [452, 304, 492, 328], { beyazla: true, hiza: 'orta' }),
+    kutu('ekip2_no', [492, 304, 527, 328], { beyazla: true, hiza: 'orta' }),
+    kutu('asr_seviyesi', [219, 328, 284, 349], { hiza: 'orta' }),
+    { id: 'diger_aktiviteler', giris: 'metin', sonra: 'G7. Çalışma alanındaki diğer operasyonel aktiviteler:' },
+    kutu('serbest_kaynaklar', [284, 373, 527, 398]),
+    { id: 'tehlikeler', giris: 'cok', tur: 'cok', k: [53, 411, 525, 428] },
+    { id: 'kontaklar', giris: 'cok', tur: 'cok', k: [53, 442, 525, 457] },
+    kutu('rapor_no', [152, 458, 199, 494], { hiza: 'orta' }),
+    { id: 'gorev_tamamlandi', giris: 'secim', k: [391, 458, 431, 494], hiza: 'orta', secenekler: ['Evet', 'Hayır'] },
+    kutu('kayip_sayisi', [371, 523, 431, 540], { hiza: 'orta' }),
+    kutu('canli_kontak', [371, 540, 431, 560], { hiza: 'orta' }),
+    kutu('cikarma_gonderildi', [371, 560, 431, 584], { hiza: 'orta' }),
+    { id: 'eylem_plani', giris: 'cok', tur: 'cok', k: [53, 598, 525, 646] },
+    { id: 'lojistik', giris: 'cok', tur: 'cok', k: [53, 660, 525, 694] },
+    { id: 'tamamlanma_tarihi', giris: 'tarih', tur: 'parcali', kutular: [[304, 695, 351, 715], [351, 695, 391, 715]], parcala: Y.gunAy, beyazla: true },
+    { id: 'tamamlanma_saati', giris: 'saat', tur: 'parcali', kutular: [[452, 695, 492, 715], [492, 695, 527, 715]], parcala: Y.saatDk, beyazla: true },
+    kutu('dolduran_isim', [199, 715, 351, 744]),
+    kutu('dolduran_unvan', [411, 715, 527, 744]),
+  ],
+  onDoldur: (op) => ({ ekip1_kodu: op.ekipKodu || 'TUR', ekip1_no: op.ekipNo || '' }),
+};
