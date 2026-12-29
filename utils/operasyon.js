@@ -23,10 +23,10 @@ const SONUCLAR = ['geliyor', 'ulasilamadi', 'gelemez'];
 const ASAMALAR = [
   { kod: 'baslangic',   ogeler: [{ k: 'genel', tip: 'sayfa' }] },
   { kod: 'toplanma',    ogeler: [{ k: 'cagri', tip: 'sayfa' }, { k: 'katilim', tip: 'sayfa' }] },
-  { kod: 'hazirlik',    ogeler: [{ k: 'kadro', tip: 'sayfa' }, { k: 'brifing_paketi', tip: 'yakinda' }, { k: 'brifing_teblig', tip: 'yakinda' }, { k: 'saglik_kkd', tip: 'yakinda' }, { k: 'manifesto', tip: 'yakinda' }] },
+  { kod: 'hazirlik',    ogeler: [{ k: 'kadro', tip: 'sayfa' }, { k: 'ek3', tip: 'form' }, { k: 'etkilenen', tip: 'form' }, { k: 'ek13', tip: 'form' }, { k: 'brifing_teblig', tip: 'yakinda' }, { k: 'saglik_kkd', tip: 'yakinda' }, { k: 'manifesto', tip: 'yakinda' }] },
   { kod: 'intikal',     ogeler: [{ k: 'ceride', tip: 'sayfa' }, { k: 'telsiz', tip: 'yakinda' }] },
-  { kod: 'calisma',     ogeler: [{ k: 'sektor', tip: 'yakinda' }, { k: 'ek5', tip: 'form' }, { k: 'ek6', tip: 'form' }, { k: 'ek10', tip: 'form' }, { k: 'olay_raporu', tip: 'yakinda' }] },
-  { kod: 'sonlandirma', ogeler: [{ k: 'ek18', tip: 'form' }, { k: 'ek19', tip: 'form' }, { k: 'gorev_sonrasi', tip: 'yakinda' }, { k: 'kayip_zayi', tip: 'yakinda' }] },
+  { kod: 'calisma',     ogeler: [{ k: 'ek4', tip: 'form' }, { k: 'ek5', tip: 'form' }, { k: 'ek6', tip: 'form' }, { k: 'ek10', tip: 'form' }, { k: 'ek14', tip: 'form' }] },
+  { kod: 'sonlandirma', ogeler: [{ k: 'ek18', tip: 'form' }, { k: 'ek19', tip: 'form' }, { k: 'ek20', tip: 'form' }, { k: 'kayipzayi', tip: 'form' }] },
 ];
 
 /** Süreç panelinin verisi (saf): her işin durumu bos | kismi | tamam | var */
@@ -65,6 +65,9 @@ function formKaynagi(op) {
     ekipAdi: op.ekipAdi || '', ekipKodu: op.ekipKodu || 'TUR', ekipNo: op.ekipNo || '',
     varisMetni: Y.tarihSaat(op.varisZamani), ayrilisMetni: Y.tarihSaat(op.ayrilisZamani),
     gorevSektorleri: op.gorevSektorleri || '',
+    afetTuru: op.afetTuru || '', bolge: op.bolge || '',
+    olayTarihi: op.olayZamani ? new Date(op.olayZamani).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }) : '',
+    olaySaati: op.olayZamani ? new Date(op.olayZamani).toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' }) : '',
   };
 }
 

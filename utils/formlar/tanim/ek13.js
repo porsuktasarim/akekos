@@ -1,0 +1,32 @@
+'use strict';
+const { m, sec, satir, h, secim, bitir } = require('../dsl');
+module.exports = bitir({
+  kod: 'ek13', ek: 'EK-13', baslik: 'Görev Brifing Formu', cok: true,
+  giris: 'Görevler verildiğinde Kentsel Arama ve Kurtarma ekiplerini bilgilendirmek için kullanılan formdur.',
+  duzen: [
+    h('A. Genel bilgiler'),
+    satir(m('calisma_alani', 'A.0 Çalışma alanı kimliği (çalışma alanında görev verildiyse)', 1), m('ekip_kodu', 'A.1 Ekip kimliği — ülke kodu', 0.6), m('ekip_no', 'Ekip no', 0.8)),
+    satir(m('gorev_tarihi', 'A.2 Görevin verildiği tarih', 1, { giris: 'tarih' }), m('gorev_saati', 'A.3 Görevin verildiği saat (sa:dk)', 1, { giris: 'saat' }), m('sektor', 'A.4 Sektör', 1)),
+    satir(m('sehir', 'A.5 Şehir', 1), m('adres', 'A.6 Sokak / sokak no, yer adı', 2)),
+    satir(m('gps_enlem', 'A.7 GPS koordinatları — enlem (±dd.dddd°) (çalışma alanı işaret konumu / sektör başlangıç köşesi)', 1), m('gps_boylam', 'A.7 Boylam (±ddd.dddd°)', 1)),
+    satir(m('gps2_enlem', 'A.8 Sektör değerlendirmesi ise karşı köşe — enlem', 1), m('gps2_boylam', 'A.8 Karşı köşe — boylam', 1)),
+    satir(m('sinirlar', 'A.9 Sektör / çalışma alanı sınırları açıklaması (gerekirse)', 1, { giris: 'cok', h: 40 })),
+    h('B. Görev bilgileri'),
+    satir(m('bina_kullanim', 'F.8 Bina kullanımı (ticari, konut, hastane vb.)', 1), m('yapi_turu', 'F.9 Yapı türü (tuğla, donatılı beton, çelik vb.)', 1)),
+    satir(m('yapi_buyuklugu', 'F.10 Yapı büyüklüğü (kat, bodrum kat sayısı, boyutlar)', 1), m('hasar', 'F.11 Çökme / hasar açıklaması', 1)),
+    satir(sec('asr_seviyesi', 'B.1 Gerçekleştirilecek ASR seviyesi', { s2: 'Seviye 2', s3: 'Seviye 3', s4: 'Seviye 4', s5: 'Seviye 5' })),
+    satir(m('rapor_sikligi', 'B.2 Gerekli raporlama sıklığı ve zamanlaması', 1, { giris: 'cok', h: 34 })),
+    satir(m('lojistik', 'B.3 Lojistik gereksinimler ve temin edilebilirlik', 1, { giris: 'cok', h: 34 })),
+    satir(m('erisim', 'B.4 Çalışma alanına erişim / güzergâh bilgisi', 1, { giris: 'cok', h: 34 })),
+    satir(m('irtibat', 'B.5 Operasyonla ilgili yerel saha irtibatları (isim, konum, uydu telefonu vb.)', 1, { giris: 'cok', h: 34 })),
+    satir(m('diger_faaliyet', 'B.6 Çalışma alanındaki / sektördeki diğer faaliyetler', 1, { giris: 'cok', h: 34 })),
+    satir(m('emniyet', 'B.7 Emniyet / güvenlik konuları', 1, { giris: 'cok', h: 34 })),
+    h('C. Ekler'),
+    satir(secim('ek_genis_alan', 'C.1 Geniş alan değerlendirme raporu', ['Evet', 'Hayır']), secim('ek_calisma_alani', 'C.2 Çalışma alanı raporu', ['Evet', 'Hayır'])),
+    satir(secim('ek_onceki', 'C.3 Önceki çalışma alanı raporu', ['Evet', 'Hayır']), secim('ek_foto', 'C.4 Fotoğraflar (dosya adlarını D bölümüne yazın)', ['Evet', 'Hayır'])),
+    h('D. Diğer bilgiler'),
+    satir(m('diger', 'Diğer bilgiler', 1, { giris: 'cok', h: 60 })),
+    satir(m('dolduran_isim', 'Z.1 Formu dolduran — ad', 2), m('dolduran_unvan', 'Z.2 Unvan / pozisyon', 1)),
+  ],
+  onDoldur: (op) => ({ ekip_kodu: op.ekipKodu || 'TUR', ekip_no: op.ekipNo || '', sektor: op.gorevSektorleri || '' }),
+});
