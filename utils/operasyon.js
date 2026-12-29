@@ -14,6 +14,51 @@ const CERIDE = ['afet_zamani', 'ihbar', 'haberlesme_zinciri', 'il_afad_iletisim'
 const ROLLER = ['ekip_lideri', 'lider_yardimcisi', 'hazmat', 'lojistik', 'planlama', 'guvenlik', 'ulastirma', 'medikal', 'tatkon',
   'arama_kurtarma', 'kamp_guvenligi', 'jenerator', 'yedek'];
 
+const SONUCLAR = ['geliyor', 'ulasilamadi', 'gelemez'];
+
+/**
+ * Süreç: operasyonun sıralı aşamaları ve her aşamadaki işler.
+ *  tip: 'sayfa' (sistem sayfası) | 'form' (AFAD formu; kod = form kodu) | 'yakinda' (henüz eklenmedi)
+ */
+const ASAMALAR = [
+  { kod: 'baslangic',   ogeler: [{ k: 'genel', tip: 'sayfa' }] },
+  { kod: 'toplanma',    ogeler: [{ k: 'cagri', tip: 'sayfa' }, { k: 'katilim', tip: 'sayfa' }] },
+  { kod: 'hazirlik',    ogeler: [{ k: 'kadro', tip: 'sayfa' }, { k: 'brifing_paketi', tip: 'yakinda' }, { k: 'brifing_teblig', tip: 'yakinda' }, { k: 'saglik_kkd', tip: 'yakinda' }, { k: 'manifesto', tip: 'yakinda' }] },
+  { kod: 'intikal',     ogeler: [{ k: 'ceride', tip: 'sayfa' }, { k: 'telsiz', tip: 'yakinda' }] },
+  { kod: 'calisma',     ogeler: [{ k: 'sektor', tip: 'yakinda' }, { k: 'ek5', tip: 'form' }, { k: 'ek6', tip: 'form' }, { k: 'ek10', tip: 'form' }, { k: 'olay_raporu', tip: 'yakinda' }] },
+  { kod: 'sonlandirma', ogeler: [{ k: 'ek18', tip: 'form' }, { k: 'ek19', tip: 'form' }, { k: 'gorev_sonrasi', tip: 'yakinda' }, { k: 'kayip_zayi', tip: 'yakinda' }] },
+];
+
+/** Süreç panelinin verisi (saf): her işin durumu bos | kismi | tamam | var */
+function surec(op, formlar) {
+  const cg = op.cagri || [], cd = op.ceride || [];
+  const sayfaDurum = {
+    genel: () => 'tamam',
+    cagri: () => (!cg.length ? 'bos' : cg.every(c => c.sonuc) ? 'tamam' : 'kismi'),
+    katilim: () => (!cg.length ? 'bos' : cg.every(c => c.geldiZamani) ? 'tamam' : cg.some(c => c.geldiZamani) ? 'kismi' : 'bos'),
+    kadro: () => ((op.kadro || []).length ? 'tamam' : 'bos'),
+    ceride: () => (!cd.length ? 'bos' : cd.length >= CERIDE.length ? 'tamam' : 'kismi'),
+  };
+  return ASAMALAR.map(a => ({
+    kod: a.kod,
+    ogeler: a.ogeler.map(o => {
+      if (o.tip === 'sayfa') return { ...o, durum: sayfaDurum[o.k](), href: `/operations/${op._id}/s/${o.k}`, sayac: o.k === 'katilim' && cg.length ? `${cg.filter(c => c.geldiZamani).length}/${cg.length}` : o.k === 'cagri' && cg.length ? `${cg.filter(c => c.sonuc).length}/${cg.length}` : '' };
+      if (o.tip === 'form') {
+        const k = (formlar || []).filter(f => f.kod === o.k);
+        return { ...o, durum: k.length ? 'var' : 'bos', kayitlar: k.map(f => ({ id: String(f._id), baslik: f.baslik || '', href: `/operations/${op._id}/forms/${f._id}` })), href: `/operations/${op._id}/s/formlar#${o.k}` };
+      }
+      return { ...o, durum: 'yok' };
+    }),
+  }));
+}
+
+/** Ekip kimliği: ülke kodu TUR, ekip no = bağlı AKE'nin kısa adı (yoksa AKE adı) */
+function ekipKimligi(ekip, orgMap) {
+  let c = ekip, g = 0, ake = null;
+  while (c && g++ < 20) { if (c.kademe === 'ake') { ake = c; break; } c = c.ust ? orgMap.get(String(c.ust)) : null; }
+  return { ekipKodu: 'TUR', ekipNo: ake ? (ake.kisaAd || ake.ad || '') : '' };
+}
+
 /** Formların ön doldurma verisi: operasyon kaydından türetilen alanlar */
 function formKaynagi(op) {
   return {
@@ -42,4 +87,4 @@ function degerleriAyikla(tanim, govde) {
   return out;
 }
 
-module.exports = { DURUMLAR, CERIDE, ROLLER, formKaynagi, degerleriAyikla };
+module.exports = { SONUCLAR, ASAMALAR, surec, ekipKimligi, DURUMLAR, CERIDE, ROLLER, formKaynagi, degerleriAyikla };

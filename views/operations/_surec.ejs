@@ -1,0 +1,25 @@
+<%# Sağ panel: operasyonun sıralı süreci. Gerekli: op, surec, oge (aktif iş anahtarı: genel|cagri|… ya da f:<formId>) %>
+<div class="card" id="surecPanel">
+  <div class="card-header fw-semibold"><i class="fas fa-list-check me-2"></i><%= t.op_process %></div>
+  <div class="list-group list-group-flush">
+    <% surec.forEach((a, ai) => { %>
+      <div class="list-group-item bg-light py-1 small fw-semibold text-uppercase text-muted"><%= ai + 1 %>. <%= t.op_stage[a.kod] %></div>
+      <% a.ogeler.forEach(o => {
+           const ad = t.op_item[o.k] || (t.opf[o.k] && t.opf[o.k].ad) || o.k;
+           const ek = o.tip === 'form' ? ((t.opf[o.k] && t.opf[o.k].ek) || '') : '';
+           const ikon = { tamam: 'fa-circle-check text-success', kismi: 'fa-circle-half-stroke text-warning', var: 'fa-circle-dot text-primary', bos: 'fa-circle text-black-50', yok: 'fa-clock text-black-50' }[o.durum]; %>
+        <% if (o.tip === 'yakinda') { %>
+          <div class="list-group-item d-flex align-items-center text-muted small"><i class="fas <%= ikon %> me-2"></i><span class="flex-grow-1"><%= ad %></span><span class="badge text-bg-light"><%= t.op_soon %></span></div>
+        <% } else if (o.tip === 'sayfa') { %>
+          <a href="<%= o.href %>" class="list-group-item list-group-item-action d-flex align-items-center <%= oge === o.k ? 'active' : '' %>"><i class="fas <%= ikon %> me-2"></i><span class="flex-grow-1"><%= ad %></span><% if (o.sayac) { %><span class="badge text-bg-secondary"><%= o.sayac %></span><% } %></a>
+        <% } else { %>
+          <a href="<%= o.kayitlar.length ? o.kayitlar[0].href : o.href %>" class="list-group-item list-group-item-action d-flex align-items-center <%= o.kayitlar.some(k => oge === 'f:' + k.id) ? 'active' : '' %>"><i class="fas <%= ikon %> me-2"></i><span class="flex-grow-1"><span class="badge text-bg-dark me-1"><%= ek %></span><%= ad.replace(/ \(?Ek-?\d+\)?$/i, '') %></span><% if (o.kayitlar.length) { %><span class="badge text-bg-secondary"><%= o.kayitlar.length %></span><% } %></a>
+          <% if (o.kayitlar.length > 1 || (o.kayitlar.length === 1 && o.kayitlar[0].baslik)) { o.kayitlar.forEach(k => { %>
+            <a href="<%= k.href %>" class="list-group-item list-group-item-action small ps-5 py-1 <%= oge === 'f:' + k.id ? 'active' : '' %>">— <%= k.baslik || ad %></a>
+          <% }) } %>
+        <% } %>
+      <% }) %>
+    <% }) %>
+    <a href="/operations/<%= op._id %>/s/formlar" class="list-group-item list-group-item-action <%= oge === 'formlar' ? 'active' : '' %>"><i class="fas fa-folder-open me-2"></i><%= t.op_item.formlar %></a>
+  </div>
+</div>

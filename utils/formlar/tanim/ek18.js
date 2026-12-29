@@ -4,7 +4,7 @@ module.exports = {
   kod: 'ek18', ek: 'EK-18', sablon: 'ek18-seferberlik-sonlandirma.pdf', baslik: 'Seferberliğin Sonlandırılması Formu', cok: false,
   alanlar: [
     { id: 'ekip_kodu', giris: 'metin', k: [223.3, 178.1, 247.3, 199], hiza: 'orta', boyut: 8 },
-    { id: 'ekip_no', giris: 'metin', k: [247.3, 178.1, 286.2, 199], hiza: 'orta' },
+    { id: 'ekip_no', giris: 'metin', k: [247.3, 178.1, 286.2, 199], hiza: 'orta', boyut: 8 },
     { id: 'ekip_adi', giris: 'metin', k: [223.3, 199, 535.4, 219.9] },
     { id: 'ayrilis_tarihi', giris: 'tarih', tur: 'parcali', kutular: [[223.3, 250.6, 247.3, 271.5], [247.3, 250.6, 296.5, 271.5]], parcala: Y.gunAy },
     { id: 'ayrilis_saati', giris: 'saat', tur: 'parcali', kutular: [[404.4, 250.6, 431.9, 271.5], [431.9, 250.6, 459.2, 271.5]], parcala: Y.saatDk },

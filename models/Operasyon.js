@@ -11,6 +11,15 @@ const CerideSchema = new mongoose.Schema({
   bitis:    { type: Date, default: null },
 }, { _id: false });
 
+/** Ekip toplanma çağrısı: arama listesi + geliş/imza kaydı (kişi başına bir satır) */
+const CagriSchema = new mongoose.Schema({
+  personel:    { type: mongoose.Schema.Types.ObjectId, ref: 'Personel', required: true },
+  aramaZamani: { type: Date, default: null },
+  sonuc:       { type: String, default: '' },      // geliyor | ulasilamadi | gelemez
+  not:         { type: String, default: '', trim: true },
+  geldiZamani: { type: Date, default: null },      // toplanma noktasına geliş (imza saati)
+}, { _id: true });
+
 const KadroSchema = new mongoose.Schema({
   personel:   { type: mongoose.Schema.Types.ObjectId, ref: 'Personel', required: true },
   rol:        { type: String, default: '' },        // utils/operasyon.js ROLLER anahtarı
@@ -33,6 +42,7 @@ const OperasyonSchema = new mongoose.Schema({
   not:       { type: String, default: '' },
   ceride:    [CerideSchema],
   kadro:     [KadroSchema],
+  cagri:     [CagriSchema],
   aktif:     { type: Boolean, default: true },
   olusturan: { type: String, default: '' },
 }, { timestamps: true });

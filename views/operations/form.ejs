@@ -24,7 +24,7 @@
       </div>
       <div class="col-md-6"><label class="form-label"><%= t.op_f_team_name %></label><input type="text" name="ekipAdi" class="form-control" maxlength="150" value="<%= al('ekipAdi') %>"></div>
       <div class="col-md-3"><label class="form-label"><%= t.op_f_code %></label><input type="text" name="ekipKodu" class="form-control text-uppercase" maxlength="4" value="<%= al('ekipKodu') || 'TUR' %>"></div>
-      <div class="col-md-3"><label class="form-label"><%= t.op_f_no %></label><input type="text" name="ekipNo" class="form-control" maxlength="10" value="<%= al('ekipNo') %>"></div>
+      <div class="col-md-3"><label class="form-label"><%= t.op_f_no %></label><input type="text" name="ekipNo" id="ekipNo" class="form-control" maxlength="20" value="<%= al('ekipNo') %>"><div class="form-text"><%= t.op_f_no_hint %></div></div>
       <% if (op) { %><div class="col-md-6"><label class="form-label"><%= t.op_f_status %></label><select name="durum" class="form-select"><% Object.keys(t.op_status).forEach(k => { %><option value="<%= k %>" <%= v.durum === k ? 'selected' : '' %>><%= t.op_status[k] %></option><% }) %></select></div><% } %>
       <div class="col-md-6"><label class="form-label"><%= t.op_f_arrival %></label><input type="datetime-local" name="varisZamani" class="form-control" value="<%= yerelDeger(v.varisZamani) %>"></div>
       <div class="col-md-6"><label class="form-label"><%= t.op_f_departure %></label><input type="datetime-local" name="ayrilisZamani" class="form-control" value="<%= yerelDeger(v.ayrilisZamani) %>"></div>
@@ -34,4 +34,12 @@
     <div class="d-flex gap-2 mt-4"><button class="btn btn-primary"><i class="fas fa-save me-1"></i><%= t.op_save %></button><a href="<%= op ? '/operations/' + op._id : '/operations' %>" class="btn btn-outline-secondary"><%= t.cancel %></a></div>
   </form>
 </div>
+<script>
+(function () {
+  var K = <%- JSON.stringify(kimlik || {}) %>, sel = document.querySelector('select[name="ekip"]'), no = document.getElementById('ekipNo'), dokunuldu = !!no.value;
+  no.addEventListener('input', function () { dokunuldu = true; });
+  function g() { if (!sel || dokunuldu) return; var k = K[sel.value]; if (k) no.value = k.ekipNo || ''; }
+  if (sel) { sel.addEventListener('change', g); g(); }
+})();
+</script>
 <%- include('../partials/footer') %>

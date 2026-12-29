@@ -5,122 +5,155 @@
     <h4 class="mb-0"><i class="fas fa-truck-medical me-2"></i><%= op.ad %></h4>
     <div class="text-muted small"><%= ekip ? ekip.ad : '' %> · <span class="badge text-bg-secondary"><%= t.op_status[op.durum] || op.durum %></span></div>
   </div>
-  <div class="d-flex gap-2">
-    <% if (duzenle) { %><a href="/operations/<%= op._id %>/edit" class="btn btn-outline-primary btn-sm"><i class="fas fa-pen me-1"></i><%= t.op_edit %></a><% } %>
-    <a href="/operations" class="btn btn-outline-secondary btn-sm"><%= t.op_back %></a>
-  </div>
+  <a href="/operations" class="btn btn-outline-secondary btn-sm"><%= t.op_back %></a>
 </div>
 <%- include('../partials/alerts') %>
 
-<ul class="nav nav-tabs mb-3" id="sekmeler">
-  <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#genel" type="button"><%= t.op_tab_general %></button></li>
-  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#ceride" type="button"><%= t.op_tab_ceride %></button></li>
-  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#kadro" type="button"><%= t.op_tab_crew %> <span class="badge text-bg-light"><%= op.kadro.length %></span></button></li>
-  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#formlar" type="button"><%= t.op_tab_forms %> <span class="badge text-bg-light"><%= formlar.length %></span></button></li>
-</ul>
-
-<div class="tab-content">
-  <div class="tab-pane fade show active" id="genel">
-    <div class="card p-3"><dl class="row mb-0">
-      <dt class="col-sm-3"><%= t.op_f_type %></dt><dd class="col-sm-9"><%= op.afetTuru || '—' %></dd>
-      <dt class="col-sm-3"><%= t.op_f_region %></dt><dd class="col-sm-9"><%= op.bolge || '—' %></dd>
-      <dt class="col-sm-3"><%= t.op_f_event %></dt><dd class="col-sm-9"><%= fmt(op.olayZamani) %></dd>
-      <dt class="col-sm-3"><%= t.op_f_team_name %></dt><dd class="col-sm-9"><%= op.ekipAdi || '—' %> <span class="text-muted">(<%= op.ekipKodu %> <%= op.ekipNo %>)</span></dd>
-      <dt class="col-sm-3"><%= t.op_f_arrival %></dt><dd class="col-sm-9"><%= fmt(op.varisZamani) %></dd>
-      <dt class="col-sm-3"><%= t.op_f_departure %></dt><dd class="col-sm-9"><%= fmt(op.ayrilisZamani) %></dd>
-      <dt class="col-sm-3"><%= t.op_f_sectors %></dt><dd class="col-sm-9"><%= op.gorevSektorleri || '—' %></dd>
-      <dt class="col-sm-3"><%= t.op_f_note %></dt><dd class="col-sm-9" style="white-space:pre-line"><%= op.not || '—' %></dd>
-    </dl></div>
-  </div>
-
-  <div class="tab-pane fade" id="ceride">
-    <p class="text-muted small"><%= t.op_ceride_hint %></p>
-    <form action="/operations/<%= op._id %>/ceride" method="POST">
-      <div class="card"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
-        <thead class="table-light"><tr><th style="width:42px">#</th><th><%= t.op_ceride_step %></th><th><%= t.op_ceride_start %></th><th><%= t.op_ceride_end %></th></tr></thead>
-        <tbody>
-        <% CERIDE.forEach((k, i) => { const c = cerideMap.get(k) || {}; %>
-          <tr><td class="text-muted"><%= i + 1 %></td><td><%= t.op_ceride[k] %></td>
-            <td><input type="datetime-local" name="b_<%= k %>" class="form-control form-control-sm" value="<%= yerelDeger(c.baslangic) %>" <%= duzenle ? '' : 'disabled' %>></td>
-            <td><input type="datetime-local" name="s_<%= k %>" class="form-control form-control-sm" value="<%= yerelDeger(c.bitis) %>" <%= duzenle ? '' : 'disabled' %>></td></tr>
-        <% }) %>
-        </tbody></table></div></div>
-      <% if (duzenle) { %><button class="btn btn-primary mt-3"><i class="fas fa-save me-1"></i><%= t.op_ceride_save %></button><% } %>
-    </form>
-  </div>
-
-  <div class="tab-pane fade" id="kadro">
-    <p class="text-muted small"><%= t.op_crew_hint %></p>
-    <div class="card mb-3"><div class="table-responsive"><table class="table align-middle mb-0">
-      <thead class="table-light"><tr><th><%= t.op_crew_person %></th><th><%= t.op_crew_role %></th><th><%= t.op_crew_radio %></th><th></th></tr></thead>
-      <tbody>
-      <% op.kadro.forEach(k => { %>
-        <tr><td><%= kisiAd.get(String(k.personel)) || '—' %></td><td><%= t.op_roles[k.rol] || '—' %></td><td><%= k.telsizKodu || '—' %></td>
-          <td class="text-end"><% if (duzenle) { %><form action="/operations/<%= op._id %>/kadro/<%= k._id %>/remove" method="POST" class="d-inline"><button class="btn btn-sm btn-outline-danger" title="<%= t.remove %>"><i class="fas fa-user-minus"></i></button></form><% } %></td></tr>
-      <% }) %>
-      <% if (!op.kadro.length) { %><tr><td colspan="4" class="text-center text-muted py-3"><%= t.op_crew_none %></td></tr><% } %>
-      </tbody></table></div></div>
-    <% if (duzenle) { %>
-      <% if (!adaylar.length) { %><div class="text-muted"><%= t.op_crew_no_members %></div><% } else { %>
-      <form action="/operations/<%= op._id %>/kadro" method="POST" class="row g-2 align-items-end">
-        <div class="col-md-4"><label class="form-label small"><%= t.op_crew_person %></label><select name="personel" class="form-select" required><option value=""><%= t.op_choose %></option><% adaylar.forEach(a => { %><option value="<%= a.id %>"><%= a.ad %></option><% }) %></select></div>
-        <div class="col-md-3"><label class="form-label small"><%= t.op_crew_role %></label><select name="rol" class="form-select"><option value="">—</option><% ROLLER.forEach(r => { %><option value="<%= r %>"><%= t.op_roles[r] %></option><% }) %></select></div>
-        <div class="col-md-3"><label class="form-label small"><%= t.op_crew_radio %></label><input type="text" name="telsizKodu" class="form-control" maxlength="30"></div>
-        <div class="col-md-2"><button class="btn btn-primary w-100"><i class="fas fa-user-plus me-1"></i><%= t.op_crew_add %></button></div>
-      </form><% } %>
-    <% } %>
-  </div>
-
-  <div class="tab-pane fade" id="formlar">
-    <p class="text-muted small"><%= t.op_forms_hint %></p>
-    <div class="form-check mb-3">
-      <input class="form-check-input" type="checkbox" id="logoSec" <%= logoVar ? '' : 'disabled' %>>
-      <label class="form-check-label" for="logoSec"><%= t.op_print_logo %></label>
-      <% if (!logoVar) { %><div class="form-text"><%= t.op_print_logo_none %></div><% } %>
+<div class="row g-3">
+  <div class="col-lg-8 order-2 order-lg-1">
+<% if (oge === 'genel') { %>
+    <div class="card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2"><h6 class="mb-0"><%= t.op_item.genel %></h6>
+        <% if (duzenle) { %><a href="/operations/<%= op._id %>/edit" class="btn btn-outline-primary btn-sm"><i class="fas fa-pen me-1"></i><%= t.op_edit %></a><% } %></div>
+      <dl class="row mb-0">
+        <dt class="col-sm-4"><%= t.op_f_type %></dt><dd class="col-sm-8"><%= op.afetTuru || '—' %></dd>
+        <dt class="col-sm-4"><%= t.op_f_region %></dt><dd class="col-sm-8"><%= op.bolge || '—' %></dd>
+        <dt class="col-sm-4"><%= t.op_f_event %></dt><dd class="col-sm-8"><%= fmt(op.olayZamani) %></dd>
+        <dt class="col-sm-4"><%= t.op_f_team_name %></dt><dd class="col-sm-8"><%= op.ekipAdi || '—' %> <span class="text-muted">(<%= op.ekipKodu %> <%= op.ekipNo %>)</span></dd>
+        <dt class="col-sm-4"><%= t.op_f_arrival %></dt><dd class="col-sm-8"><%= fmt(op.varisZamani) %></dd>
+        <dt class="col-sm-4"><%= t.op_f_departure %></dt><dd class="col-sm-8"><%= fmt(op.ayrilisZamani) %></dd>
+        <dt class="col-sm-4"><%= t.op_f_sectors %></dt><dd class="col-sm-8"><%= op.gorevSektorleri || '—' %></dd>
+        <dt class="col-sm-4"><%= t.op_f_note %></dt><dd class="col-sm-8" style="white-space:pre-line"><%= op.not || '—' %></dd>
+      </dl>
     </div>
 
-    <h6><%= t.op_forms_filled %></h6>
-    <div class="card mb-4"><ul class="list-group list-group-flush">
-      <% formlar.forEach(f => { %>
-        <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div><span class="badge text-bg-dark me-2"><%= (katalog.find(x => x.kod === f.kod) || {}).ek %></span><%= t.opf[f.kod] ? t.opf[f.kod].ad : f.kod %><% if (f.baslik) { %> <span class="text-muted">— <%= f.baslik %></span><% } %></div>
-          <div class="d-flex gap-1">
-            <a class="btn btn-sm btn-outline-primary" href="/operations/<%= op._id %>/forms/<%= f._id %>"><i class="fas fa-pen me-1"></i><%= duzenle ? t.op_form_edit : t.view %></a>
-            <a class="btn btn-sm btn-outline-dark pdf-link" target="_blank" href="/operations/<%= op._id %>/forms/<%= f._id %>/pdf"><i class="fas fa-file-pdf me-1"></i><%= t.op_print_filled %></a>
-            <% if (duzenle) { %><form action="/operations/<%= op._id %>/forms/<%= f._id %>/remove" method="POST" class="d-inline"><button class="btn btn-sm btn-outline-danger" title="<%= t.op_form_remove %>"><i class="fas fa-box-archive"></i></button></form><% } %>
-          </div>
-        </li>
-      <% }) %>
-      <% if (!formlar.length) { %><li class="list-group-item text-muted"><%= t.op_forms_none %></li><% } %>
-    </ul></div>
+<% } else if (oge === 'cagri' || oge === 'katilim') { const katilim = oge === 'katilim'; %>
+    <div class="card p-3">
+      <h6><%= katilim ? t.op_item.katilim : t.op_item.cagri %></h6>
+      <p class="text-muted small"><%= katilim ? t.op_att_hint : t.op_call_hint %></p>
+      <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+        <% if (duzenle) { %><form action="/operations/<%= op._id %>/cagri/yukle" method="POST" class="d-inline"><input type="hidden" name="donus" value="<%= oge %>"><button class="btn btn-outline-primary btn-sm"><i class="fas fa-users-line me-1"></i><%= t.op_call_load %></button></form><% } %>
+        <div class="form-check mb-0 ms-2"><input class="form-check-input" type="checkbox" id="logoSec" <%= logoVar ? '' : 'disabled' %>><label class="form-check-label small" for="logoSec"><%= t.op_print_logo %></label></div>
+        <a class="btn btn-sm btn-outline-dark pdf-link" target="_blank" href="/operations/<%= op._id %>/cagri/pdf?tur=<%= oge %>&bos=1"><i class="fas fa-file-pdf me-1"></i><%= t.op_print_list_blank %></a>
+        <a class="btn btn-sm btn-outline-dark pdf-link" target="_blank" href="/operations/<%= op._id %>/cagri/pdf?tur=<%= oge %>"><i class="fas fa-file-pdf me-1"></i><%= t.op_print_list_filled %></a>
+      </div>
+      <% if (!op.cagri.length) { %><div class="text-muted"><%= t.op_call_empty %></div><% } else { %>
+      <form action="/operations/<%= op._id %>/cagri/kaydet" method="POST">
+        <input type="hidden" name="alan" value="<%= oge %>">
+        <div class="table-responsive"><table class="table table-sm align-middle">
+          <thead class="table-light"><tr><th style="width:34px">#</th><th><%= t.op_crew_person %></th>
+            <% if (katilim) { %><th style="width:240px"><%= t.op_att_arrived %></th>
+            <% } else { %><th><%= t.op_pdf_col_phone %></th><th style="width:190px"><%= t.op_pdf_col_called %></th><th style="width:170px"><%= t.op_pdf_col_result %></th><th><%= t.op_pdf_col_note %></th><% } %>
+            <th style="width:40px"></th></tr></thead>
+          <tbody>
+          <% op.cagri.forEach((c, i) => { const id = String(c._id); %>
+            <tr><td class="text-muted"><%= i + 1 %></td><td><%= kisiAd.get(String(c.personel)) || '—' %></td>
+              <% if (katilim) { %>
+                <td><div class="input-group input-group-sm"><input type="datetime-local" name="gel_<%= id %>" class="form-control" value="<%= yerelDeger(c.geldiZamani) %>" <%= duzenle ? '' : 'disabled' %>><% if (duzenle) { %><button type="button" class="btn btn-outline-secondary simdi" data-hedef="gel_<%= id %>"><%= t.op_call_now %></button><% } %></div></td>
+              <% } else { %>
+                <td class="small"><%= kisiTel.get(String(c.personel)) || '—' %></td>
+                <td><div class="input-group input-group-sm"><input type="datetime-local" name="ara_<%= id %>" class="form-control" value="<%= yerelDeger(c.aramaZamani) %>" <%= duzenle ? '' : 'disabled' %>><% if (duzenle) { %><button type="button" class="btn btn-outline-secondary simdi" data-hedef="ara_<%= id %>"><%= t.op_call_now %></button><% } %></div></td>
+                <td><select name="sonuc_<%= id %>" class="form-select form-select-sm" <%= duzenle ? '' : 'disabled' %>><option value="">—</option><% SONUCLAR.forEach(r => { %><option value="<%= r %>" <%= c.sonuc === r ? 'selected' : '' %>><%= t.op_call_result[r] %></option><% }) %></select></td>
+                <td><input type="text" name="not_<%= id %>" class="form-control form-control-sm" maxlength="200" value="<%= c.not || '' %>" <%= duzenle ? '' : 'disabled' %>></td>
+              <% } %>
+              <td class="text-end"><% if (duzenle) { %><button type="submit" formaction="/operations/<%= op._id %>/cagri/<%= c._id %>/remove" formnovalidate class="btn btn-sm btn-outline-danger py-0" title="<%= t.remove %>" onclick="this.form.insertAdjacentHTML('beforeend','<input type=hidden name=donus value=<%= oge %>>')"><i class="fas fa-xmark"></i></button><% } %></td></tr>
+          <% }) %>
+          </tbody></table></div>
+        <% if (duzenle) { %><button class="btn btn-primary"><i class="fas fa-save me-1"></i><%= t.op_save %></button><% } %>
+      </form><% } %>
+    </div>
 
-    <h6><%= t.op_form_catalog %></h6>
-    <div class="card"><ul class="list-group list-group-flush">
-      <% katalog.forEach(k => { %>
-        <li class="list-group-item">
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <div><span class="badge text-bg-dark me-2"><%= k.ek %></span><%= t.opf[k.kod].ad %></div>
-            <div class="d-flex gap-2 align-items-center flex-wrap">
-              <a class="btn btn-sm btn-outline-dark pdf-link" target="_blank" href="/operations/<%= op._id %>/blank/<%= k.kod %>/pdf"><i class="fas fa-file-pdf me-1"></i><%= t.op_print_blank %></a>
-              <% if (duzenle) { %><form action="/operations/<%= op._id %>/forms" method="POST" class="d-flex gap-1">
-                <input type="hidden" name="kod" value="<%= k.kod %>">
-                <% if (k.cok) { %><input type="text" name="baslik" class="form-control form-control-sm" style="width:200px" maxlength="80" placeholder="<%= t.op_form_label %>"><% } %>
-                <button class="btn btn-sm btn-primary"><i class="fas fa-plus me-1"></i><%= t.op_form_add %></button>
-              </form><% } %>
+<% } else if (oge === 'ceride') { %>
+    <div class="card p-3">
+      <h6><%= t.op_item.ceride %></h6>
+      <p class="text-muted small"><%= t.op_ceride_hint %></p>
+      <form action="/operations/<%= op._id %>/ceride" method="POST">
+        <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+          <thead class="table-light"><tr><th style="width:42px">#</th><th><%= t.op_ceride_step %></th><th><%= t.op_ceride_start %></th><th><%= t.op_ceride_end %></th></tr></thead>
+          <tbody>
+          <% CERIDE.forEach((k, i) => { const c = cerideMap.get(k) || {}; %>
+            <tr><td class="text-muted"><%= i + 1 %></td><td><%= t.op_ceride[k] %></td>
+              <td><input type="datetime-local" name="b_<%= k %>" class="form-control form-control-sm" value="<%= yerelDeger(c.baslangic) %>" <%= duzenle ? '' : 'disabled' %>></td>
+              <td><input type="datetime-local" name="s_<%= k %>" class="form-control form-control-sm" value="<%= yerelDeger(c.bitis) %>" <%= duzenle ? '' : 'disabled' %>></td></tr>
+          <% }) %>
+          </tbody></table></div>
+        <% if (duzenle) { %><button class="btn btn-primary mt-3"><i class="fas fa-save me-1"></i><%= t.op_ceride_save %></button><% } %>
+      </form>
+    </div>
+
+<% } else if (oge === 'kadro') { %>
+    <div class="card p-3">
+      <h6><%= t.op_item.kadro %></h6>
+      <p class="text-muted small"><%= t.op_crew_hint %></p>
+      <div class="table-responsive mb-3"><table class="table align-middle mb-0">
+        <thead class="table-light"><tr><th><%= t.op_crew_person %></th><th><%= t.op_crew_role %></th><th><%= t.op_crew_radio %></th><th></th></tr></thead>
+        <tbody>
+        <% op.kadro.forEach(k => { %>
+          <tr><td><%= kisiAd.get(String(k.personel)) || '—' %></td><td><%= t.op_roles[k.rol] || '—' %></td><td><%= k.telsizKodu || '—' %></td>
+            <td class="text-end"><% if (duzenle) { %><form action="/operations/<%= op._id %>/kadro/<%= k._id %>/remove" method="POST" class="d-inline"><button class="btn btn-sm btn-outline-danger" title="<%= t.remove %>"><i class="fas fa-user-minus"></i></button></form><% } %></td></tr>
+        <% }) %>
+        <% if (!op.kadro.length) { %><tr><td colspan="4" class="text-center text-muted py-3"><%= t.op_crew_none %></td></tr><% } %>
+        </tbody></table></div>
+      <% if (duzenle) { %>
+        <% if (!adaylar.length) { %><div class="text-muted"><%= t.op_crew_no_members %></div><% } else { %>
+        <form action="/operations/<%= op._id %>/kadro" method="POST" class="row g-2 align-items-end">
+          <div class="col-md-4"><label class="form-label small"><%= t.op_crew_person %></label><select name="personel" class="form-select" required><option value=""><%= t.op_choose %></option><% adaylar.forEach(a => { %><option value="<%= a.id %>"><%= a.ad %></option><% }) %></select></div>
+          <div class="col-md-3"><label class="form-label small"><%= t.op_crew_role %></label><select name="rol" class="form-select"><option value="">—</option><% ROLLER.forEach(r => { %><option value="<%= r %>"><%= t.op_roles[r] %></option><% }) %></select></div>
+          <div class="col-md-3"><label class="form-label small"><%= t.op_crew_radio %></label><input type="text" name="telsizKodu" class="form-control" maxlength="30"></div>
+          <div class="col-md-2"><button class="btn btn-primary w-100"><i class="fas fa-user-plus me-1"></i><%= t.op_crew_add %></button></div>
+        </form><% } %>
+      <% } %>
+    </div>
+
+<% } else if (oge === 'formlar') { %>
+    <div class="card p-3">
+      <h6><%= t.op_item.formlar %></h6>
+      <p class="text-muted small"><%= t.op_forms_hint %></p>
+      <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="logoSec" <%= logoVar ? '' : 'disabled' %>><label class="form-check-label" for="logoSec"><%= t.op_print_logo %></label>
+        <% if (!logoVar) { %><div class="form-text"><%= t.op_print_logo_none %></div><% } %></div>
+      <ul class="list-group list-group-flush">
+        <% katalog.forEach(k => { const kayit = formlar.filter(f => f.kod === k.kod); %>
+          <li class="list-group-item" id="<%= k.kod %>">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <div><span class="badge text-bg-dark me-2"><%= k.ek %></span><%= t.opf[k.kod].ad %></div>
+              <div class="d-flex gap-2 align-items-center flex-wrap">
+                <a class="btn btn-sm btn-outline-dark pdf-link" target="_blank" href="/operations/<%= op._id %>/blank/<%= k.kod %>/pdf"><i class="fas fa-file-pdf me-1"></i><%= t.op_print_blank %></a>
+                <% if (duzenle && (k.cok || !kayit.length)) { %><form action="/operations/<%= op._id %>/forms" method="POST" class="d-flex gap-1">
+                  <input type="hidden" name="kod" value="<%= k.kod %>">
+                  <% if (k.cok) { %><input type="text" name="baslik" class="form-control form-control-sm" style="width:180px" maxlength="80" placeholder="<%= t.op_form_label %>"><% } %>
+                  <button class="btn btn-sm btn-primary"><i class="fas fa-plus me-1"></i><%= t.op_form_add %></button>
+                </form><% } %>
+              </div>
             </div>
-          </div>
-        </li>
-      <% }) %>
-    </ul></div>
+            <% kayit.forEach(f => { %>
+              <div class="d-flex justify-content-between align-items-center mt-2 ps-4 small">
+                <span><%= f.baslik || t.opf[k.kod].ad %></span>
+                <span class="d-flex gap-1">
+                  <a class="btn btn-sm btn-outline-primary py-0" href="/operations/<%= op._id %>/forms/<%= f._id %>"><i class="fas fa-pen me-1"></i><%= duzenle ? t.op_form_edit : t.view %></a>
+                  <a class="btn btn-sm btn-outline-dark py-0 pdf-link" target="_blank" href="/operations/<%= op._id %>/forms/<%= f._id %>/pdf"><i class="fas fa-file-pdf me-1"></i><%= t.op_print_filled %></a>
+                  <% if (duzenle) { %><form action="/operations/<%= op._id %>/forms/<%= f._id %>/remove" method="POST" class="d-inline"><button class="btn btn-sm btn-outline-danger py-0" title="<%= t.op_form_remove %>"><i class="fas fa-box-archive"></i></button></form><% } %>
+                </span>
+              </div>
+            <% }) %>
+          </li>
+        <% }) %>
+      </ul>
+    </div>
+<% } %>
   </div>
+  <div class="col-lg-4 order-1 order-lg-2"><%- include('_surec') %></div>
 </div>
 <script>
 (function () {
-  var h = (location.hash || '').replace('#', '');
-  if (h) { var b = document.querySelector('[data-bs-target="#' + h + '"]'); if (b) new bootstrap.Tab(b).show(); }
   var logo = document.getElementById('logoSec');
-  function guncelle() { document.querySelectorAll('a.pdf-link').forEach(function (a) { var u = a.getAttribute('href').split('?')[0]; a.setAttribute('href', logo && logo.checked ? u + '?logo=1' : u); }); }
+  function guncelle() { document.querySelectorAll('a.pdf-link').forEach(function (a) { var p = a.getAttribute('href').split('&logo=')[0].split('?logo=')[0]; if (logo && logo.checked) p += (p.indexOf('?') > -1 ? '&' : '?') + 'logo=1'; a.setAttribute('href', p); }); }
   if (logo) { logo.addEventListener('change', guncelle); guncelle(); }
+  document.querySelectorAll('.simdi').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var d = new Date(), i = function (n) { return ('0' + n).slice(-2); };
+      document.querySelector('[name="' + b.getAttribute('data-hedef') + '"]').value = d.getFullYear() + '-' + i(d.getMonth() + 1) + '-' + i(d.getDate()) + 'T' + i(d.getHours()) + ':' + i(d.getMinutes());
+    });
+  });
 })();
 </script>
 <%- include('../partials/footer') %>

@@ -1,0 +1,91 @@
+'use strict';
+/**
+ * AKEKOS'un kendi liste çıktıları (AFAD formu değildir; ekibin kendi formu): Arama (çağrı) listesi ve Toplanma katılım/imza listesi.
+ * A4 dikey; isteğe bağlı silik AKE logosu her sayfanın arkasına çizilir.
+ */
+const path = require('path');
+const PDFDocument = require('pdfkit');
+const Y = require('./yardimci');
+const FONT = path.join(__dirname, '..', '..', 'assets', 'fonts');
+const M = 40, W = 595.28, H = 841.89;
+
+const iki = n => String(n).padStart(2, '0');
+const saat = d => (d ? `${iki(new Date(d).getHours())}:${iki(new Date(d).getMinutes())}` : '');
+
+/**
+ * @param {object} o  { baslik, ustMetin, altMetin, sutunlar:[{ad, g}], satirlar:[[...]], bosSatir, satirY, logo, imzaYok }
+ * @returns Promise<Buffer>
+ */
+function tablo(o) {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: 'A4', margins: { top: M, bottom: M, left: M, right: M }, info: { Title: o.baslik, Author: '', Creator: 'AKEKOS', Producer: 'AKEKOS' } });
+    const parcalar = []; doc.on('data', c => parcalar.push(c)); doc.on('end', () => resolve(Buffer.concat(parcalar))); doc.on('error', reject);
+    doc.registerFont('r', path.join(FONT, 'LiberationSans-Regular.ttf')); doc.registerFont('b', path.join(FONT, 'LiberationSans-Bold.ttf'));
+    const filigran = () => {
+      if (!o.logo) return;
+      doc.save(); doc.opacity(0.09);
+      try { doc.image(o.logo, (W - 330) / 2, (H - 330) / 2, { fit: [330, 330], align: 'center', valign: 'center' }); } catch (e) { /* bozuk görsel: filigransız */ }
+      doc.restore();
+    };
+    let ilk = true;
+    doc.on('pageAdded', () => { filigran(); });
+    filigran();
+
+    const genislikToplam = W - 2 * M;
+    const topG = o.sutunlar.reduce((a, c) => a + c.g, 0);
+    const g = o.sutunlar.map(c => (c.g / topG) * genislikToplam);
+    const satirY = o.satirY || 26;
+
+    const baslikCiz = () => {
+      doc.font('b').fontSize(13).fillColor('#000').text(o.baslik, M, M, { width: genislikToplam, align: 'center' });
+      if (ilk) {
+        doc.moveDown(0.4).font('r').fontSize(9.5).text(o.ustMetin || '', { width: genislikToplam, align: 'justify' });
+        doc.moveDown(0.8);
+      } else doc.moveDown(0.6);
+      let x = M; const y = doc.y;
+      doc.font('b').fontSize(9);
+      o.sutunlar.forEach((c, i) => { doc.rect(x, y, g[i], 22).fillAndStroke('#e8e8e8', '#000'); doc.fillColor('#000').text(c.ad, x + 3, y + 7, { width: g[i] - 6, align: 'center', lineBreak: false }); x += g[i]; });
+      doc.y = y + 22; doc.x = M; ilk = false;
+    };
+    baslikCiz();
+    const tum = o.satirlar.concat(Array.from({ length: o.bosSatir || 0 }, (_, i) => [String(o.satirlar.length + i + 1)]));
+    for (const sat of tum) {
+      if (doc.y + satirY > H - M - 30) { doc.addPage(); baslikCiz(); }
+      let x = M; const y = doc.y;
+      sat.length < o.sutunlar.length && (sat.length = o.sutunlar.length);
+      o.sutunlar.forEach((c, i) => {
+        doc.rect(x, y, g[i], satirY).stroke('#000');
+        const v = sat[i] == null ? '' : String(sat[i]);
+        if (v) { doc.font('r').fontSize(c.boyut || 9.5).fillColor('#000').text(v, x + 3, y + (satirY - 11) / 2, { width: g[i] - 6, align: c.hiza || 'left', lineBreak: false, ellipsis: true }); }
+        x += g[i];
+      });
+      doc.y = y + satirY; doc.x = M;
+    }
+    if (o.altMetin) { doc.moveDown(1).font('r').fontSize(9).fillColor('#000').text(o.altMetin, M, doc.y, { width: genislikToplam }); }
+    doc.end();
+  });
+}
+
+const SONUC_AD = { geliyor: 'Ulaşıldı - geliyor', ulasilamadi: 'Ulaşılamadı', gelemez: 'Gelemeyecek' };
+
+/** Arama (çağrı) listesi. satirlar: [{ad, telefon, aramaZamani, sonuc, not}] ; bos=true → kayıtlı arama bilgileri yazılmaz */
+function aramaListesi({ t, ekipAdi, opAd, satirlar, bos, logo }) {
+  return tablo({
+    baslik: t.op_pdf_call_title, ustMetin: t.op_pdf_call_intro(ekipAdi, opAd), logo,
+    sutunlar: [{ ad: '#', g: 4, hiza: 'center' }, { ad: t.op_pdf_col_name, g: 26 }, { ad: t.op_pdf_col_phone, g: 15 }, { ad: t.op_pdf_col_called, g: 11, hiza: 'center' }, { ad: t.op_pdf_col_result, g: 17 }, { ad: t.op_pdf_col_note, g: 27 }],
+    satirlar: satirlar.map((s, i) => [String(i + 1), s.ad, s.telefon, bos ? '' : saat(s.aramaZamani), bos ? '' : (t.op_call_result[s.sonuc] || ''), bos ? '' : s.not]),
+    bosSatir: 3,
+  });
+}
+
+/** Toplanma çağrısı katılım (imza) listesi. Saat doluysa yazılır, imza her zaman ıslak imza için boş kalır */
+function katilimListesi({ t, ekipAdi, tarih, satirlar, bos, logo }) {
+  const tarihMetin = tarih ? Y.gunAyYilMetin(tarih) : '…… / …… / ………….';
+  return tablo({
+    baslik: t.op_pdf_att_title, ustMetin: t.op_pdf_att_intro(ekipAdi, tarihMetin), logo, satirY: 28,
+    sutunlar: [{ ad: '#', g: 5, hiza: 'center' }, { ad: t.op_pdf_col_name_caps, g: 38 }, { ad: t.op_pdf_col_time, g: 12, hiza: 'center' }, { ad: t.op_pdf_col_sign, g: 45 }],
+    satirlar: satirlar.map((s, i) => [String(i + 1), s.ad, bos ? '' : saat(s.geldiZamani), '']),
+    bosSatir: 5,
+  });
+}
+module.exports = { aramaListesi, katilimListesi, SONUC_AD };

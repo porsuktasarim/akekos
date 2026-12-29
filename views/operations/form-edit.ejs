@@ -9,11 +9,12 @@
   <div class="d-flex gap-2 align-items-center">
     <div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="logoSec" <%= logoVar ? '' : 'disabled' %>><label class="form-check-label small" for="logoSec"><%= t.op_print_logo %></label></div>
     <a class="btn btn-outline-dark btn-sm" id="pdfBtn" target="_blank" href="<%= sayfa %>/pdf"><i class="fas fa-file-pdf me-1"></i><%= t.op_print_filled %></a>
-    <a href="/operations/<%= op._id %>#formlar" class="btn btn-outline-secondary btn-sm"><%= t.back %></a>
+    <a href="/operations/<%= op._id %>/s/formlar" class="btn btn-outline-secondary btn-sm"><%= t.back %></a>
   </div>
 </div>
 <%- include('../partials/alerts') %>
 <p class="text-muted small"><%= t.op_form_filled_by_hint %></p>
+<div class="row g-3"><div class="col-lg-8 order-2 order-lg-1">
 <form action="<%= sayfa %>" method="POST" class="card p-4">
   <fieldset <%= duzenle ? '' : 'disabled' %>>
   <div class="row g-3">
@@ -38,8 +39,9 @@
     <%   } }) %>
   </div>
   </fieldset>
-  <% if (duzenle) { %><div class="d-flex gap-2 mt-4"><button class="btn btn-primary"><i class="fas fa-save me-1"></i><%= t.op_save %></button><a href="/operations/<%= op._id %>#formlar" class="btn btn-outline-secondary"><%= t.cancel %></a></div><% } %>
+  <% if (duzenle) { %><div class="d-flex gap-2 mt-4"><button class="btn btn-primary"><i class="fas fa-save me-1"></i><%= t.op_save %></button><a href="/operations/<%= op._id %>/s/formlar" class="btn btn-outline-secondary"><%= t.cancel %></a></div><% } %>
 </form>
+</div><div class="col-lg-4 order-1 order-lg-2"><%- include('_surec') %></div></div>
 <script>
 (function () {
   var l = document.getElementById('logoSec'), b = document.getElementById('pdfBtn'), u = b.getAttribute('href');
