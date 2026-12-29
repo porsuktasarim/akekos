@@ -24,6 +24,9 @@ const D = require('../utils/degisiklik');
 const A = require('../utils/akreditasyon');
 const E = require('../utils/ekip');
 const Y = require('../utils/yetki');
+const EgitimTuru = require('../models/EgitimTuru');
+const PersonelEgitim = require('../models/PersonelEgitim');
+const { _oku: egitimOku } = require('./personnelEgitim');
 
 const router = express.Router();
 const gecerliId = id => mongoose.isValidObjectId(id);
@@ -95,6 +98,37 @@ router.get('/:id', Y.ekipGerek('oku'), async (req, res) => {
 });
 
 async function akrAyar() { const V = Ayar.VARSAYILAN; return { giderGun: Number(await Ayar.al('akrGiderGun', V.akrGiderGun)) || V.akrGiderGun, askiGun: Number(await Ayar.al('akrAskiGun', V.akrAskiGun)) || V.akrAskiGun }; }
+
+// ── Toplu eğitim girişi (ekip üyelerinin seçilenlerine aynı eğitim kaydı) ─────
+async function egitimFormu(req, res, org, ham) {
+  const [uyeler, turler] = await Promise.all([
+    EkipUyelik.find({ org: org._id, aktif: true }).populate('personel', 'ad soyad aktif unvan').lean(),
+    EgitimTuru.find({ aktif: true }).populate('belgeTuru', 'ad').sort({ sira: 1, ad: 1 }).lean(),
+  ]);
+  const kisiler = uyeler.map(u => u.personel).filter(p => p && p.aktif !== false)
+    .sort((a, b) => `${a.ad} ${a.soyad}`.localeCompare(`${b.ad} ${b.soyad}`, 'tr'));
+  res.render('teams/egitim-form', { baslik: res.locals.t.eg_bulk_title, org, kisiler, turler, ham: ham || null });
+}
+router.get('/:id/egitim/new', Y.ekipGerek('duzenle'), async (req, res) => {
+  try { const org = await ekipBul(req, res); if (!org) return; await egitimFormu(req, res, org); }
+  catch (e) { req.flash('hata', e.message); res.redirect('/teams'); }
+});
+router.post('/:id/egitim', Y.ekipGerek('duzenle'), async (req, res) => {
+  const t = res.locals.t;
+  try {
+    const org = await ekipBul(req, res); if (!org) return;
+    const uyeler = await EkipUyelik.find({ org: org._id, aktif: true }).populate('personel', 'aktif').lean();
+    const izinli = new Set(uyeler.map(u => u.personel).filter(p => p && p.aktif !== false).map(p => String(p._id)));
+    const secilen = [...new Set([].concat(req.body.kisi || []).map(String))].filter(id => izinli.has(id));
+    const r = secilen.length ? await egitimOku(req.body, t, { _id: null }) : { hata: t.eg_bulk_pick };
+    if (r.hata) { res.locals.hata = [r.hata]; return egitimFormu(req, res, org, req.body); }
+    const var_ = new Set((await PersonelEgitim.find({ personel: { $in: secilen }, tur: r.alanlar.tur, tarih: r.alanlar.tarih, aktif: true }).select('personel').lean()).map(x => String(x.personel)));
+    const yeni = secilen.filter(id => !var_.has(id));
+    if (yeni.length) await PersonelEgitim.insertMany(yeni.map(id => ({ ...r.alanlar, personel: id })));
+    req.flash('basarili', t.eg_bulk_saved(yeni.length, secilen.length - yeni.length));
+    res.redirect('/teams/' + org._id + '#uyeler');
+  } catch (e) { req.flash('hata', e.message); res.redirect('/teams/' + req.params.id); }
+});
 
 // ── Üyeler ───────────────────────────────────────────────────────────────────
 router.post('/:id/members', Y.ekipGerek('yonet'), async (req, res) => {

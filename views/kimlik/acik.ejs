@@ -91,6 +91,15 @@
     <% }) %>
   </div>
 
+  <% if (v.egitimler && v.egitimler.length) { %><div class="kart"><h2><%= t.k_sec_train %></h2>
+    <% v.egitimler.forEach((e, i) => { %>
+      <% if (i) { %><div class="ayrac"></div><% } %>
+      <%- satir(t.k_train, esc(e.ad)) %>
+      <%- satir(t.k_train_date, tarihTr(e.tarih)) %>
+      <%- satir(t.k_accr_until, e.gecerlilik ? t.k_accr_until_val(tarihTr(e.gecerlilik)) : t.k_train_perpetual) %>
+    <% }) %>
+  </div><% } %>
+
   <% if (v.birim || p.calistigiYer) { %><div class="kart"><h2><%= t.k_sec_unit %></h2>
     <% if (v.birim) { %><%- satir(t.k_ake, esc(v.birim.tamAd + (v.birim.antet ? ` (${v.birim.antet})` : ''))) %><% } %>
     <% if (p.calistigiYer) { %><%- satir(t.k_workplace, esc(p.calistigiYer)) %><% } %>

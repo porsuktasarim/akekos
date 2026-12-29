@@ -1,0 +1,53 @@
+<%
+  const h = ham || {};
+  const secili = new Set([].concat(h.kisi || (ham ? [] : kisiler.map(k => String(k._id)))).map(String));
+  const turBilgi = {}; turler.forEach(x => { turBilgi[String(x._id)] = { belge: x.belgeTuru ? x.belgeTuru.ad : '', yil: x.gecerlilikYil || 0 }; });
+%>
+<%- include('../partials/header', { title: baslik }) %>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4><i class="fas fa-graduation-cap me-2"></i><%= baslik %> <span class="text-muted fs-6">— <%= org.ad %></span></h4>
+  <a href="/teams/<%= org._id %>#uyeler" class="btn btn-outline-secondary btn-sm"><%= t.back %></a>
+</div>
+<%- include('../partials/alerts') %>
+<p class="text-muted small"><%= t.eg_bulk_hint %></p>
+<div class="card p-4" style="max-width:760px">
+  <form action="/teams/<%= org._id %>/egitim" method="POST">
+    <div class="row g-3">
+      <div class="col-md-8">
+        <label class="form-label fw-semibold"><%= t.eg_f_type %> <span class="text-danger">*</span></label>
+        <select name="tur" id="tur" class="form-select" required><option value="">—</option><% turler.forEach(x => { %><option value="<%= x._id %>" <%- h.tur === String(x._id) ? 'selected' : '' %>><%= x.ad %></option><% }) %></select>
+        <% if (!turler.length) { %><div class="form-text text-danger"><%= t.eg_no_types %></div><% } %>
+      </div>
+      <div class="col-md-4"><label class="form-label"><%= t.pdoc_f_no %></label><input type="text" name="belgeNo" class="form-control" maxlength="80" value="<%= h.belgeNo || '' %>"></div>
+      <div class="col-md-4"><label class="form-label fw-semibold"><%= t.eg_f_date %> <span class="text-danger">*</span></label><input type="text" name="tarih" id="tarih" class="form-control" required placeholder="GG.AA.YYYY" value="<%= h.tarih || '' %>"></div>
+      <div class="col-md-4"><label class="form-label"><%= t.pdoc_f_valid %></label><input type="text" name="gecerlilik" id="gecerlilik" class="form-control" placeholder="GG.AA.YYYY" value="<%= h.gecerlilik || '' %>"><div class="mt-1"><button type="button" class="btn btn-sm btn-outline-secondary py-0" id="yilBtn" style="display:none"></button></div><div class="form-text"><%= t.pdoc_f_valid_note %></div></div>
+      <div class="col-md-4"><label class="form-label"><%= t.eg_f_hours %></label><input type="text" name="saat" inputmode="decimal" class="form-control" maxlength="6" value="<%= h.saat || '' %>"></div>
+      <div class="col-12"><label class="form-label"><%= t.eg_f_issuer %></label><input type="text" name="veren" class="form-control" maxlength="150" value="<%= h.veren || '' %>"></div>
+      <div class="col-12"><label class="form-label"><%= t.pdoc_f_note %></label><textarea name="not" rows="2" class="form-control" maxlength="1000"><%= h.not || '' %></textarea></div>
+      <div class="col-12">
+        <label class="form-label fw-semibold"><%= t.eg_bulk_members %></label>
+        <% if (!kisiler.length) { %><div class="text-muted"><%= t.eg_bulk_none %></div><% } else { %>
+        <div class="form-check mb-1"><input class="form-check-input" type="checkbox" id="hepsi"><label class="form-check-label small text-muted" for="hepsi"><%= t.eg_bulk_all %></label></div>
+        <div class="border rounded p-2" style="max-height:320px;overflow:auto">
+          <% kisiler.forEach(k => { %><div class="form-check"><input class="form-check-input uye" type="checkbox" name="kisi" value="<%= k._id %>" id="k<%= k._id %>" <%= secili.has(String(k._id)) ? 'checked' : '' %>><label class="form-check-label" for="k<%= k._id %>"><%= k.ad %> <%= k.soyad %><% if (k.unvan) { %> <span class="text-muted small">· <%= k.unvan %></span><% } %></label></div><% }) %>
+        </div><% } %>
+      </div>
+    </div>
+    <div class="d-flex gap-2 mt-4"><button class="btn btn-primary" <%= kisiler.length ? '' : 'disabled' %>><i class="fas fa-save me-1"></i><%= t.eg_bulk_save %></button><a href="/teams/<%= org._id %>#uyeler" class="btn btn-outline-secondary"><%= t.cancel %></a></div>
+  </form>
+</div>
+<script>
+(function () {
+  var B = <%- JSON.stringify(turBilgi) %>, YIL = <%- JSON.stringify(t.eg_plus_years('{n}')) %>;
+  var tur = document.getElementById('tur'), btn = document.getElementById('yilBtn'), tarih = document.getElementById('tarih'), gec = document.getElementById('gecerlilik'), hepsi = document.getElementById('hepsi');
+  function g() { var b = B[tur.value]; btn.style.display = b && b.yil ? '' : 'none'; if (b && b.yil) { btn.textContent = YIL.replace('{n}', b.yil); btn.setAttribute('data-yil', b.yil); } }
+  btn.addEventListener('click', function () {
+    var m = String(tarih.value).trim().match(/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})$/); if (!m) { tarih.focus(); return; }
+    var y = +m[3] + Number(btn.getAttribute('data-yil')), ay = +m[2] - 1, d = new Date(Date.UTC(y, ay, +m[1])); if (d.getUTCMonth() !== ay) d = new Date(Date.UTC(y, ay + 1, 0));
+    gec.value = ('0' + d.getUTCDate()).slice(-2) + '.' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '.' + d.getUTCFullYear();
+  });
+  tur.addEventListener('change', g); g();
+  if (hepsi) hepsi.addEventListener('change', function () { document.querySelectorAll('.uye').forEach(function (c) { c.checked = hepsi.checked; }); });
+})();
+</script>
+<%- include('../partials/footer') %>

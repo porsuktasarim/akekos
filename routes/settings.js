@@ -153,7 +153,7 @@ async function egitimAlanlari(body, t, mevcutId) {
   }
   let gecerlilikYil = null;
   if (String(body.gecerlilikYil || '').trim() !== '') { gecerlilikYil = Number(body.gecerlilikYil); if (!Number.isInteger(gecerlilikYil) || gecerlilikYil < 1 || gecerlilikYil > 20) throw new Error(t.set_eg_err_year); }
-  return { ad, aciklama: String(body.aciklama || '').trim().slice(0, 500), belgeTuru, zorunlu: isaret(body.zorunlu), sureli: isaret(body.sureli), gecerlilikYil, sira: Number(body.sira) || 100 };
+  return { ad, aciklama: String(body.aciklama || '').trim().slice(0, 500), belgeTuru, zorunlu: isaret(body.zorunlu), sureli: isaret(body.sureli), karekodda: isaret(body.karekodda), gecerlilikYil, sira: Number(body.sira) || 100 };
 }
 router.get('/training-types', async (req, res) => {
   const [liste, sayilar, kullanim] = await Promise.all([
