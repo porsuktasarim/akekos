@@ -99,7 +99,7 @@ function olustur({ tanim, degerler = {}, logo = null, t = require('../../lang/tr
         doc.rect(M, y, CW, 17).fill(BAND); doc.fillColor('#002b6f').font('b').fontSize(10).text(e.metin, M + 5, y + 4, { width: CW - 10, lineBreak: false }); doc.fillColor('#000');
         doc.x = M; doc.y = y + 21;
       } else if (e.t === 'metin') {
-        sigdir(30); doc.font('r').fontSize(8).fillColor(LABEL).text(e.metin, M, doc.y, { width: CW, align: 'justify' }); doc.fillColor('#000'); doc.moveDown(0.5);
+        sigdir(30); if (e.buyuk) { doc.font('b').fontSize(14).fillColor('#000').text(e.metin, M + 6, doc.y, { width: CW - 12, align: 'left' }); doc.moveDown(0.9); } else { doc.font('r').fontSize(8).fillColor(LABEL).text(e.metin, M, doc.y, { width: CW, align: 'justify' }); doc.fillColor('#000'); doc.moveDown(0.5); }
       } else if (e.t === 'satir' || e.t === 'alan' || e.t === 'sec' || e.t === 'secim') {
         const hucreler = e.t === 'satir' ? e.hucreler : [{ ...e, g: 1 }];
         const top = hucreler.reduce((a, c) => a + (c.g || 1), 0);

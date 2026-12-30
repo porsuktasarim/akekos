@@ -25,6 +25,7 @@ const ASAMALAR = [
   { kod: 'toplanma',    ogeler: [{ k: 'cagri', tip: 'sayfa' }, { k: 'katilim', tip: 'sayfa' }] },
   { kod: 'hazirlik',    ogeler: [{ k: 'kadro', tip: 'sayfa' }, { k: 'ek3', tip: 'form' }, { k: 'etkilenen', tip: 'form' }, { k: 'ek13', tip: 'form' }, { k: 'brifing_teblig', tip: 'yakinda' }, { k: 'saglik_kkd', tip: 'yakinda' }, { k: 'manifesto', tip: 'yakinda' }] },
   { kod: 'intikal',     ogeler: [{ k: 'ceride', tip: 'sayfa' }, { k: 'telsiz', tip: 'yakinda' }] },
+  { kod: 'boo',         ogeler: [{ k: 'boo_kurulum', tip: 'form' }, { k: 'boo_nobet', tip: 'form' }, { k: 'boo_giris_cikis', tip: 'form' }, { k: 'boo_kamp', tip: 'form' }, { k: 'boo_lojistik', tip: 'form' }, { k: 'boo_saglik', tip: 'form' }, { k: 'boo_yemekhane', tip: 'form' }, { k: 'boo_sanitasyon', tip: 'form' }, { k: 'boo_telsiz', tip: 'form' }] },
   { kod: 'calisma',     ogeler: [{ k: 'ek4', tip: 'form' }, { k: 'ek5', tip: 'form' }, { k: 'ek6', tip: 'form' }, { k: 'ek10', tip: 'form' }, { k: 'ek14', tip: 'form' }] },
   { kod: 'sonlandirma', ogeler: [{ k: 'ek18', tip: 'form' }, { k: 'ek19', tip: 'form' }, { k: 'ek20', tip: 'form' }, { k: 'kayipzayi', tip: 'form' }] },
 ];

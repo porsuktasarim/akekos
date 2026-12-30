@@ -1096,7 +1096,7 @@ module.exports = {
   op_process:            'Süreç',
   op_soon:               'Yakında',
   op_f_no_hint:          'Varsayılan olarak bağlı AKE’nin kısa adı yazılır (ör. İSTAR); gerekirse değiştirilebilir.',
-  op_stage: { baslangic: 'Başlangıç', toplanma: 'Ekip toplanması', hazirlik: 'Hazırlık ve brifing', intikal: 'İntikal', calisma: 'Çalışma alanı', sonlandirma: 'Sonlandırma ve raporlama' },
+  op_stage: { baslangic: 'Başlangıç', toplanma: 'Ekip toplanması', hazirlik: 'Hazırlık ve brifing', intikal: 'İntikal', boo: 'Harekât üssü (BoO)', calisma: 'Çalışma alanı', sonlandirma: 'Sonlandırma ve raporlama' },
   op_item: {
     genel: 'Operasyon bilgileri', cagri: 'Arama listesi', katilim: 'Toplanma katılım ve imza listesi', kadro: 'Görev kadrosu', ceride: 'Görev ceridesi', formlar: 'Tüm AFAD formları',
     brifing_paketi: 'Görev brifing paketi (Ek-13)', brifing_teblig: 'Brifing tebliğ formu', saglik_kkd: 'İntikal öncesi sağlık ve KKD kontrolü', manifesto: 'Personel ve malzeme manifestoları',
@@ -1215,6 +1215,51 @@ module.exports = {
   op_pdf_err:            'PDF oluşturulamadı.',
   nav_ops_hint:          'AFAD formları, görev ceridesi ve kadro',
   opf: {
+    boo_kurulum: {
+      ad: 'Harekât Üssü (BoO) Kurulum Formu',
+      alan: { ekip_adi: 'Ekip', ussu_sorumlusu: 'Harekât üssü sorumlusu', yer: 'Harekât üssü adresi / yer adı', gps_enlem: 'GPS — enlem (WGS84, ondalık)', gps_boylam: 'GPS — boylam', alan_m2: 'Kamp alanı (m²)', kurulus_tarihi: 'Kuruluşa başlama tarihi', kurulus_saati: 'Saat', hazir_tarihi: 'Faal olma tarihi', hazir_saati: 'Saat', bolumler: 'Kurulan bölümler (işaretleyin)', serit: 'Güvenlik şeridi çekildi', nobet: 'Nöbet çizelgesi yapıldı', projektor: 'Gece projektörü kuruldu', ysc: 'YSC (yangın söndürme cihazı) yerleştirildi', giris_kayit: 'Giriş-çıkış kaydı başlatıldı', talimat: 'Talimatlar asıldı', sigara_yeri: 'Sigara içme alanı yeri', jenerator_sayisi: 'Jeneratör sayısı', yakit: 'Yakıt deposu yeri', not: 'Notlar', dolduran_isim: 'Formu dolduran — isim', dolduran_unvan: 'Unvan / pozisyon' },
+      sec: { bolumler: { komuta: 'Komuta / yönetim', saglik: 'Sağlık çadırı', lojistik: 'Lojistik çadırı', yemekhane: 'Yemekhane', sanitasyon: 'Sanitasyon / dezenfeksiyon', telsiz: 'Haberleşme', dinlenme: 'Dinlenme çadırları', jenerator: 'Jeneratör alanı', sigara: 'Sigara alanı', park: 'Araç park alanı', atik: 'Atık alanı', tuvalet: 'Tuvalet / duş', brifing: 'Brifing alanı' } },
+    },
+    boo_nobet: {
+      ad: 'Harekât Üssü Nöbet Çizelgesi',
+      alan: { ekip_adi: 'Ekip', tarih: 'Tarih', amir: 'Nöbet amiri', n1_bas: '1. Başlangıç', n1_bit: 'Bitiş', n1_ad: 'Nöbetçi (ad soyad)', n1_yer: 'Görev yeri / not', n2_bas: '2. Başlangıç', n2_bit: 'Bitiş', n2_ad: 'Nöbetçi (ad soyad)', n2_yer: 'Görev yeri / not', n3_bas: '3. Başlangıç', n3_bit: 'Bitiş', n3_ad: 'Nöbetçi (ad soyad)', n3_yer: 'Görev yeri / not', n4_bas: '4. Başlangıç', n4_bit: 'Bitiş', n4_ad: 'Nöbetçi (ad soyad)', n4_yer: 'Görev yeri / not', n5_bas: '5. Başlangıç', n5_bit: 'Bitiş', n5_ad: 'Nöbetçi (ad soyad)', n5_yer: 'Görev yeri / not', n6_bas: '6. Başlangıç', n6_bit: 'Bitiş', n6_ad: 'Nöbetçi (ad soyad)', n6_yer: 'Görev yeri / not', n7_bas: '7. Başlangıç', n7_bit: 'Bitiş', n7_ad: 'Nöbetçi (ad soyad)', n7_yer: 'Görev yeri / not', n8_bas: '8. Başlangıç', n8_bit: 'Bitiş', n8_ad: 'Nöbetçi (ad soyad)', n8_yer: 'Görev yeri / not', n9_bas: '9. Başlangıç', n9_bit: 'Bitiş', n9_ad: 'Nöbetçi (ad soyad)', n9_yer: 'Görev yeri / not', n10_bas: '10. Başlangıç', n10_bit: 'Bitiş', n10_ad: 'Nöbetçi (ad soyad)', n10_yer: 'Görev yeri / not', n11_bas: '11. Başlangıç', n11_bit: 'Bitiş', n11_ad: 'Nöbetçi (ad soyad)', n11_yer: 'Görev yeri / not', n12_bas: '12. Başlangıç', n12_bit: 'Bitiş', n12_ad: 'Nöbetçi (ad soyad)', n12_yer: 'Görev yeri / not', n13_bas: '13. Başlangıç', n13_bit: 'Bitiş', n13_ad: 'Nöbetçi (ad soyad)', n13_yer: 'Görev yeri / not', n14_bas: '14. Başlangıç', n14_bit: 'Bitiş', n14_ad: 'Nöbetçi (ad soyad)', n14_yer: 'Görev yeri / not' },
+      sec: {  },
+    },
+    boo_giris_cikis: {
+      ad: 'Harekât Üssü Giriş-Çıkış Kontrol Formu',
+      alan: { ekip_adi: 'Ekip', tarih: 'Tarih', nobetci: 'Nöbetçi (ad soyad)', r1_ad: '1. Adı soyadı / kurum', r1_giris: 'Giriş', r1_cikis: 'Çıkış', r1_not: 'Amaç / not', r2_ad: '2. Adı soyadı / kurum', r2_giris: 'Giriş', r2_cikis: 'Çıkış', r2_not: 'Amaç / not', r3_ad: '3. Adı soyadı / kurum', r3_giris: 'Giriş', r3_cikis: 'Çıkış', r3_not: 'Amaç / not', r4_ad: '4. Adı soyadı / kurum', r4_giris: 'Giriş', r4_cikis: 'Çıkış', r4_not: 'Amaç / not', r5_ad: '5. Adı soyadı / kurum', r5_giris: 'Giriş', r5_cikis: 'Çıkış', r5_not: 'Amaç / not', r6_ad: '6. Adı soyadı / kurum', r6_giris: 'Giriş', r6_cikis: 'Çıkış', r6_not: 'Amaç / not', r7_ad: '7. Adı soyadı / kurum', r7_giris: 'Giriş', r7_cikis: 'Çıkış', r7_not: 'Amaç / not', r8_ad: '8. Adı soyadı / kurum', r8_giris: 'Giriş', r8_cikis: 'Çıkış', r8_not: 'Amaç / not', r9_ad: '9. Adı soyadı / kurum', r9_giris: 'Giriş', r9_cikis: 'Çıkış', r9_not: 'Amaç / not', r10_ad: '10. Adı soyadı / kurum', r10_giris: 'Giriş', r10_cikis: 'Çıkış', r10_not: 'Amaç / not', r11_ad: '11. Adı soyadı / kurum', r11_giris: 'Giriş', r11_cikis: 'Çıkış', r11_not: 'Amaç / not', r12_ad: '12. Adı soyadı / kurum', r12_giris: 'Giriş', r12_cikis: 'Çıkış', r12_not: 'Amaç / not', r13_ad: '13. Adı soyadı / kurum', r13_giris: 'Giriş', r13_cikis: 'Çıkış', r13_not: 'Amaç / not', r14_ad: '14. Adı soyadı / kurum', r14_giris: 'Giriş', r14_cikis: 'Çıkış', r14_not: 'Amaç / not', r15_ad: '15. Adı soyadı / kurum', r15_giris: 'Giriş', r15_cikis: 'Çıkış', r15_not: 'Amaç / not', r16_ad: '16. Adı soyadı / kurum', r16_giris: 'Giriş', r16_cikis: 'Çıkış', r16_not: 'Amaç / not', r17_ad: '17. Adı soyadı / kurum', r17_giris: 'Giriş', r17_cikis: 'Çıkış', r17_not: 'Amaç / not', r18_ad: '18. Adı soyadı / kurum', r18_giris: 'Giriş', r18_cikis: 'Çıkış', r18_not: 'Amaç / not', r19_ad: '19. Adı soyadı / kurum', r19_giris: 'Giriş', r19_cikis: 'Çıkış', r19_not: 'Amaç / not', r20_ad: '20. Adı soyadı / kurum', r20_giris: 'Giriş', r20_cikis: 'Çıkış', r20_not: 'Amaç / not', r21_ad: '21. Adı soyadı / kurum', r21_giris: 'Giriş', r21_cikis: 'Çıkış', r21_not: 'Amaç / not', r22_ad: '22. Adı soyadı / kurum', r22_giris: 'Giriş', r22_cikis: 'Çıkış', r22_not: 'Amaç / not', r23_ad: '23. Adı soyadı / kurum', r23_giris: 'Giriş', r23_cikis: 'Çıkış', r23_not: 'Amaç / not', r24_ad: '24. Adı soyadı / kurum', r24_giris: 'Giriş', r24_cikis: 'Çıkış', r24_not: 'Amaç / not' },
+      sec: {  },
+    },
+    boo_kamp: {
+      ad: 'Kamp Alanı Güvenlik ve Emniyet Planı',
+      alan: { kamp_alani: 'Kamp alanı büyüklüğü (m²)', yetkili: 'Yetkili — adı soyadı', yetkili_unvan: 'Unvan / görev', tarih: 'Tarih' },
+      sec: {  },
+    },
+    boo_lojistik: {
+      ad: 'Lojistik Çadırı Talimatı',
+      alan: { yetkili: 'Yetkili — adı soyadı', yetkili_unvan: 'Unvan / görev', tarih: 'Tarih' },
+      sec: {  },
+    },
+    boo_saglik: {
+      ad: 'Sağlık Çadırı Talimatı',
+      alan: { yetkili: 'Yetkili — adı soyadı', yetkili_unvan: 'Unvan / görev', tarih: 'Tarih' },
+      sec: {  },
+    },
+    boo_yemekhane: {
+      ad: 'Yemekhane Talimatı',
+      alan: { yetkili: 'Yetkili — adı soyadı', yetkili_unvan: 'Unvan / görev', tarih: 'Tarih' },
+      sec: {  },
+    },
+    boo_sanitasyon: {
+      ad: 'Sanitasyon Talimatı',
+      alan: { yetkili: 'Yetkili — adı soyadı', yetkili_unvan: 'Unvan / görev', tarih: 'Tarih' },
+      sec: {  },
+    },
+    boo_telsiz: {
+      ad: 'Telsiz Kullanım Talimatı',
+      alan: { yetkili: 'Yetkili — adı soyadı', yetkili_unvan: 'Unvan / görev', tarih: 'Tarih' },
+      sec: {  },
+    },
     ek3: {
       ad: 'Ekip Bilgi Formu',
       alan: { ekip_adi: 'A.1 Ekibin adı', kisi: 'A.2 Kişi sayısı', kopek: 'A.3 Köpek sayısı', ekip_turu: 'A.4 Ekip türü (müdahale etme)', teknik_arama: 'A.5 Teknik arama', kopekle_arama: 'A.6 Köpekle arama', kurtarma: 'A.7 Kurtarma', tibbi: 'A.8 Tıbbi', thm: 'A.9 Tehlikeli madde tespit', muhendis: 'A.10 Yapı mühendisleri', diger_kabiliyet: 'A.11 Diğer kabiliyetler', su_gun: 'A.12 Kendine yeterlilik — su (gün)', gida_gun: 'A.13 Gıda (gün)', varis_tarihi: 'A.14 Beklenen varış tarihi', varis_saati: 'A.15 Beklenen varış saati', varis_noktasi: 'A.16 Varış noktası', arac_turu: 'A.17 Hava aracı türü', b_kisi: 'B.1 Kişi (sayı)', b_kopek: 'B.2 Köpek (sayı)', b_ton: 'B.3 Donanım (ton)', b_m3: 'B.4 Donanım (m³)', benzin: 'B.5 Benzin (günlük litre)', dizel: 'B.6 Dizel (günlük litre)', oksijen: 'B.7 Kesme gazı — oksijen (sayı / ebat)', propan: 'Propan (sayı / ebat)', asetilen: 'Asetilen (sayı / ebat)', tibbi_oksijen: 'B.8 Tıbbi oksijen (sayı / ebat)', ussu_m2: 'B.9 Harekât üssü yer gereksinimi (m²)', lojistik_diger: 'B.10 Diğer tüm lojistik ihtiyaçlar', i1_ad: 'C.1 1. irtibat kişisinin adı', i1_cep: 'C.2 Cep telefonu', i1_uydu: 'C.3 Uydu telefonu', i1_eposta: 'C.4 E-posta', i2_ad: 'C.5 2. irtibat kişisinin adı', i2_cep: 'C.6 Cep telefonu', i2_uydu: 'C.7 Uydu telefonu', i2_eposta: 'C.8 E-posta', ussu_adres: 'C.9 Harekât üssü adresi', frekans: 'C.10 Telsiz frekansı (MHz)', ussu_enlem: 'C.11 Harekât üssü GPS — enlem (WGS84, ondalık)', ussu_boylam: 'Boylam', dolduran_isim: 'Formu dolduran — isim', dolduran_unvan: 'Unvan / pozisyon', dolduran_tarih: 'Tarih' },

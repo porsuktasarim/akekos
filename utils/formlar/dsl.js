@@ -13,7 +13,7 @@ const sec = (id, etiket, secenekler, o = {}) => ({ t: 'sec', id, etiket, g: 1, g
 const secim = (id, etiket, secenekler, o = {}) => ({ t: 'secim', id, etiket, g: 1, giris: 'secim', secenekler, ...o });
 const satir = (...hucreler) => ({ t: 'satir', hucreler });
 const h = metin => ({ t: 'baslik', metin });
-const p = metin => ({ t: 'metin', metin });
+const p = (metin, o = {}) => ({ t: 'metin', metin, ...o });
 const notlar = (baslik, maddeler) => ({ t: 'notlar', baslik, maddeler });
 /** düzenden düzenleme alanları: sıra düzendeki sıradır */
 function alanlar(duzen) {
