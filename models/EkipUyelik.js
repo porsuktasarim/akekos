@@ -9,6 +9,7 @@ const EkipUyelikSchema = new mongoose.Schema({
   cikis:    { type: Date, default: null },
   aktif:    { type: Boolean, default: true },
   aramaDahil: { type: Boolean, default: true },   // ekibin arama (çağrı) listesinde yer alır
+  aramaGrup: { type: String, default: '', trim: true },
   aramaSira:  { type: Number, default: 0 },       // arama listesindeki sıra (küçük önce; eşitse ada göre)
 }, { timestamps: true });
 

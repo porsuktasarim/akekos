@@ -107,7 +107,7 @@ router.post('/', async (req, res) => {
     if (!org || !(d && Y.yeter(d, 'duzenle'))) { req.flash('hata', t.yetki_err); return res.redirect('/operations'); }
     const kim_ = (await kimlikHaritasi([org]))[String(org._id)];
     const op = await Operasyon.create({ ...a, baslamaZamani: a.baslamaZamani || new Date(), ekip: org._id, ekipAdi: a.ekipAdi || org.ad, ekipNo: a.ekipNo || kim_.ekipNo, olusturan: kim(req) });
-    for (const u of await aramaYeni(op)) op.cagri.push({ personel: u.personel._id });
+    for (const u of await aramaYeni(op)) op.cagri.push({ personel: u.personel._id, grup: u.aramaGrup || '' });
     if (op.cagri.length) await op.save();
     req.flash('basari', t.op_created(op.ad));
     git(res, op._id);
@@ -171,7 +171,7 @@ async function aramaYeni(op) {
 router.post('/:id/cagri/yukle', opGerek('duzenle'), async (req, res) => {
   try {
     const yeni = await aramaYeni(req.op);
-    yeni.forEach(u => req.op.cagri.push({ personel: u.personel._id }));
+    yeni.forEach(u => req.op.cagri.push({ personel: u.personel._id, grup: u.aramaGrup || '' }));
     await req.op.save();
     req.flash('basari', res.locals.t.op_call_loaded(yeni.length)); git(res, req.op._id, req.body.donus === 'katilim' ? 'katilim' : 'cagri');
   } catch (e) { req.flash('hata', e.message); git(res, req.op._id, 'cagri'); }
@@ -186,6 +186,7 @@ router.post('/:id/cagri/kaydet', opGerek('duzenle'), async (req, res) => {
         c.aramaZamani = tarihGir(b[`ara_${id}`]);
         c.sonuc = O.SONUCLAR.includes(b[`sonuc_${id}`]) ? b[`sonuc_${id}`] : '';
         c.not = tr(b[`not_${id}`]).trim().slice(0, 200);
+        c.grup = tr(b[`grup_${id}`]).trim().slice(0, 40);
       } else c.geldiZamani = tarihGir(b[`gel_${id}`]);
     }
     await req.op.save();
@@ -204,7 +205,7 @@ router.get('/:id/cagri/pdf', opGerek('oku'), async (req, res) => {
   try {
     const kisiler = await Personel.find({ _id: { $in: req.op.cagri.map(c => c.personel) } }).select('ad soyad telefon').lean();
     const m = new Map(kisiler.map(k => [String(k._id), k]));
-    const satirlar = req.op.cagri.map(c => { const k = m.get(String(c.personel)) || {}; return { ad: `${k.ad || ''} ${k.soyad || ''}`.trim(), telefon: k.telefon || '', aramaZamani: c.aramaZamani, sonuc: c.sonuc, not: c.not, geldiZamani: c.geldiZamani }; })
+    const satirlar = req.op.cagri.map(c => { const k = m.get(String(c.personel)) || {}; return { ad: `${k.ad || ''} ${k.soyad || ''}`.trim(), telefon: k.telefon || '', aramaZamani: c.aramaZamani, sonuc: c.sonuc, grup: c.grup || '', not: c.not, geldiZamani: c.geldiZamani }; })
     ;
     const logo = req.query.logo !== '0' ? await birimLogosu(req.op.ekip) : null;
     const bos = req.query.bos === '1', ekipAdi = req.op.ekipAdi || '', antet = await antetVer(req.op);

@@ -16,6 +16,7 @@ const CerideSchema = new mongoose.Schema({
 const CagriSchema = new mongoose.Schema({
   personel:    { type: mongoose.Schema.Types.ObjectId, ref: 'Personel', required: true },
   aramaZamani: { type: Date, default: null },
+  grup:        { type: String, default: '', trim: true },
   sonuc:       { type: String, default: '' },      // geliyor | ulasilamadi | gelemez
   not:         { type: String, default: '', trim: true },
   geldiZamani: { type: Date, default: null },      // toplanma noktasına geliş (imza saati)

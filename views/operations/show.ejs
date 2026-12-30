@@ -43,12 +43,14 @@
         <input type="hidden" name="alan" value="<%= oge %>">
         <div class="table-responsive"><table class="table table-sm align-middle">
           <thead class="table-light"><tr><th style="width:34px">#</th><th><%= t.op_crew_person %></th>
+            <% if (!katilim) { %><th style="width:130px"><%= t.arama_col_group %></th><% } %>
             <% if (katilim) { %><th style="width:240px"><%= t.op_att_arrived %></th>
             <% } else { %><th><%= t.op_pdf_col_phone %></th><th style="width:190px"><%= t.op_pdf_col_called %></th><th style="width:170px"><%= t.op_pdf_col_result %></th><th><%= t.op_pdf_col_note %></th><% } %>
             <th style="width:40px"></th></tr></thead>
           <tbody>
           <% op.cagri.forEach((c, i) => { const id = String(c._id); %>
             <tr><td class="text-muted"><%= i + 1 %></td><td><%= kisiAd.get(String(c.personel)) || '—' %></td>
+              <% if (!katilim) { %><td><input type="text" name="grup_<%= id %>" class="form-control form-control-sm" maxlength="40" value="<%= c.grup || '' %>" <%= duzenle ? '' : 'disabled' %>></td><% } %>
               <% if (katilim) { %>
                 <td><div class="input-group input-group-sm"><input type="datetime-local" name="gel_<%= id %>" class="form-control" value="<%= yerelDeger(c.geldiZamani) %>" <%= duzenle ? '' : 'disabled' %>><% if (duzenle) { %><button type="button" class="btn btn-outline-secondary simdi" data-hedef="gel_<%= id %>"><%= t.op_call_now %></button><% } %></div></td>
               <% } else { %>

@@ -175,7 +175,7 @@ async function ozetler(orgIdleri, uyariGun, bugun = new Date()) {
 /** Ekip arama listesi sırası: sıra numarası verilenler önce (küçükten büyüğe), sonra ada göre. Üyelik kayıtları personel populate edilmiş gelir. */
 function aramaSirala(uyeler) {
   const ad = u => `${u.personel.ad} ${u.personel.soyad}`;
-  return [...uyeler].sort((a, b) => ((a.aramaSira || 9999) - (b.aramaSira || 9999)) || ad(a).localeCompare(ad(b), 'tr'));
+  return [...uyeler].sort((a, b) => (!a.aramaGrup - !b.aramaGrup || (a.aramaGrup || '').localeCompare(b.aramaGrup || '', 'tr')) || ((a.aramaSira || 9999) - (b.aramaSira || 9999)) || ad(a).localeCompare(ad(b), 'tr'));
 }
 
 module.exports = { aramaSirala, akeBul, akeBirimleri, ekipAkr, kisiAkrler, uyeKontrol, ayniAlanKontrol, gorevKontrol, mentorKontrol, ekipAkrUyeKontrol, akrAlanKontrol, akrKaydet, uyeDurumu, ozetler, adSoyad };

@@ -80,8 +80,8 @@ const SONUC_AD = { geliyor: 'Ulaşıldı - geliyor', ulasilamadi: 'Ulaşılamad�
 function aramaListesi({ t, ekipAdi, opAd, satirlar, bos, logo, antet }) {
   return tablo({ antet,
     baslik: t.op_pdf_call_title, ustMetin: t.op_pdf_call_intro(ekipAdi, opAd), logo,
-    sutunlar: [{ ad: '#', g: 4, hiza: 'center' }, { ad: t.op_pdf_col_name, g: 26 }, { ad: t.op_pdf_col_phone, g: 15 }, { ad: t.op_pdf_col_called, g: 11, hiza: 'center' }, { ad: t.op_pdf_col_result, g: 17 }, { ad: t.op_pdf_col_note, g: 27 }],
-    satirlar: satirlar.map((s, i) => [String(i + 1), s.ad, s.telefon, bos ? '' : saat(s.aramaZamani), bos ? '' : (t.op_call_result[s.sonuc] || ''), bos ? '' : s.not]),
+    sutunlar: [{ ad: '#', g: 4, hiza: 'center' }, { ad: t.arama_col_group, g: 9 }, { ad: t.op_pdf_col_name, g: 24 }, { ad: t.op_pdf_col_phone, g: 14 }, { ad: t.op_pdf_col_called, g: 10, hiza: 'center' }, { ad: t.op_pdf_col_result, g: 15 }, { ad: t.op_pdf_col_note, g: 24 }],
+    satirlar: satirlar.map((s, i) => [String(i + 1), s.grup || '', s.ad, s.telefon, bos ? '' : saat(s.aramaZamani), bos ? '' : (t.op_call_result[s.sonuc] || ''), bos ? '' : s.not]),
     bosSatir: 3,
   });
 }
