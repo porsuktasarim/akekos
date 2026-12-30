@@ -18,7 +18,7 @@ const saat = d => (d ? `${iki(new Date(d).getHours())}:${iki(new Date(d).getMinu
  */
 function tablo(o) {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margins: { top: M, bottom: M, left: M, right: M }, info: { Title: o.baslik, Author: '', Creator: 'AKEKOS', Producer: 'AKEKOS' } });
+    const doc = new PDFDocument({ size: 'A4', bufferPages: true, margins: { top: M, bottom: M, left: M, right: M }, info: { Title: o.baslik, Author: '', Creator: 'AKEKOS', Producer: 'AKEKOS' } });
     const parcalar = []; doc.on('data', c => parcalar.push(c)); doc.on('end', () => resolve(Buffer.concat(parcalar))); doc.on('error', reject);
     doc.registerFont('r', path.join(FONT, 'LiberationSans-Regular.ttf')); doc.registerFont('b', path.join(FONT, 'LiberationSans-Bold.ttf'));
     const filigran = () => {
@@ -62,6 +62,11 @@ function tablo(o) {
       doc.y = y + satirY; doc.x = M;
     }
     if (o.altMetin) { doc.moveDown(1).font('r').fontSize(9).fillColor('#000').text(o.altMetin, M, doc.y, { width: genislikToplam }); }
+    const n = doc.bufferedPageRange().count;
+    for (let i = 0; i < n; i++) {
+      doc.switchToPage(i); doc.page.margins.bottom = 0;
+      doc.font('r').fontSize(8).fillColor('#666').text(`${i + 1}/${n}`, M, H - 28, { width: W - 2 * M, align: 'right', lineBreak: false });
+    }
     doc.end();
   });
 }
@@ -80,7 +85,7 @@ function aramaListesi({ t, ekipAdi, opAd, satirlar, bos, logo }) {
 
 /** Toplanma çağrısı katılım (imza) listesi. Saat doluysa yazılır, imza her zaman ıslak imza için boş kalır */
 function katilimListesi({ t, ekipAdi, tarih, satirlar, bos, logo }) {
-  const tarihMetin = tarih ? Y.gunAyYilMetin(tarih) : '…… / …… / ………….';
+  const tarihMetin = tarih ? `${Y.gunAyYilMetin(tarih)} tarihinde saat ${saat(tarih)} itibarıyla` : '…… / …… / …………. tarihinde saat ……:…… itibarıyla';
   return tablo({
     baslik: t.op_pdf_att_title, ustMetin: t.op_pdf_att_intro(ekipAdi, tarihMetin), logo, satirY: 28,
     sutunlar: [{ ad: '#', g: 5, hiza: 'center' }, { ad: t.op_pdf_col_name_caps, g: 38 }, { ad: t.op_pdf_col_time, g: 12, hiza: 'center' }, { ad: t.op_pdf_col_sign, g: 45 }],
@@ -88,4 +93,12 @@ function katilimListesi({ t, ekipAdi, tarih, satirlar, bos, logo }) {
     bosSatir: 5,
   });
 }
-module.exports = { aramaListesi, katilimListesi, SONUC_AD };
+/** Görev ceridesi: adım, başlangıç, bitiş. Elle eklenen satırlar sona gelir, boş satırlar elle doldurmaya yer bırakır */
+function ceridePdf({ t, ekipAdi, opAd, satirlar, logo }) {
+  return tablo({
+    baslik: t.op_pdf_log_title, ustMetin: t.op_pdf_log_intro(ekipAdi, opAd), logo, satirY: 24,
+    sutunlar: [{ ad: '#', g: 5, hiza: 'center' }, { ad: t.op_ceride_step, g: 45 }, { ad: t.op_ceride_start, g: 25, hiza: 'center' }, { ad: t.op_ceride_end, g: 25, hiza: 'center' }],
+    satirlar, bosSatir: 6,
+  });
+}
+module.exports = { aramaListesi, katilimListesi, ceridePdf, SONUC_AD };

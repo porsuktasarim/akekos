@@ -18,6 +18,7 @@
       <dl class="row mb-0">
         <dt class="col-sm-4"><%= t.op_f_type %></dt><dd class="col-sm-8"><%= op.afetTuru || '—' %></dd>
         <dt class="col-sm-4"><%= t.op_f_region %></dt><dd class="col-sm-8"><%= op.bolge || '—' %></dd>
+        <dt class="col-sm-4"><%= t.op_f_start %></dt><dd class="col-sm-8"><%= fmt(op.baslamaZamani || op.createdAt) %></dd>
         <dt class="col-sm-4"><%= t.op_f_event %></dt><dd class="col-sm-8"><%= fmt(op.olayZamani) %></dd>
         <dt class="col-sm-4"><%= t.op_f_team_name %></dt><dd class="col-sm-8"><%= op.ekipAdi || '—' %> <span class="text-muted">(<%= op.ekipKodu %> <%= op.ekipNo %>)</span></dd>
         <dt class="col-sm-4"><%= t.op_f_arrival %></dt><dd class="col-sm-8"><%= fmt(op.varisZamani) %></dd>
@@ -33,7 +34,7 @@
       <p class="text-muted small"><%= katilim ? t.op_att_hint : t.op_call_hint %></p>
       <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
         <% if (duzenle) { %><form action="/operations/<%= op._id %>/cagri/yukle" method="POST" class="d-inline"><input type="hidden" name="donus" value="<%= oge %>"><button class="btn btn-outline-primary btn-sm"><i class="fas fa-users-line me-1"></i><%= t.op_call_load %></button></form><% } %>
-        <div class="form-check mb-0 ms-2"><input class="form-check-input" type="checkbox" id="logoSec" <%= logoVar ? '' : 'disabled' %>><label class="form-check-label small" for="logoSec"><%= t.op_print_logo %></label></div>
+        <div class="form-check mb-0 ms-2"><input class="form-check-input" type="checkbox" id="logoSec" <%= logoVar ? 'checked' : 'disabled' %>><label class="form-check-label small" for="logoSec"><%= t.op_print_logo %></label></div>
         <a class="btn btn-sm btn-outline-dark pdf-link" target="_blank" href="/operations/<%= op._id %>/cagri/pdf?tur=<%= oge %>&bos=1"><i class="fas fa-file-pdf me-1"></i><%= t.op_print_list_blank %></a>
         <a class="btn btn-sm btn-outline-dark pdf-link" target="_blank" href="/operations/<%= op._id %>/cagri/pdf?tur=<%= oge %>"><i class="fas fa-file-pdf me-1"></i><%= t.op_print_list_filled %></a>
       </div>
@@ -77,7 +78,27 @@
               <td><input type="datetime-local" name="s_<%= k %>" class="form-control form-control-sm" value="<%= yerelDeger(c.bitis) %>" <%= duzenle ? '' : 'disabled' %>></td></tr>
           <% }) %>
           </tbody></table></div>
-        <% if (duzenle) { %><button class="btn btn-primary mt-3"><i class="fas fa-save me-1"></i><%= t.op_ceride_save %></button><% } %>
+        <h6 class="mt-3"><%= t.op_ceride_manual %></h6>
+        <div class="table-responsive"><table class="table table-sm align-middle mb-1"><tbody id="ozelCeride">
+          <% cerideOzel.forEach(c => { %>
+            <tr><td><input type="text" name="oz_ad" class="form-control form-control-sm" maxlength="200" value="<%= c.ad %>" <%= duzenle ? '' : 'disabled' %>></td>
+              <td style="width:200px"><input type="datetime-local" name="oz_b" class="form-control form-control-sm" value="<%= yerelDeger(c.baslangic) %>" <%= duzenle ? '' : 'disabled' %>></td>
+              <td style="width:200px"><input type="datetime-local" name="oz_s" class="form-control form-control-sm" value="<%= yerelDeger(c.bitis) %>" <%= duzenle ? '' : 'disabled' %>></td></tr>
+          <% }) %></tbody></table></div>
+        <% if (duzenle) { %><button type="button" class="btn btn-outline-secondary btn-sm" id="ozelEkle"><i class="fas fa-plus me-1"></i><%= t.op_ceride_add %></button>
+        <button class="btn btn-primary ms-2"><i class="fas fa-save me-1"></i><%= t.op_ceride_save %></button><% } %>
+        <a class="btn btn-outline-dark btn-sm ms-2 pdf-link" target="_blank" href="/operations/<%= op._id %>/ceride/pdf?bos=1"><i class="fas fa-file-pdf me-1"></i><%= t.op_ceride_print_blank %></a>
+        <a class="btn btn-outline-dark btn-sm pdf-link" target="_blank" href="/operations/<%= op._id %>/ceride/pdf"><i class="fas fa-file-pdf me-1"></i><%= t.op_ceride_print %></a>
+        <script>
+        (function () {
+          var b = document.getElementById('ozelEkle'); if (!b) return;
+          b.addEventListener('click', function () {
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td><input type="text" name="oz_ad" class="form-control form-control-sm" maxlength="200" placeholder="<%= t.op_ceride_manual_ph %>"></td><td style="width:200px"><input type="datetime-local" name="oz_b" class="form-control form-control-sm"></td><td style="width:200px"><input type="datetime-local" name="oz_s" class="form-control form-control-sm"></td>';
+            document.getElementById('ozelCeride').appendChild(tr); tr.querySelector('input').focus();
+          });
+        })();
+        </script>
       </form>
     </div>
 
@@ -109,7 +130,7 @@
     <div class="card p-3">
       <h6><%= t.op_item.formlar %></h6>
       <p class="text-muted small"><%= t.op_forms_hint %></p>
-      <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="logoSec" <%= logoVar ? '' : 'disabled' %>><label class="form-check-label" for="logoSec"><%= t.op_print_logo %></label>
+      <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="logoSec" <%= logoVar ? 'checked' : 'disabled' %>><label class="form-check-label" for="logoSec"><%= t.op_print_logo %></label>
         <% if (!logoVar) { %><div class="form-text"><%= t.op_print_logo_none %></div><% } %></div>
       <ul class="list-group list-group-flush">
         <% katalog.forEach(k => { const kayit = formlar.filter(f => f.kod === k.kod); %>
@@ -146,7 +167,7 @@
 <script>
 (function () {
   var logo = document.getElementById('logoSec');
-  function guncelle() { document.querySelectorAll('a.pdf-link').forEach(function (a) { var p = a.getAttribute('href').split('&logo=')[0].split('?logo=')[0]; if (logo && logo.checked) p += (p.indexOf('?') > -1 ? '&' : '?') + 'logo=1'; a.setAttribute('href', p); }); }
+  function guncelle() { document.querySelectorAll('a.pdf-link').forEach(function (a) { var p = a.getAttribute('href').split('&logo=')[0].split('?logo=')[0]; if (logo && !logo.checked) p += (p.indexOf('?') > -1 ? '&' : '?') + 'logo=0'; a.setAttribute('href', p); }); }
   if (logo) { logo.addEventListener('change', guncelle); guncelle(); }
   document.querySelectorAll('.simdi').forEach(function (b) {
     b.addEventListener('click', function () {

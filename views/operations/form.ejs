@@ -16,6 +16,7 @@
       <div class="col-md-8"><label class="form-label fw-semibold"><%= t.op_f_name %> <span class="text-danger">*</span></label><input type="text" name="ad" class="form-control" maxlength="150" required value="<%= al('ad') %>"></div>
       <div class="col-md-4"><label class="form-label"><%= t.op_f_type %></label><input type="text" name="afetTuru" class="form-control" maxlength="100" value="<%= al('afetTuru') %>"></div>
       <div class="col-md-8"><label class="form-label"><%= t.op_f_region %></label><input type="text" name="bolge" class="form-control" maxlength="200" value="<%= al('bolge') %>"></div>
+      <div class="col-md-4"><label class="form-label"><%= t.op_f_start %></label><input type="datetime-local" name="baslamaZamani" class="form-control" value="<%= yerelDeger(h.baslamaZamani !== undefined ? h.baslamaZamani : (op ? (v.baslamaZamani || v.createdAt) : new Date())) %>"><div class="form-text"><%= t.op_f_start_hint %></div></div>
       <div class="col-md-4"><label class="form-label"><%= t.op_f_event %></label><input type="datetime-local" name="olayZamani" class="form-control" value="<%= yerelDeger(v.olayZamani) %>"></div>
       <div class="col-md-6">
         <label class="form-label fw-semibold"><%= t.op_f_team %></label>

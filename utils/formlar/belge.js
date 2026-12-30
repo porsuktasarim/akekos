@@ -126,7 +126,7 @@ function olustur({ tanim, degerler = {}, logo = null, t = require('../../lang/tr
     for (let i = 0; i < n; i++) {
       doc.switchToPage(i); doc.page.margins.bottom = 0;
       doc.font('r').fontSize(7.5).fillColor('#666').text(`${tanim.ek} · ${tanim.baslik}`, M, H - 30, { width: CW / 2, lineBreak: false });
-      doc.text(`${i + 1} / ${n}`, M + CW / 2, H - 30, { width: CW / 2, align: 'right', lineBreak: false });
+      doc.text(`${i + 1}/${n}`, M + CW / 2, H - 30, { width: CW / 2, align: 'right', lineBreak: false });
     }
     doc.end();
   });

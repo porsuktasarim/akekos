@@ -37,7 +37,7 @@ function surec(op, formlar) {
     cagri: () => (!cg.length ? 'bos' : cg.every(c => c.sonuc) ? 'tamam' : 'kismi'),
     katilim: () => (!cg.length ? 'bos' : cg.every(c => c.geldiZamani) ? 'tamam' : cg.some(c => c.geldiZamani) ? 'kismi' : 'bos'),
     kadro: () => ((op.kadro || []).length ? 'tamam' : 'bos'),
-    ceride: () => (!cd.length ? 'bos' : cd.length >= CERIDE.length ? 'tamam' : 'kismi'),
+    ceride: () => (!cd.length ? 'bos' : cd.filter(c => c.kod).length >= CERIDE.length ? 'tamam' : 'kismi'),
   };
   return ASAMALAR.map(a => ({
     kod: a.kod,
