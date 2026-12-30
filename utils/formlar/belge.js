@@ -18,7 +18,7 @@ function deger(e, v) {
   return Array.isArray(v) ? v.join(', ') : String(v);
 }
 
-function olustur({ tanim, degerler = {}, logo = null, t = require('../../lang/tr') }) {
+function olustur({ tanim, degerler = {}, logo = null, antet = null, t = require('../../lang/tr') }) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', bufferPages: true, margins: { top: M, bottom: 20, left: M, right: M },
       info: { Title: tanim.baslik, Author: '', Creator: 'AKEKOS', Producer: 'AKEKOS' } });
@@ -33,12 +33,20 @@ function olustur({ tanim, degerler = {}, logo = null, t = require('../../lang/tr
       doc.restore();
     };
     const ustBilgi = (ilk) => {
-      doc.image(path.join(LOGO, 'afad-logo.png'), M, 24, { height: 38 });
-      doc.image(path.join(LOGO, 'afad-akredite.png'), W - M - 48, 20, { height: 48 });
-      doc.font('b').fontSize(8.5).fillColor('#ffffff');
-      doc.roundedRect(W - M - 48 - 8 - 44, 38, 44, 16, 3).fill('#002b6f');
-      doc.fillColor('#ffffff').font('b').fontSize(9).text(tanim.ek, W - M - 48 - 8 - 44, 42, { width: 44, align: 'center', lineBreak: false });
-      doc.fillColor('#000').font('b').fontSize(ilk ? 15 : 11).text(tanim.baslik, M + 118, ilk ? 36 : 40, { width: CW - 118 - 118 - 12, align: 'center' });
+      const afad = tanim.afad !== false;
+      if (afad) {
+        doc.image(path.join(LOGO, 'afad-logo.png'), M, 24, { height: 38 });
+        doc.image(path.join(LOGO, 'afad-akredite.png'), W - M - 48, 20, { height: 48 });
+        doc.font('b').fontSize(8.5).fillColor('#ffffff');
+        doc.roundedRect(W - M - 48 - 8 - 44, 38, 44, 16, 3).fill('#002b6f');
+        doc.fillColor('#ffffff').font('b').fontSize(9).text(tanim.ek, W - M - 48 - 8 - 44, 42, { width: 44, align: 'center', lineBreak: false });
+        doc.fillColor('#000').font('b').fontSize(ilk ? 15 : 11).text(tanim.baslik, M + 118, ilk ? 36 : 40, { width: CW - 118 - 118 - 12, align: 'center' });
+      } else {
+        // AFAD ile ilgisi olmayan belge: solda AKE logosu, ortada ekip adı ve belge adı
+        if (antet && antet.logo) { try { doc.image(antet.logo, M, 20, { fit: [52, 48] }); } catch (e) { /* bozuk logo */ } }
+        if (antet && antet.ad) doc.fillColor('#444').font('b').fontSize(9).text(antet.ad, M + 64, 26, { width: CW - 128, align: 'center', lineBreak: false });
+        doc.fillColor('#000').font('b').fontSize(ilk ? 15 : 11).text(tanim.baslik, M + 64, antet && antet.ad ? 40 : 34, { width: CW - 128, align: 'center' });
+      }
       doc.moveTo(M, 74).lineTo(W - M, 74).lineWidth(1.2).strokeColor('#002b6f').stroke();
       doc.lineWidth(0.6).strokeColor(LINE);
       doc.x = M; doc.y = 82;

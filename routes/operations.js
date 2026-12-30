@@ -29,6 +29,8 @@ const O = require('../utils/operasyon');
 const F = require('../utils/formlar/tanim');
 const PDF = require('../utils/formlar/pdf');
 const { birimLogosu } = require('../utils/formlar/logo');
+/** AFAD ile ilgisi olmayan belgelerin başlığı: AKE logosu + ekip adı (filigran seçiminden bağımsız) */
+const antetVer = async op => ({ logo: await birimLogosu(op.ekip), ad: op.ekipAdi || '' });
 const Liste = require('../utils/formlar/liste');
 const Personel = require('../models/Personel');
 
@@ -183,12 +185,12 @@ router.get('/:id/cagri/pdf', opGerek('oku'), async (req, res) => {
     const satirlar = req.op.cagri.map(c => { const k = m.get(String(c.personel)) || {}; return { ad: `${k.ad || ''} ${k.soyad || ''}`.trim(), telefon: k.telefon || '', aramaZamani: c.aramaZamani, sonuc: c.sonuc, not: c.not, geldiZamani: c.geldiZamani }; })
       .sort((a, b) => a.ad.localeCompare(b.ad, 'tr'));
     const logo = req.query.logo !== '0' ? await birimLogosu(req.op.ekip) : null;
-    const bos = req.query.bos === '1', ekipAdi = req.op.ekipAdi || '';
+    const bos = req.query.bos === '1', ekipAdi = req.op.ekipAdi || '', antet = await antetVer(req.op);
     const katilim = req.query.tur === 'katilim';
     const ilkGelis = req.op.cagri.map(c => c.geldiZamani).filter(Boolean).sort((a, b) => a - b)[0];
     const buf = katilim
-      ? await Liste.katilimListesi({ t, ekipAdi, tarih: req.op.baslamaZamani || req.op.createdAt || ilkGelis, satirlar, bos, logo })
-      : await Liste.aramaListesi({ t, ekipAdi, opAd: req.op.ad, satirlar, bos, logo });
+      ? await Liste.katilimListesi({ t, ekipAdi, tarih: req.op.baslamaZamani || req.op.createdAt || ilkGelis, satirlar, bos, logo, antet })
+      : await Liste.aramaListesi({ t, ekipAdi, opAd: req.op.ad, satirlar, bos, logo, antet });
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${katilim ? 'katilim' : 'arama'}-listesi.pdf"`, 'Cache-Control': 'no-store' });
     res.send(buf);
   } catch (e) { req.flash('hata', `${t.op_pdf_err} ${e.message}`); git(res, req.op._id, katilimDon(req)); }
@@ -238,7 +240,7 @@ router.get('/:id/ceride/pdf', opGerek('oku'), async (req, res) => {
     const m = new Map(req.op.ceride.filter(c => c.kod).map(c => [c.kod, c]));
     const f = d => (d ? `${Y.gunAyYilMetin(d)} ${String(new Date(d).getHours()).padStart(2, '0')}:${String(new Date(d).getMinutes()).padStart(2, '0')}` : '');
     const sat = [...O.CERIDE.map(k => ({ ad: t.op_ceride[k], c: m.get(k) })), ...req.op.ceride.filter(c => !c.kod).map(c => ({ ad: c.ad, c }))];
-    const buf = await Liste.ceridePdf({ t, ekipAdi: req.op.ekipAdi || '', opAd: req.op.ad, logo, satirlar: sat.map((s, i) => [String(i + 1), s.ad, bos || !s.c ? '' : f(s.c.baslangic), bos || !s.c ? '' : f(s.c.bitis)]) });
+    const buf = await Liste.ceridePdf({ t, ekipAdi: req.op.ekipAdi || '', opAd: req.op.ad, logo, antet: await antetVer(req.op), satirlar: sat.map((s, i) => [String(i + 1), s.ad, bos || !s.c ? '' : f(s.c.baslangic), bos || !s.c ? '' : f(s.c.bitis)]) });
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="gorev-ceridesi.pdf"', 'Cache-Control': 'no-store' });
     res.send(buf);
   } catch (e) { req.flash('hata', `${t.op_pdf_err} ${e.message}`); git(res, req.op._id, 'ceride'); }
@@ -319,7 +321,7 @@ router.post('/:id/forms/:fid/remove', opGerek('duzenle'), async (req, res) => {
 
 async function pdfGonder(req, res, tanim, degerler, ad) {
   const logo = req.query.logo !== '0' ? await birimLogosu(req.op.ekip) : null;
-  const buf = await PDF.olustur({ tanim, degerler, logo });
+  const buf = await PDF.olustur({ tanim, degerler, logo, antet: await antetVer(req.op) });
   res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${ad}.pdf"`, 'Cache-Control': 'no-store' });
   res.send(Buffer.from(buf));
 }

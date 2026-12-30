@@ -37,7 +37,10 @@ function tablo(o) {
     const satirY = o.satirY || 26;
 
     const baslikCiz = () => {
-      doc.font('b').fontSize(13).fillColor('#000').text(o.baslik, M, M, { width: genislikToplam, align: 'center' });
+      const a = o.antet;
+      if (a && a.logo) { try { doc.image(a.logo, M, M - 6, { fit: [44, 44] }); } catch (e) { /* bozuk logo */ } }
+      if (a && a.ad) { doc.font('b').fontSize(9).fillColor('#444').text(a.ad, M + 50, M, { width: genislikToplam - 100, align: 'center' }); }
+      doc.font('b').fontSize(13).fillColor('#000').text(o.baslik, a ? M + 50 : M, a && a.ad ? M + 14 : M, { width: a ? genislikToplam - 100 : genislikToplam, align: 'center' });
       if (ilk) {
         doc.moveDown(0.4).font('r').fontSize(9.5).text(o.ustMetin || '', { width: genislikToplam, align: 'justify' });
         doc.moveDown(0.8);
@@ -74,8 +77,8 @@ function tablo(o) {
 const SONUC_AD = { geliyor: 'Ulaşıldı - geliyor', ulasilamadi: 'Ulaşılamadı', gelemez: 'Gelemeyecek' };
 
 /** Arama (çağrı) listesi. satirlar: [{ad, telefon, aramaZamani, sonuc, not}] ; bos=true → kayıtlı arama bilgileri yazılmaz */
-function aramaListesi({ t, ekipAdi, opAd, satirlar, bos, logo }) {
-  return tablo({
+function aramaListesi({ t, ekipAdi, opAd, satirlar, bos, logo, antet }) {
+  return tablo({ antet,
     baslik: t.op_pdf_call_title, ustMetin: t.op_pdf_call_intro(ekipAdi, opAd), logo,
     sutunlar: [{ ad: '#', g: 4, hiza: 'center' }, { ad: t.op_pdf_col_name, g: 26 }, { ad: t.op_pdf_col_phone, g: 15 }, { ad: t.op_pdf_col_called, g: 11, hiza: 'center' }, { ad: t.op_pdf_col_result, g: 17 }, { ad: t.op_pdf_col_note, g: 27 }],
     satirlar: satirlar.map((s, i) => [String(i + 1), s.ad, s.telefon, bos ? '' : saat(s.aramaZamani), bos ? '' : (t.op_call_result[s.sonuc] || ''), bos ? '' : s.not]),
@@ -84,9 +87,9 @@ function aramaListesi({ t, ekipAdi, opAd, satirlar, bos, logo }) {
 }
 
 /** Toplanma çağrısı katılım (imza) listesi. Saat doluysa yazılır, imza her zaman ıslak imza için boş kalır */
-function katilimListesi({ t, ekipAdi, tarih, satirlar, bos, logo }) {
+function katilimListesi({ t, ekipAdi, tarih, satirlar, bos, logo, antet }) {
   const tarihMetin = tarih ? `${Y.gunAyYilMetin(tarih)} tarihinde saat ${saat(tarih)} itibarıyla` : '…… / …… / …………. tarihinde saat ……:…… itibarıyla';
-  return tablo({
+  return tablo({ antet,
     baslik: t.op_pdf_att_title, ustMetin: t.op_pdf_att_intro(ekipAdi, tarihMetin), logo, satirY: 28,
     sutunlar: [{ ad: '#', g: 5, hiza: 'center' }, { ad: t.op_pdf_col_name_caps, g: 38 }, { ad: t.op_pdf_col_time, g: 12, hiza: 'center' }, { ad: t.op_pdf_col_sign, g: 45 }],
     satirlar: satirlar.map((s, i) => [String(i + 1), s.ad, bos ? '' : saat(s.geldiZamani), '']),
@@ -94,8 +97,8 @@ function katilimListesi({ t, ekipAdi, tarih, satirlar, bos, logo }) {
   });
 }
 /** Görev ceridesi: adım, başlangıç, bitiş. Elle eklenen satırlar sona gelir, boş satırlar elle doldurmaya yer bırakır */
-function ceridePdf({ t, ekipAdi, opAd, satirlar, logo }) {
-  return tablo({
+function ceridePdf({ t, ekipAdi, opAd, satirlar, logo, antet }) {
+  return tablo({ antet,
     baslik: t.op_pdf_log_title, ustMetin: t.op_pdf_log_intro(ekipAdi, opAd), logo, satirY: 24,
     sutunlar: [{ ad: '#', g: 5, hiza: 'center' }, { ad: t.op_ceride_step, g: 45 }, { ad: t.op_ceride_start, g: 25, hiza: 'center' }, { ad: t.op_ceride_end, g: 25, hiza: 'center' }],
     satirlar, bosSatir: 6,

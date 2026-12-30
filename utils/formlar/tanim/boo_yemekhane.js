@@ -1,7 +1,7 @@
 'use strict';
 const { m, satir } = require('../dsl');
 module.exports = require('./_talimat')({
-  kod: "boo_yemekhane", baslik: "Yemekhane Talimatı", giris: "Harekât üssünde ilan edilen ve çıktısı alınarak asılan talimattır.",
+  kod: "boo_yemekhane", baslik: "Yemekhane Talimatı", giris: "Harekât üssünde ilan edilen talimat.",
   
   maddeler: [
   "YEMEK SAATLERİ DIŞINDA YEMEKHANEYE GÖREVLİDEN BAŞKASI GİREMEZ.",

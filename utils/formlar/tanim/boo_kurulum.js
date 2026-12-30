@@ -2,7 +2,7 @@
 const { m, sec, secim, satir, h, p, bitir } = require('../dsl');
 const EH = ['Evet', 'Hayır'];
 module.exports = bitir({
-  kod: 'boo_kurulum', ek: 'BoO', baslik: 'Harekât Üssü (BoO) Kurulum Formu', cok: false,
+  kod: 'boo_kurulum', ek: 'BoO', baslik: 'Harekât Üssü (BoO) Kurulum Formu', afad: false, cok: false,
   giris: 'Harekât üssünün yeri, düzeni, güvenlik tedbirleri ve kuruluş zamanının kaydı.',
   duzen: [
     h('Yer ve zaman'),

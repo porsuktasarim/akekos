@@ -1,7 +1,7 @@
 'use strict';
 const { m, satir, h, p, bitir } = require('../dsl');
 module.exports = bitir({
-  kod: 'kayipzayi', ek: 'TUTANAK', baslik: 'Kayıp / Zayi Tutanağı', cok: true,
+  kod: 'kayipzayi', ek: 'TUTANAK', baslik: 'Kayıp / Zayi Tutanağı', afad: false, cok: true,
   giris: 'Kaybolan veya zayi olan demirbaş ya da ticari stok mal için düzenlenen tutanaktır.',
   duzen: [
     satir(m('ekip_adi', 'Ekip', 2), m('tarih', 'Tarih', 1, { giris: 'tarih' }), m('saat', 'Saat', 1, { giris: 'saat' })),

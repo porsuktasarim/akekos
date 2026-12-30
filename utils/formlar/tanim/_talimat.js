@@ -2,7 +2,7 @@
 const { m, satir, h, p, bitir } = require('../dsl');
 /** Sabit metinli talimat belgesi: maddeler çıktıda sıralı yazılır; yetkili adı/unvanı/tarihi doldurulur */
 module.exports = ({ kod, baslik, giris, maddeler, ust = [] }) => bitir({
-  kod, ek: 'TALİMAT', baslik, cok: false, giris,
+  kod, ek: 'TALİMAT', baslik, cok: false, afad: false, giris,
   duzen: [
     ...ust,
     ...maddeler.map((x, i) => p(x.startsWith('!') ? x.slice(1) : `${i + 1}. ${x}`, { buyuk: true })),
