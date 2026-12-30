@@ -25,6 +25,8 @@ const A = require('../utils/akreditasyon');
 const E = require('../utils/ekip');
 const Y = require('../utils/yetki');
 const EgitimTuru = require('../models/EgitimTuru');
+const Tal = require('../utils/talimat');
+const TalimatTanimlari = require('../utils/formlar/tanim').LISTE.filter(f => f.talimat);
 const PersonelEgitim = require('../models/PersonelEgitim');
 const { _oku: egitimOku } = require('./personnelEgitim');
 
@@ -214,6 +216,44 @@ router.post('/:id/mentors/:mid/remove', Y.ekipGerek('yonet'), async (req, res) =
     req.flash('basarili', t.ekip_mentor_removed);
   } catch (e) { req.flash('hata', e.message); }
   res.redirect(`/teams/${org._id}#mentorler`);
+});
+
+// ── Harekât üssü talimatları (ekibin kendi metni) ve arama listesi ─────────
+router.get('/:id/talimat', Y.ekipGerek('oku'), async (req, res) => {
+  try {
+    const org = await ekipBul(req, res); if (!org) return;
+    const liste = [];
+    for (const f of TalimatTanimlari) { const c = await Tal.cozumle(f, org._id); liste.push({ kod: f.kod, baslik: res.locals.t.opf[f.kod].ad, maddeler: c.maddeler, kaynak: c.kaynak }); }
+    res.render('teams/talimat', { baslik: res.locals.t.tal_title, tabanUrl: `/teams/${org._id}/talimat`, geriUrl: `/teams/${org._id}`, kapsamAd: org.ad, ekipMi: true, liste, duzenle: Y.yeter(req.duzey, 'duzenle') });
+  } catch (e) { req.flash('hata', e.message); res.redirect('/teams'); }
+});
+router.post('/:id/talimat/:kod', Y.ekipGerek('duzenle'), async (req, res) => {
+  try {
+    const org = await ekipBul(req, res); if (!org) return;
+    if (!TalimatTanimlari.some(f => f.kod === req.params.kod)) return res.redirect(`/teams/${org._id}/talimat`);
+    if (req.body.islem === 'sifirla') await Tal.varsayilanaDon(req.params.kod, org._id);
+    else await Tal.kaydet(req.params.kod, org._id, Tal.satirlardan(req.body.maddeler), req.session.user && req.session.user.ad);
+    req.flash('basari', res.locals.t.tal_saved); res.redirect(`/teams/${org._id}/talimat#${req.params.kod}`);
+  } catch (e) { req.flash('hata', e.message); res.redirect(`/teams/${req.params.id}/talimat`); }
+});
+router.get('/:id/arama', Y.ekipGerek('oku'), async (req, res) => {
+  try {
+    const org = await ekipBul(req, res); if (!org) return;
+    const uyeler = await EkipUyelik.find({ org: org._id, aktif: true }).populate('personel', 'ad soyad telefon aktif').lean();
+    const liste = E.aramaSirala(uyeler.filter(u => u.personel && u.personel.aktif !== false));
+    res.render('teams/arama', { baslik: res.locals.t.arama_title, org, liste, duzenle: Y.yeter(req.duzey, 'duzenle') });
+  } catch (e) { req.flash('hata', e.message); res.redirect('/teams'); }
+});
+router.post('/:id/arama', Y.ekipGerek('duzenle'), async (req, res) => {
+  try {
+    const org = await ekipBul(req, res); if (!org) return;
+    const uyeler = await EkipUyelik.find({ org: org._id, aktif: true }).select('_id').lean();
+    for (const u of uyeler) {
+      const id = String(u._id);
+      await EkipUyelik.updateOne({ _id: u._id }, { $set: { aramaDahil: req.body[`dahil_${id}`] === '1', aramaSira: Math.max(0, Math.min(9999, parseInt(req.body[`sira_${id}`], 10) || 0)) } });
+    }
+    req.flash('basari', res.locals.t.arama_saved); res.redirect(`/teams/${org._id}/arama`);
+  } catch (e) { req.flash('hata', e.message); res.redirect(`/teams/${req.params.id}/arama`); }
 });
 
 module.exports = router;

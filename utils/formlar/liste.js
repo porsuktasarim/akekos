@@ -104,4 +104,16 @@ function ceridePdf({ t, ekipAdi, opAd, satirlar, logo, antet }) {
     satirlar, bosSatir: 6,
   });
 }
-module.exports = { aramaListesi, katilimListesi, ceridePdf, SONUC_AD };
+/** Personel / telsiz manifestosu (kadrodan). satirlar: [{ad, rol, kan, telefon, telsiz}] ; tur: personel | telsiz */
+function manifestoPdf({ t, tur, ekipAdi, opAd, satirlar, logo, antet }) {
+  const telsiz = tur === 'telsiz';
+  return tablo({
+    antet, logo, satirY: 24, baslik: telsiz ? t.op_pdf_radio_title : t.op_pdf_man_title, ustMetin: t.op_pdf_man_intro(ekipAdi, opAd),
+    sutunlar: telsiz
+      ? [{ ad: '#', g: 5, hiza: 'center' }, { ad: t.op_pdf_col_name, g: 28 }, { ad: t.op_crew_role, g: 18 }, { ad: t.op_crew_radio, g: 16 }, { ad: t.op_pdf_col_device, g: 18 }, { ad: t.op_pdf_col_channel, g: 15 }]
+      : [{ ad: '#', g: 5, hiza: 'center' }, { ad: t.op_pdf_col_name, g: 30 }, { ad: t.op_crew_role, g: 20 }, { ad: t.op_pdf_col_blood, g: 10, hiza: 'center' }, { ad: t.op_pdf_col_phone, g: 18 }, { ad: t.op_crew_radio, g: 17 }],
+    satirlar: satirlar.map((s, i) => telsiz ? [String(i + 1), s.ad, s.rol, s.telsiz, '', ''] : [String(i + 1), s.ad, s.rol, s.kan, s.telefon, s.telsiz]),
+    bosSatir: 4,
+  });
+}
+module.exports = { manifestoPdf, aramaListesi, katilimListesi, ceridePdf, SONUC_AD };

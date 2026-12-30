@@ -9,7 +9,7 @@
   <div class="d-flex gap-2 align-items-center">
     <div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="logoSec" <%= logoVar ? 'checked' : 'disabled' %>><label class="form-check-label small" for="logoSec"><%= t.op_print_logo %></label></div>
     <a class="btn btn-outline-dark btn-sm" id="pdfBtn" target="_blank" href="<%= sayfa %>/pdf"><i class="fas fa-file-pdf me-1"></i><%= t.op_print_filled %></a>
-    <a href="/operations/<%= op._id %>/s/formlar" class="btn btn-outline-secondary btn-sm"><%= t.back %></a>
+    <a href="/operations/<%= op._id %>/b/<%= tanim.kod %>" class="btn btn-outline-secondary btn-sm"><%= t.back %></a>
   </div>
 </div>
 <%- include('../partials/alerts') %>

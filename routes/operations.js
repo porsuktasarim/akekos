@@ -29,6 +29,8 @@ const O = require('../utils/operasyon');
 const F = require('../utils/formlar/tanim');
 const PDF = require('../utils/formlar/pdf');
 const { birimLogosu } = require('../utils/formlar/logo');
+const Talimat = require('../utils/talimat');
+const Ekip = require('../utils/ekip');
 /** AFAD ile ilgisi olmayan belgelerin başlığı: AKE logosu + ekip adı (filigran seçiminden bağımsız) */
 const antetVer = async op => ({ logo: await birimLogosu(op.ekip), ad: op.ekipAdi || '' });
 const Liste = require('../utils/formlar/liste');
@@ -53,7 +55,7 @@ const opGerek = (gereken) => async (req, res, next) => {
   } catch (e) { next(e); }
 };
 const kim = req => (req.session && req.session.user && req.session.user.ad) || '';
-const git = (res, id, sekme) => res.redirect(`/operations/${id}/s/${sekme || 'genel'}`);
+const git = (res, id, sekme) => res.redirect(!sekme || sekme === 'formlar' ? `/operations/${id}/s/genel` : sekme.startsWith('b/') ? `/operations/${id}/${sekme}` : `/operations/${id}/s/${sekme}`);
 
 async function ekipSecenekleri(req, en) {
   const ids = req.yetki.tam ? null : Y.ekipIdleri(req.yetki.ekipler, en);
@@ -105,6 +107,8 @@ router.post('/', async (req, res) => {
     if (!org || !(d && Y.yeter(d, 'duzenle'))) { req.flash('hata', t.yetki_err); return res.redirect('/operations'); }
     const kim_ = (await kimlikHaritasi([org]))[String(org._id)];
     const op = await Operasyon.create({ ...a, baslamaZamani: a.baslamaZamani || new Date(), ekip: org._id, ekipAdi: a.ekipAdi || org.ad, ekipNo: a.ekipNo || kim_.ekipNo, olusturan: kim(req) });
+    for (const u of await aramaYeni(op)) op.cagri.push({ personel: u.personel._id });
+    if (op.cagri.length) await op.save();
     req.flash('basari', t.op_created(op.ad));
     git(res, op._id);
   } catch (e) { req.flash('hata', e.message); res.redirect('/operations/new'); }
@@ -112,13 +116,27 @@ router.post('/', async (req, res) => {
 
 router.get('/:id', opGerek('oku'), (req, res) => res.redirect(`/operations/${req.op._id}/s/genel`));
 
-const OGELER = ['genel', 'cagri', 'katilim', 'kadro', 'ceride', 'formlar'];
+const OGELER = ['genel', 'cagri', 'katilim', 'kadro', 'ceride', 'manifesto'];
 
 /** Sağ taraftaki süreç paneli için ortak veri */
 async function surecVer(op) {
   const formlar = await OperasyonForm.find({ operasyon: op._id, aktif: true }).sort('kod createdAt').lean();
   return { formlar, surec: O.surec(op.toObject(), formlar) };
 }
+
+/** Süreçteki bir belgeye tıklayınca: boş çıktı, yeni form başlat ve bu belgenin kayıtları */
+router.get('/:id/b/:kod', opGerek('oku'), async (req, res) => {
+  try {
+    const op = req.op, tanim = F.bul(req.params.kod);
+    if (!tanim) return res.redirect(`/operations/${op._id}/s/genel`);
+    const sv = await surecVer(op);
+    const logoVar = !!(await birimLogosu(op.ekip));
+    res.render('operations/show', {
+      baslik: op.ad, op: op.toObject(), oge: 'b:' + tanim.kod, tanim, ekip: null, formlar: sv.formlar, surec: sv.surec, adaylar: [], kisiAd: new Map(), kisiTel: new Map(), cerideMap: new Map(), cerideOzel: [], yerelDeger,
+      CERIDE: O.CERIDE, ROLLER: O.ROLLER, DURUMLAR: O.DURUMLAR, SONUCLAR: O.SONUCLAR, katalog: F.LISTE, duzenle: Y.yeter(req.duzey, 'duzenle'), logoVar,
+    });
+  } catch (e) { req.flash('hata', e.message); res.redirect('/operations'); }
+});
 
 router.get('/:id/s/:oge', opGerek('oku'), async (req, res) => {
   try {
@@ -143,12 +161,16 @@ router.get('/:id/s/:oge', opGerek('oku'), async (req, res) => {
 });
 
 // ── Arama listesi ve toplanma katılım (imza) listesi ──────────────────────
+/** Ekibin arama listesinden (sıralı, listede olanlar) operasyonda henüz olmayanlar */
+async function aramaYeni(op) {
+  const uyeler = await EkipUyelik.find({ org: op.ekip, aktif: true, aramaDahil: { $ne: false } }).populate('personel', 'ad soyad aktif').lean();
+  const var_ = new Set((op.cagri || []).map(c => String(c.personel)));
+  return Ekip.aramaSirala(uyeler.filter(u => u.personel && u.personel.aktif !== false)).filter(u => !var_.has(String(u.personel._id)));
+}
+
 router.post('/:id/cagri/yukle', opGerek('duzenle'), async (req, res) => {
   try {
-    const uyeler = await EkipUyelik.find({ org: req.op.ekip, aktif: true }).populate('personel', 'ad soyad aktif').lean();
-    const var_ = new Set(req.op.cagri.map(c => String(c.personel)));
-    const yeni = uyeler.filter(u => u.personel && u.personel.aktif !== false && !var_.has(String(u.personel._id)))
-      .sort((a, b) => `${a.personel.ad} ${a.personel.soyad}`.localeCompare(`${b.personel.ad} ${b.personel.soyad}`, 'tr'));
+    const yeni = await aramaYeni(req.op);
     yeni.forEach(u => req.op.cagri.push({ personel: u.personel._id }));
     await req.op.save();
     req.flash('basari', res.locals.t.op_call_loaded(yeni.length)); git(res, req.op._id, req.body.donus === 'katilim' ? 'katilim' : 'cagri');
@@ -183,7 +205,7 @@ router.get('/:id/cagri/pdf', opGerek('oku'), async (req, res) => {
     const kisiler = await Personel.find({ _id: { $in: req.op.cagri.map(c => c.personel) } }).select('ad soyad telefon').lean();
     const m = new Map(kisiler.map(k => [String(k._id), k]));
     const satirlar = req.op.cagri.map(c => { const k = m.get(String(c.personel)) || {}; return { ad: `${k.ad || ''} ${k.soyad || ''}`.trim(), telefon: k.telefon || '', aramaZamani: c.aramaZamani, sonuc: c.sonuc, not: c.not, geldiZamani: c.geldiZamani }; })
-      .sort((a, b) => a.ad.localeCompare(b.ad, 'tr'));
+    ;
     const logo = req.query.logo !== '0' ? await birimLogosu(req.op.ekip) : null;
     const bos = req.query.bos === '1', ekipAdi = req.op.ekipAdi || '', antet = await antetVer(req.op);
     const katilim = req.query.tur === 'katilim';
@@ -232,6 +254,20 @@ router.post('/:id/ceride', opGerek('duzenle'), async (req, res) => {
   } catch (e) { req.flash('hata', e.message); git(res, req.op._id, 'ceride'); }
 });
 
+/** Personel ve telsiz manifestosu: kadrodan; telsiz kodu kadroda yoksa personelin kayıtlı kodu yazılır */
+router.get('/:id/manifesto/pdf', opGerek('oku'), async (req, res) => {
+  const t = res.locals.t;
+  try {
+    const kisiler = await Personel.find({ _id: { $in: req.op.kadro.map(k => k.personel) } }).select('ad soyad telefon kanGrubu telsizCagriKodu').lean();
+    const m = new Map(kisiler.map(k => [String(k._id), k]));
+    const satirlar = req.op.kadro.map(k => { const p = m.get(String(k.personel)) || {}; return { ad: `${p.ad || ''} ${p.soyad || ''}`.trim(), rol: t.op_roles[k.rol] || '', kan: p.kanGrubu || '', telefon: p.telefon || '', telsiz: k.telsizKodu || p.telsizCagriKodu || '' }; });
+    const logo = req.query.logo !== '0' ? await birimLogosu(req.op.ekip) : null;
+    const buf = await Liste.manifestoPdf({ t, tur: req.query.tur === 'telsiz' ? 'telsiz' : 'personel', ekipAdi: req.op.ekipAdi || '', opAd: req.op.ad, satirlar, logo, antet: await antetVer(req.op) });
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="manifesto.pdf"', 'Cache-Control': 'no-store' });
+    res.send(buf);
+  } catch (e) { req.flash('hata', `${t.op_pdf_err} ${e.message}`); git(res, req.op._id, 'manifesto'); }
+});
+
 /** Görev ceridesi çıktısı: sabit adımlar + elle eklenen kayıtlar (?bos=1 → saatler boş) */
 router.get('/:id/ceride/pdf', opGerek('oku'), async (req, res) => {
   const t = res.locals.t;
@@ -253,7 +289,8 @@ router.post('/:id/kadro', opGerek('duzenle'), async (req, res) => {
     const uye = await EkipUyelik.findOne({ org: req.op.ekip, personel: req.body.personel, aktif: true }).lean();
     if (!uye) { req.flash('hata', t.yetki_err); return git(res, req.op._id, 'kadro'); }
     if (req.op.kadro.some(k => String(k.personel) === String(req.body.personel))) { req.flash('hata', t.op_crew_dup); return git(res, req.op._id, 'kadro'); }
-    req.op.kadro.push({ personel: req.body.personel, rol: O.ROLLER.includes(req.body.rol) ? req.body.rol : '', telsizKodu: tr(req.body.telsizKodu).trim().slice(0, 30) });
+    const kisi = await Personel.findById(req.body.personel).select('telsizCagriKodu').lean();
+    req.op.kadro.push({ personel: req.body.personel, rol: O.ROLLER.includes(req.body.rol) ? req.body.rol : '', telsizKodu: (tr(req.body.telsizKodu).trim() || (kisi && kisi.telsizCagriKodu) || '').slice(0, 30) });
     await req.op.save();
     req.flash('basari', t.op_crew_added); git(res, req.op._id, 'kadro');
   } catch (e) { req.flash('hata', e.message); git(res, req.op._id, 'kadro'); }
@@ -272,13 +309,14 @@ router.post('/:id/forms', opGerek('duzenle'), async (req, res) => {
   const t = res.locals.t;
   try {
     const tanim = formTanimi(req.body.kod);
-    if (!tanim) return git(res, req.op._id, 'formlar');
+    if (!tanim) return git(res, req.op._id);
     if (!tanim.cok) {
       const var_ = await OperasyonForm.findOne({ operasyon: req.op._id, kod: tanim.kod, aktif: true }).lean();
       if (var_) { req.flash('basari', t.op_form_single); return res.redirect(`/operations/${req.op._id}/forms/${var_._id}`); }
     }
     const baslik = tr(req.body.baslik).trim().slice(0, 80);
-    const degerler = O.degerleriAyikla(tanim, tanim.onDoldur ? tanim.onDoldur(O.formKaynagi(req.op)) : {});
+    const mevcut = await OperasyonForm.find({ operasyon: req.op._id, aktif: true }).select('kod degerler').lean();
+    const degerler = O.degerleriAyikla(tanim, O.ortakDoldur(tanim, tanim.onDoldur ? tanim.onDoldur(O.formKaynagi(req.op)) : {}, mevcut, F.LISTE));
     const f = await OperasyonForm.create({ operasyon: req.op._id, kod: tanim.kod, baslik, degerler, olusturan: kim(req) });
     req.flash('basari', t.op_form_created(baslik || t.opf[tanim.kod].ad));
     res.redirect(`/operations/${req.op._id}/forms/${f._id}`);
@@ -308,6 +346,8 @@ router.post('/:id/forms/:fid', opGerek('duzenle'), async (req, res) => {
     x.f.markModified('degerler');
     x.f.baslik = tr(req.body._baslik).trim().slice(0, 80);
     await x.f.save();
+    const digerleri = await OperasyonForm.find({ operasyon: req.op._id, aktif: true, _id: { $ne: x.f._id } });
+    for (const d of O.ortakYay(x.tanim.kod, x.f.degerler, digerleri, F.LISTE)) { d.form.degerler = O.degerleriAyikla(F.bul(d.form.kod), d.degerler); d.form.markModified('degerler'); await d.form.save(); }
     req.flash('basari', res.locals.t.op_form_saved);
     res.redirect(`/operations/${req.op._id}/forms/${x.f._id}`);
   } catch (e) { req.flash('hata', e.message); git(res, req.op._id, 'formlar'); }
@@ -316,11 +356,12 @@ router.post('/:id/forms/:fid', opGerek('duzenle'), async (req, res) => {
 router.post('/:id/forms/:fid/remove', opGerek('duzenle'), async (req, res) => {
   const x = await formBul(req, res); if (!x) return;
   x.f.aktif = false; await x.f.save();
-  req.flash('basari', res.locals.t.op_form_removed); git(res, req.op._id, 'formlar');
+  req.flash('basari', res.locals.t.op_form_removed); git(res, req.op._id, 'b/' + x.tanim.kod);
 });
 
 async function pdfGonder(req, res, tanim, degerler, ad) {
   const logo = req.query.logo !== '0' ? await birimLogosu(req.op.ekip) : null;
+  tanim = await Talimat.uygula(tanim, req.op.ekip);
   const buf = await PDF.olustur({ tanim, degerler, logo, antet: await antetVer(req.op) });
   res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${ad}.pdf"`, 'Cache-Control': 'no-store' });
   res.send(Buffer.from(buf));

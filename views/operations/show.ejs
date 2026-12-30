@@ -126,14 +126,27 @@
       <% } %>
     </div>
 
-<% } else if (oge === 'formlar') { %>
+<% } else if (oge === 'manifesto') { %>
     <div class="card p-3">
-      <h6><%= t.op_item.formlar %></h6>
-      <p class="text-muted small"><%= t.op_forms_hint %></p>
+      <h6><%= t.op_item.manifesto %></h6>
+      <p class="text-muted small"><%= t.op_manifest_hint %></p>
+      <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-outline-dark btn-sm pdf-link" target="_blank" href="/operations/<%= op._id %>/manifesto/pdf?tur=personel"><i class="fas fa-file-pdf me-1"></i><%= t.op_manifest_personnel %></a>
+        <a class="btn btn-outline-dark btn-sm pdf-link" target="_blank" href="/operations/<%= op._id %>/manifesto/pdf?tur=telsiz"><i class="fas fa-file-pdf me-1"></i><%= t.op_manifest_radio %></a>
+        <a class="btn btn-outline-primary btn-sm" href="/operations/<%= op._id %>/b/ek2"><i class="fas fa-truck-ramp-box me-1"></i><%= t.opf.ek2.ad %></a>
+      </div>
+      <div class="form-check mt-3"><input class="form-check-input" type="checkbox" id="logoSec" <%= logoVar ? 'checked' : 'disabled' %>><label class="form-check-label" for="logoSec"><%= t.op_print_logo %></label></div>
+    </div>
+
+<% } else if (oge.startsWith('b:')) { %>
+    <div class="card p-3">
+      <h6><%= t.opf[tanim.kod].ad %></h6>
+      <p class="text-muted small mb-2"><%= tanim.giris %></p>
+      <% if (tanim.talimat) { %><p class="small"><a href="/teams/<%= op.ekip %>/talimat#<%= tanim.kod %>"><i class="fas fa-pen me-1"></i><%= t.tal_edit_link %></a></p><% } %>
       <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="logoSec" <%= logoVar ? 'checked' : 'disabled' %>><label class="form-check-label" for="logoSec"><%= t.op_print_logo %></label>
         <% if (!logoVar) { %><div class="form-text"><%= t.op_print_logo_none %></div><% } %></div>
       <ul class="list-group list-group-flush">
-        <% katalog.forEach(k => { const kayit = formlar.filter(f => f.kod === k.kod); %>
+        <% katalog.filter(k => k.kod === tanim.kod).forEach(k => { const kayit = formlar.filter(f => f.kod === k.kod); %>
           <li class="list-group-item" id="<%= k.kod %>">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
               <div><span class="badge text-bg-dark me-2"><%= k.ek %></span><%= t.opf[k.kod].ad %></div>

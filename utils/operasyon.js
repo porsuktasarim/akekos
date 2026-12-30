@@ -23,8 +23,8 @@ const SONUCLAR = ['geliyor', 'ulasilamadi', 'gelemez'];
 const ASAMALAR = [
   { kod: 'baslangic',   ogeler: [{ k: 'genel', tip: 'sayfa' }] },
   { kod: 'toplanma',    ogeler: [{ k: 'cagri', tip: 'sayfa' }, { k: 'katilim', tip: 'sayfa' }] },
-  { kod: 'hazirlik',    ogeler: [{ k: 'kadro', tip: 'sayfa' }, { k: 'ek3', tip: 'form' }, { k: 'etkilenen', tip: 'form' }, { k: 'ek13', tip: 'form' }, { k: 'brifing_teblig', tip: 'yakinda' }, { k: 'saglik_kkd', tip: 'yakinda' }, { k: 'manifesto', tip: 'yakinda' }] },
-  { kod: 'intikal',     ogeler: [{ k: 'ceride', tip: 'sayfa' }, { k: 'telsiz', tip: 'yakinda' }] },
+  { kod: 'hazirlik',    ogeler: [{ k: 'kadro', tip: 'sayfa' }, { k: 'ek3', tip: 'form' }, { k: 'etkilenen', tip: 'form' }, { k: 'ek13', tip: 'form' }, { k: 'brifing_teblig', tip: 'form' }, { k: 'saglik_kkd', tip: 'form' }, { k: 'manifesto', tip: 'sayfa' }, { k: 'ek2', tip: 'form' }] },
+  { kod: 'intikal',     ogeler: [{ k: 'ceride', tip: 'sayfa' }] },
   { kod: 'boo',         ogeler: [{ k: 'boo_kurulum', tip: 'form' }, { k: 'boo_nobet', tip: 'form' }, { k: 'boo_giris_cikis', tip: 'form' }, { k: 'boo_kamp', tip: 'form' }, { k: 'boo_lojistik', tip: 'form' }, { k: 'boo_saglik', tip: 'form' }, { k: 'boo_yemekhane', tip: 'form' }, { k: 'boo_sanitasyon', tip: 'form' }, { k: 'boo_telsiz', tip: 'form' }] },
   { kod: 'calisma',     ogeler: [{ k: 'ek4', tip: 'form' }, { k: 'ek5', tip: 'form' }, { k: 'ek6', tip: 'form' }, { k: 'ek10', tip: 'form' }, { k: 'ek14', tip: 'form' }] },
   { kod: 'sonlandirma', ogeler: [{ k: 'ek18', tip: 'form' }, { k: 'ek19', tip: 'form' }, { k: 'ek20', tip: 'form' }, { k: 'kayipzayi', tip: 'form' }] },
@@ -38,6 +38,7 @@ function surec(op, formlar) {
     cagri: () => (!cg.length ? 'bos' : cg.every(c => c.sonuc) ? 'tamam' : 'kismi'),
     katilim: () => (!cg.length ? 'bos' : cg.every(c => c.geldiZamani) ? 'tamam' : cg.some(c => c.geldiZamani) ? 'kismi' : 'bos'),
     kadro: () => ((op.kadro || []).length ? 'tamam' : 'bos'),
+    manifesto: () => ((op.kadro || []).length ? 'var' : 'bos'),
     ceride: () => (!cd.length ? 'bos' : cd.filter(c => c.kod).length >= CERIDE.length ? 'tamam' : 'kismi'),
   };
   return ASAMALAR.map(a => ({
@@ -46,7 +47,7 @@ function surec(op, formlar) {
       if (o.tip === 'sayfa') return { ...o, durum: sayfaDurum[o.k](), href: `/operations/${op._id}/s/${o.k}`, sayac: o.k === 'katilim' && cg.length ? `${cg.filter(c => c.geldiZamani).length}/${cg.length}` : o.k === 'cagri' && cg.length ? `${cg.filter(c => c.sonuc).length}/${cg.length}` : '' };
       if (o.tip === 'form') {
         const k = (formlar || []).filter(f => f.kod === o.k);
-        return { ...o, durum: k.length ? 'var' : 'bos', kayitlar: k.map(f => ({ id: String(f._id), baslik: f.baslik || '', href: `/operations/${op._id}/forms/${f._id}` })), href: `/operations/${op._id}/s/formlar#${o.k}` };
+        return { ...o, durum: k.length ? 'var' : 'bos', kayitlar: k.map(f => ({ id: String(f._id), baslik: f.baslik || '', href: `/operations/${op._id}/forms/${f._id}` })), href: `/operations/${op._id}/b/${o.k}` };
       }
       return { ...o, durum: 'yok' };
     }),
@@ -91,4 +92,50 @@ function degerleriAyikla(tanim, govde) {
   return out;
 }
 
-module.exports = { SONUCLAR, ASAMALAR, surec, ekipKimligi, DURUMLAR, CERIDE, ROLLER, formKaynagi, degerleriAyikla };
+/**
+ * Ortak veri: operasyonda bir bilgi herhangi bir belgede girildiyse aynı bilgiyi soran diğer belgelerde ön dolu gelir (değiştirilebilir).
+ * ORTAK_ID: her belgede aynı anlama gelen alan adları; ORTAK_GRUP: farklı adlı ama aynı bilgi olan alanlar [form kodu, alan].
+ */
+const ORTAK_ID = ['dolduran_isim', 'dolduran_unvan', 'ekip_adi', 'ekip_kodu', 'ekip_no', 'sektor', 'yetkili', 'yetkili_unvan'];
+const ORTAK_GRUP = [
+  [['boo_kurulum', 'alan_m2'], ['boo_kamp', 'kamp_alani'], ['ek3', 'ussu_m2']],
+  [['boo_kurulum', 'gps_enlem'], ['ek3', 'ussu_enlem']],
+  [['boo_kurulum', 'gps_boylam'], ['ek3', 'ussu_boylam']],
+  [['boo_kurulum', 'yer'], ['ek3', 'ussu_adres']],
+  [['boo_kurulum', 'ussu_sorumlusu'], ['boo_nobet', 'amir']],
+];
+/** (kod, alan) ile aynı bilgiyi taşıyan [kod, alan] çiftleri; tum: tüm form tanımları ({kod, alanlar}) */
+function esdegerler(kod, id, tum) {
+  const g = ORTAK_GRUP.find(x => x.some(([k, a]) => k === kod && a === id));
+  const out = g ? g.filter(([k, a]) => !(k === kod && a === id)) : [];
+  if (ORTAK_ID.includes(id)) for (const t of tum) if (t.kod !== kod && t.alanlar.some(a => a.id === id)) out.push([t.kod, id]);
+  return out;
+}
+/** Yeni formun boş alanlarını operasyondaki diğer formlardan doldurur. mevcut: [{kod, degerler}] */
+function ortakDoldur(tanim, degerler, mevcut, tum) {
+  const out = { ...degerler };
+  for (const a of tanim.alanlar) {
+    if (out[a.id] !== undefined && out[a.id] !== '') continue;
+    for (const [k, id] of esdegerler(tanim.kod, a.id, tum)) {
+      const f = mevcut.find(x => x.kod === k && x.degerler && x.degerler[id] !== undefined && x.degerler[id] !== '');
+      if (f) { out[a.id] = f.degerler[id]; break; }
+    }
+  }
+  return out;
+}
+/** Kaydedilen formdaki dolu değerleri, diğer formların BOŞ alanlarına yayar; değişen formları döndürür: [{form, degerler}] */
+function ortakYay(kod, degerler, mevcut, tum) {
+  const degisen = new Map();
+  for (const [id, v] of Object.entries(degerler)) {
+    if (v === undefined || v === '' || (Array.isArray(v) && !v.length)) continue;
+    for (const [k, hid] of esdegerler(kod, id, tum)) {
+      for (const f of mevcut.filter(x => x.kod === k)) {
+        const d = degisen.get(String(f._id)) || { form: f, degerler: { ...(f.degerler || {}) } };
+        if (d.degerler[hid] === undefined || d.degerler[hid] === '') { d.degerler[hid] = v; degisen.set(String(f._id), d); }
+      }
+    }
+  }
+  return [...degisen.values()];
+}
+
+module.exports = { ortakDoldur, ortakYay, SONUCLAR, ASAMALAR, surec, ekipKimligi, DURUMLAR, CERIDE, ROLLER, formKaynagi, degerleriAyikla };

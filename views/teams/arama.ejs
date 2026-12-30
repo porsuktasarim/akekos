@@ -1,0 +1,22 @@
+<%- include('../partials/header', { title: baslik }) %>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4><i class="fas fa-phone-volume me-2"></i><%= baslik %> <span class="text-muted fs-6">— <%= org.ad %></span></h4>
+  <a href="/teams/<%= org._id %>" class="btn btn-outline-secondary btn-sm"><%= t.back %></a>
+</div>
+<%- include('../partials/alerts') %>
+<p class="text-muted small"><%= t.arama_hint %></p>
+<form action="/teams/<%= org._id %>/arama" method="POST">
+  <div class="card p-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead class="table-light"><tr><th style="width:90px"><%= t.arama_col_order %></th><th><%= t.arama_col_name %></th><th><%= t.arama_col_phone %></th><th style="width:110px"><%= t.arama_col_in %></th></tr></thead>
+    <tbody>
+    <% liste.forEach((u, i) => { const id = String(u._id); %>
+      <tr><td><input type="number" min="0" max="9999" name="sira_<%= id %>" class="form-control form-control-sm" value="<%= u.aramaSira || i + 1 %>" <%= duzenle ? '' : 'disabled' %>></td>
+        <td><%= u.personel.ad %> <%= u.personel.soyad %></td><td><%= u.personel.telefon || '—' %></td>
+        <td><input type="checkbox" class="form-check-input" name="dahil_<%= id %>" value="1" <%= u.aramaDahil !== false ? 'checked' : '' %> <%= duzenle ? '' : 'disabled' %>></td></tr>
+    <% }) %>
+    <% if (!liste.length) { %><tr><td colspan="4" class="text-center text-muted py-3"><%= t.arama_none %></td></tr><% } %>
+    </tbody></table></div>
+    <% if (duzenle && liste.length) { %><div class="mt-3"><button class="btn btn-primary"><i class="fas fa-save me-1"></i><%= t.op_save %></button></div><% } %>
+  </div>
+</form>
+<%- include('../partials/footer') %>

@@ -1,0 +1,24 @@
+<%- include('../partials/header', { title: baslik }) %>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4><i class="fas fa-clipboard-list me-2"></i><%= baslik %> <span class="text-muted fs-6">— <%= kapsamAd %></span></h4>
+  <a href="<%= geriUrl %>" class="btn btn-outline-secondary btn-sm"><%= t.back %></a>
+</div>
+<%- include('../partials/alerts') %>
+<p class="text-muted small"><%= ekipMi ? t.tal_hint_team : t.tal_hint_system %></p>
+<% liste.forEach(x => { %>
+  <div class="card p-3 mb-3" id="<%= x.kod %>">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h6 class="mb-0"><%= x.baslik %></h6>
+      <span class="badge text-bg-<%= x.kaynak === 'ekip' ? 'primary' : x.kaynak === 'sistem' ? 'info' : 'secondary' %>"><%= t.tal_source[x.kaynak] %></span>
+    </div>
+    <form action="<%= tabanUrl %>/<%= x.kod %>" method="POST">
+      <textarea name="maddeler" class="form-control font-monospace" rows="<%= Math.min(14, x.maddeler.length + 2) %>" <%= duzenle ? '' : 'disabled' %>><%= x.maddeler.join('\n') %></textarea>
+      <div class="form-text"><%= t.tal_format_hint %></div>
+      <% if (duzenle) { %><div class="mt-2 d-flex gap-2">
+        <button class="btn btn-primary btn-sm"><i class="fas fa-save me-1"></i><%= t.op_save %></button>
+        <% if (x.kaynak !== 'varsayilan' && (ekipMi ? x.kaynak === 'ekip' : x.kaynak === 'sistem')) { %><button name="islem" value="sifirla" class="btn btn-outline-secondary btn-sm" formnovalidate><%= ekipMi ? t.tal_reset_team : t.tal_reset_system %></button><% } %>
+      </div><% } %>
+    </form>
+  </div>
+<% }) %>
+<%- include('../partials/footer') %>

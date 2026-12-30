@@ -455,4 +455,23 @@ router.put('/accreditation', async (req, res) => {
   res.redirect('/settings/accreditation');
 });
 
+// ── Harekât üssü talimatları: sistem varsayılanı (ekipler kendi sayfasında değiştirebilir) ──
+const TalimatU = require('../utils/talimat');
+const TalimatTanimlari = require('../utils/formlar/tanim').LISTE.filter(f => f.talimat);
+router.get('/talimat', async (req, res) => {
+  try {
+    const liste = [];
+    for (const f of TalimatTanimlari) { const c = await TalimatU.cozumle(f, null); liste.push({ kod: f.kod, baslik: res.locals.t.opf[f.kod].ad, maddeler: c.maddeler, kaynak: c.kaynak }); }
+    res.render('teams/talimat', { baslik: res.locals.t.tal_title, tabanUrl: '/settings/talimat', geriUrl: '/settings', kapsamAd: res.locals.t.tal_system, ekipMi: false, liste, duzenle: true });
+  } catch (e) { req.flash('hata', e.message); res.redirect('/settings'); }
+});
+router.post('/talimat/:kod', async (req, res) => {
+  try {
+    if (!TalimatTanimlari.some(f => f.kod === req.params.kod)) return res.redirect('/settings/talimat');
+    if (req.body.islem === 'sifirla') await TalimatU.varsayilanaDon(req.params.kod, null);
+    else await TalimatU.kaydet(req.params.kod, null, TalimatU.satirlardan(req.body.maddeler), req.session.user && req.session.user.ad);
+    req.flash('basari', res.locals.t.tal_saved); res.redirect(`/settings/talimat#${req.params.kod}`);
+  } catch (e) { req.flash('hata', e.message); res.redirect('/settings/talimat'); }
+});
+
 module.exports = router;
