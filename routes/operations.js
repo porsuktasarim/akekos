@@ -108,7 +108,7 @@ router.post('/', async (req, res) => {
     const kim_ = (await kimlikHaritasi([org]))[String(org._id)];
     const op = await Operasyon.create({ ...a, baslamaZamani: a.baslamaZamani || new Date(), ekip: org._id, ekipAdi: a.ekipAdi || org.ad, ekipNo: a.ekipNo || kim_.ekipNo, olusturan: kim(req) });
     for (const u of await aramaYeni(op)) op.cagri.push({ personel: u.personel._id, grup: u.aramaGrup || '', baslatan: !!u.aramaBaslatan, sira: u.aramaSira == null ? null : u.aramaSira });
-    if (op.cagri.length) await op.save();
+    if (op.cagri.length) { await cagriSirala(op); await op.save(); }
     req.flash('basari', t.op_created(op.ad));
     git(res, op._id);
   } catch (e) { req.flash('hata', e.message); res.redirect('/operations/new'); }
@@ -162,10 +162,10 @@ router.get('/:id/s/:oge', opGerek('oku'), async (req, res) => {
 
 // ── Arama listesi ve toplanma katılım (imza) listesi ──────────────────────
 /** Ekibin arama listesinden (sıralı, listede olanlar) operasyonda henüz olmayanlar */
-async function aramaYeni(op) {
+async function aramaYeni(op, hepsi) {
   const uyeler = await EkipUyelik.find({ org: op.ekip, aktif: true, aramaDahil: { $ne: false } }).populate('personel', 'ad soyad aktif').lean();
   const var_ = new Set((op.cagri || []).map(c => String(c.personel)));
-  return Ekip.aramaSirala(uyeler.filter(u => u.personel && u.personel.aktif !== false)).filter(u => !var_.has(String(u.personel._id)));
+  return Ekip.aramaSirala(uyeler.filter(u => u.personel && u.personel.aktif !== false)).filter(u => hepsi || !var_.has(String(u.personel._id)));
 }
 
 /** Arama listesini grup ve ağırlığa göre (başlatan, grup liderleri, grup üyeleri) yeniden dizer; her satıra arayanı (ust) yazar */
@@ -189,10 +189,20 @@ async function cagriSirala(op) {
 
 router.post('/:id/cagri/yukle', opGerek('duzenle'), async (req, res) => {
   try {
-    const yeni = await aramaYeni(req.op);
-    yeni.forEach(u => req.op.cagri.push({ personel: u.personel._id, grup: u.aramaGrup || '', baslatan: !!u.aramaBaslatan, sira: u.aramaSira == null ? null : u.aramaSira }));
+    // ekibin arama listesindeki grup, ağırlık ve başlatan bilgisi mevcut satırlara da yansır; olmayan kişiler eklenir
+    const liste = await aramaYeni(req.op, true);
+    const var_ = new Map(req.op.cagri.map(c => [String(c.personel), c]));
+    let eklenen = 0, guncel = 0;
+    const baslatanVar = liste.some(u => u.aramaBaslatan);
+    for (const u of liste) {
+      const ort = { grup: u.aramaGrup || '', baslatan: !!u.aramaBaslatan, sira: u.aramaSira == null ? null : u.aramaSira };
+      const c = var_.get(String(u.personel._id));
+      if (c) { Object.assign(c, ort); guncel++; } else { req.op.cagri.push({ personel: u.personel._id, ...ort }); eklenen++; }
+    }
+    if (baslatanVar) req.op.cagri.forEach(c => { if (!liste.some(u => String(u.personel._id) === String(c.personel) && u.aramaBaslatan)) c.baslatan = false; });
+    await cagriSirala(req.op);
     await req.op.save();
-    req.flash('basari', res.locals.t.op_call_loaded(yeni.length)); git(res, req.op._id, req.body.donus === 'katilim' ? 'katilim' : 'cagri');
+    req.flash('basari', res.locals.t.op_call_loaded(eklenen, guncel)); git(res, req.op._id, req.body.donus === 'katilim' ? 'katilim' : 'cagri');
   } catch (e) { req.flash('hata', e.message); git(res, req.op._id, 'cagri'); }
 });
 

@@ -88,85 +88,98 @@ function aramaListesi({ t, ekipAdi, opAd, satirlar, bos, logo, antet, ilk, son }
 }
 
 /**
- * Arama ağacı (SmartArt "hiyerarşi" görünümü, soldan sağa). Düğümler arama sırasına göre gelir.
- * dugumler: [{id, ust, ad, grup, baslatan, sonuc, not, donus}] ; ust: arayanın id'si ('' = aramayı başlatan arar)
- * Renk: ulaşıldı (geliyor) yeşil, ulaşılamadı kırmızı (notuyla), gelemez amber. Başlangıç saati kökte, her grubun lideri için dönüş saati kutunun altında.
+ * Arama ağacı (SmartArt "hiyerarşi" görünümü), dikey A4, yukarıdan aşağı.
+ * Üstte aramayı başlatan; altında her grup bir sütun (lider en üstte, üyeler ağırlık sırasıyla altında). Sayfa 1-3 sütuna bölünür, her grup kendi şeridinin ortasındadır.
+ * dugumler: [{id, ust, ad, grup, baslatan, sonuc, not, donus}] arama sırasıyla.
+ * Renk: ulaşıldı yeşil, ulaşılamadı kırmızı (notuyla), gelemez amber. Başlangıç/bitiş saati kökte, grup liderine dönüş saati sütunun altında.
  */
 function aramaAgaci({ t, ekipAdi, opAd, dugumler, ilk, son, bos, logo, antet }) {
   return new Promise((resolve, reject) => {
-    const PW = H, PH = W, MG = 30; // yatay A4
-    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', bufferPages: true, margins: { top: MG, bottom: MG, left: MG, right: MG }, info: { Title: t.op_pdf_call_title, Creator: 'AKEKOS', Producer: 'AKEKOS' } });
+    const MG = 30, PW = W, PH = H;
+    const doc = new PDFDocument({ size: 'A4', bufferPages: true, margins: { top: MG, bottom: MG, left: MG, right: MG }, info: { Title: t.op_pdf_call_title, Creator: 'AKEKOS', Producer: 'AKEKOS' } });
     const parcalar = []; doc.on('data', c => parcalar.push(c)); doc.on('end', () => resolve(Buffer.concat(parcalar))); doc.on('error', reject);
     doc.registerFont('r', path.join(FONT, 'LiberationSans-Regular.ttf')); doc.registerFont('b', path.join(FONT, 'LiberationSans-Bold.ttf'));
     const zaman = d => (!bos && d ? `${Y.gunAyYilMetin(d)} ${saat(d)}` : '……:……');
     const sdk = d => (!bos && d ? saat(d) : '……:……');
 
-    // ağaç kur
-    const baslatan = dugumler.find(d => d.baslatan);
-    const kayit = new Map(dugumler.map(d => [String(d.id), { ...d, cocuk: [] }]));
-    const kokler = [];
-    for (const d of kayit.values()) {
-      let u = d.ust && kayit.has(String(d.ust)) ? String(d.ust) : '';
-      if (!u && baslatan && String(baslatan.id) !== String(d.id)) u = String(baslatan.id);
-      if (u && u !== String(d.id)) kayit.get(u).cocuk.push(d); else kokler.push(d);
-    }
-    // döngü/yetim güvenliği: ulaşılmayanları köke ekle
-    const gor = new Set(); const say = n => { if (gor.has(n.id)) return; gor.add(n.id); n.cocuk.forEach(say); };
-    kokler.forEach(say); for (const d of kayit.values()) if (!gor.has(d.id)) { kokler.push(d); say(d); }
-    const kok = kokler.length === 1 && kokler[0].baslatan ? kokler[0] : { id: '_kok', ad: t.arama_starter_pdf, cocuk: kokler, sanal: true, baslatan: true };
-    let sira = 0; const sirala = n => { if (!n.sanal) n.no = ++sira; n.cocuk.forEach(sirala); }; sirala(kok);
-    const dd = []; (function gez(n, d) { n.d = d; dd.push(n); n.cocuk.forEach(c => gez(c, d + 1)); })(kok, 0);
-    const maxD = Math.max(...dd.map(n => n.d)); let yaprak = 0;
-    (function yer(n) { if (!n.cocuk.length) { n.row = yaprak++; return; } n.cocuk.forEach(yer); n.row = (n.cocuk[0].row + n.cocuk[n.cocuk.length - 1].row) / 2; })(kok);
+    const no = new Map(dugumler.map((d, i) => [String(d.id), i + 1]));
+    const cocuk = new Map(); dugumler.forEach(d => { const u = String(d.ust || ''); if (!cocuk.has(u)) cocuk.set(u, []); cocuk.get(u).push(d); });
+    const kok = dugumler.find(d => d.baslatan) || { id: '', ad: t.arama_starter_pdf, sanal: true };
+    const kokCocuk = cocuk.get(String(kok.sanal ? '' : kok.id)) || [];
+    // sütunlar: gruplar (lider + üyeler) ve gruba girmeyenlerin ortak sütunu
+    const sutunlar = []; const grupsuz = [];
+    for (const c of kokCocuk) { const uy = cocuk.get(String(c.id)) || []; if (uy.length || c.grup) sutunlar.push({ lider: c, uyeler: uy }); else grupsuz.push(c); }
+    if (grupsuz.length) sutunlar.push({ lider: null, uyeler: grupsuz });
+    if (!sutunlar.length) sutunlar.push({ lider: null, uyeler: [] });
 
-    const ustY = MG + 62, altY = PH - MG - 18;
-    const rowH = Math.max(34, Math.min(54, (altY - ustY) / Math.max(yaprak, 1)));
-    const sayfaSatir = Math.max(1, Math.floor((altY - ustY) / rowH));
-    const gap = 26, boxW = Math.min(190, (PW - 2 * MG - gap * maxD) / (maxD + 1)), boxH = rowH - 8;
-
-    const filigran = () => { if (!logo) return; doc.save(); doc.opacity(0.07); try { doc.image(logo, (PW - 300) / 2, (PH - 300) / 2, { fit: [300, 300] }); } catch (e) { /* bozuk görsel */ } doc.restore(); };
+    const filigran = () => { if (!logo) return; doc.save(); doc.opacity(0.07); try { doc.image(logo, (PW - 330) / 2, (PH - 330) / 2, { fit: [330, 330] }); } catch (e) { /* bozuk görsel */ } doc.restore(); };
+    const stil = n => (bos ? ['#ffffff', '#555'] : n.sonuc === 'geliyor' ? ['#c8e6c9', '#2e7d32'] : n.sonuc === 'ulasilamadi' ? ['#ffcdd2', '#c62828'] : n.sonuc === 'gelemez' ? ['#ffe9b3', '#b26a00'] : ['#ffffff', '#555']);
+    const kutu = (n, x, y, w, h) => {
+      const [f, s] = stil(n);
+      doc.roundedRect(x, y, w, h, 4).lineWidth(1).fillAndStroke(f, s);
+      doc.circle(x + 9, y + 9, 6.5).fill(s); doc.font('b').fontSize(7).fillColor('#fff').text(String(no.get(String(n.id))), x + 2.5, y + 6.2, { width: 13, align: 'center', lineBreak: false });
+      doc.font('b').fontSize(9).fillColor('#000').text(n.ad, x + 19, y + 4, { width: w - 22, lineBreak: false, ellipsis: true });
+      let ty = y + 15; const alt = n.grup || '';
+      if (alt) { doc.font('r').fontSize(7).fillColor('#444').text(alt, x + 19, ty, { width: w - 22, lineBreak: false, ellipsis: true }); ty += 8.5; }
+      if (!bos && n.not) doc.font('r').fontSize(7.5).fillColor(n.sonuc === 'ulasilamadi' ? '#b71c1c' : '#222').text(n.not, x + 4, ty, { width: w - 8, height: Math.max(8, y + h - ty - 1), ellipsis: true });
+    };
     const baslikCiz = () => {
       filigran();
       if (antet && antet.logo) { try { doc.image(antet.logo, MG, MG - 4, { fit: [40, 40] }); } catch (e) { /* bozuk logo */ } }
       if (antet && antet.ad) doc.font('b').fontSize(9).fillColor('#444').text(antet.ad, MG + 46, MG, { width: PW - 2 * MG - 92, align: 'center', lineBreak: false });
       doc.font('b').fontSize(14).fillColor('#000').text(t.op_pdf_call_title, MG + 46, MG + 12, { width: PW - 2 * MG - 92, align: 'center', lineBreak: false });
       doc.font('r').fontSize(8.5).fillColor('#333').text(`${ekipAdi} — ${opAd}`, MG + 46, MG + 30, { width: PW - 2 * MG - 92, align: 'center', lineBreak: false });
-      // gösterge
-      let x = PW - MG - 250; const y = MG + 44;
+      let x = MG; const y = MG + 46;
       [['#c8e6c9', '#2e7d32', t.arama_legend_ok], ['#ffcdd2', '#c62828', t.arama_legend_no], ['#ffe9b3', '#b26a00', t.arama_legend_cant]].forEach(([f, s, e]) => { doc.rect(x, y, 9, 9).fillAndStroke(f, s); doc.font('r').fontSize(7.5).fillColor('#000').text(e, x + 12, y + 1, { lineBreak: false }); x += 84; });
     };
-    baslikCiz(); doc.on('pageAdded', baslikCiz);
-    const konum = n => { const p = Math.floor(n.row / sayfaSatir); return { p, x: MG + n.d * (boxW + gap), y: ustY + (n.row - p * sayfaSatir) * rowH }; };
-    const stil = n => (bos ? ['#ffffff', '#555'] : n.sonuc === 'geliyor' ? ['#c8e6c9', '#2e7d32'] : n.sonuc === 'ulasilamadi' ? ['#ffcdd2', '#c62828'] : n.sonuc === 'gelemez' ? ['#ffe9b3', '#b26a00'] : ['#ffffff', '#555']);
 
-    const sayfaSayisi = Math.floor((Math.max(yaprak, 1) - 1) / sayfaSatir) + 1;
-    for (let i = 1; i < sayfaSayisi; i++) doc.addPage();
-    // bağlantı çizgileri
-    for (const n of dd) {
-      if (!n.cocuk.length) continue;
-      const a = konum(n);
-      for (const c of n.cocuk) {
-        const b = konum(c); if (a.p !== b.p) continue;
-        doc.switchToPage(a.p);
-        const x1 = a.x + boxW, y1 = a.y + boxH / 2, x2 = b.x, y2 = b.y + boxH / 2, xm = x1 + gap / 2;
-        doc.lineWidth(1).strokeColor('#777').moveTo(x1, y1).lineTo(xm, y1).lineTo(xm, y2).lineTo(x2, y2).stroke();
-      }
-    }
-    for (const n of dd) {
-      const { p, x, y } = konum(n); doc.switchToPage(p);
-      const [f, s] = stil(n);
-      doc.roundedRect(x, y, boxW, boxH, 4).lineWidth(n.sanal ? 1.4 : 1).fillAndStroke(f, s);
-      const ek = n.sanal ? 0 : 16;
-      if (!n.sanal) { doc.circle(x + 9, y + 9, 6.5).fill(s); doc.font('b').fontSize(7).fillColor('#fff').text(String(n.no), x + 2.5, y + 6.2, { width: 13, align: 'center', lineBreak: false }); }
-      doc.font('b').fontSize(9).fillColor('#000').text(n.ad, x + 3 + ek, y + 4, { width: boxW - 6 - ek, lineBreak: false, ellipsis: true });
-      let ty = y + 15;
-      const alt = n.grup || (n.baslatan && !n.sanal ? t.arama_starter_pdf : '');
-      if (alt) { doc.font('r').fontSize(7).fillColor('#444').text(alt, x + 3 + ek, ty, { width: boxW - 6 - ek, lineBreak: false, ellipsis: true }); ty += 8.5; }
-      if (!bos && n.not) { doc.font('r').fontSize(7.5).fillColor(n.sonuc === 'ulasilamadi' ? '#b71c1c' : '#222').text(n.not, x + 4, ty, { width: boxW - 8, height: Math.max(8, y + boxH - ty - 1), ellipsis: true }); }
-      if (n.cocuk.length) {
-        const e = n.d === 0 ? [`${t.arama_start_time}: ${zaman(ilk)}`, `${t.arama_end_time}: ${zaman(son)}`] : [`${t.arama_return_time}: ${sdk(n.donus)}`];
+    const KOK_Y = MG + 66, KOK_W = 210, KOK_H = 40, BUS = 30;
+    const BASLIK_Y = KOK_Y + KOK_H + 24 + BUS;           // sütun başlarının y'si
+    const ALT = PH - MG - 22;
+    const boxH = 38, adim = boxH + 7;
+    const sayfaSutun = 3;
+    let ofsetler = sutunlar.map(() => 0);   // her sütunda şimdiye dek çizilen üye sayısı
+    let ilkSayfa = true;
+    for (let bas = 0; bas < sutunlar.length; bas += sayfaSutun) {
+      const grup = sutunlar.slice(bas, bas + sayfaSutun);
+      let devam = true, parca = 0;
+      while (devam) {
+        if (!ilkSayfa) doc.addPage(); ilkSayfa = false; baslikCiz();
+        // kök kutusu (her sayfada)
+        const kx = (PW - KOK_W) / 2;
+        const kn = Object.assign({ sonuc: kok.sonuc || '', not: '', grup: '' }, kok);
+        if (kok.sanal) { doc.roundedRect(kx, KOK_Y, KOK_W, KOK_H, 4).lineWidth(1.4).fillAndStroke('#fff', '#555'); doc.font('b').fontSize(9.5).fillColor('#000').text(kok.ad, kx, KOK_Y + 14, { width: KOK_W, align: 'center', lineBreak: false }); } else kutu(kn, kx, KOK_Y, KOK_W, KOK_H);
         doc.font('b').fontSize(7.5).fillColor('#1a4d8f');
-        e.forEach((m, i) => doc.text(m, x, y + boxH + 1 + i * 8, { width: boxW, align: 'center', lineBreak: false }));
+        doc.text(`${t.arama_start_time}: ${zaman(ilk)}    ${t.arama_end_time}: ${zaman(son)}`, MG, KOK_Y + KOK_H + 3, { width: PW - 2 * MG, align: 'center', lineBreak: false });
+        const bant = (PW - 2 * MG) / grup.length;
+        const busY = KOK_Y + KOK_H + 22;
+        const cx = grup.map((_, i) => MG + bant * i + bant / 2);
+        const bw = Math.min(bant - 18, 175);
+        doc.lineWidth(1).strokeColor('#777').moveTo(PW / 2, KOK_Y + KOK_H + 14).lineTo(PW / 2, busY).stroke();
+        if (grup.length > 1) doc.moveTo(cx[0], busY).lineTo(cx[cx.length - 1], busY).stroke();
+        let tasan = false;
+        grup.forEach((s, i) => {
+          const si = bas + i, x = cx[i] - bw / 2;
+          let y = BASLIK_Y;
+          const ilkParca = ofsetler[si] === 0;
+          if (s.lider) { doc.lineWidth(1).strokeColor('#777').moveTo(cx[i], busY).lineTo(cx[i], y).stroke(); kutu(s.lider, x, y, bw, boxH); y += boxH; }
+          else { doc.lineWidth(1).strokeColor('#777').moveTo(cx[i], busY).lineTo(cx[i], y - 6).stroke(); }
+          const omurga = x + 8;
+          const sigan = Math.max(0, Math.floor((ALT - 22 - y - 10) / adim));
+          const kalan = s.uyeler.length - ofsetler[si];
+          const n = Math.min(kalan, sigan);
+          if (n > 0) {
+            const y0 = y + 10;
+            const sonOrta = y0 + (n - 1) * adim + boxH / 2;
+            doc.lineWidth(1).strokeColor('#777').moveTo(omurga, s.lider ? y : y - 6).lineTo(omurga, sonOrta).stroke();
+            for (let k = 0; k < n; k++) { const m = s.uyeler[ofsetler[si] + k]; const my = y0 + k * adim; doc.lineWidth(1).strokeColor('#777').moveTo(omurga, my + boxH / 2).lineTo(x + 16, my + boxH / 2).stroke(); kutu(m, x + 16, my, bw - 16, boxH); }
+            y = y0 + (n - 1) * adim + boxH;
+          }
+          ofsetler[si] += n;
+          if (ofsetler[si] < s.uyeler.length) tasan = true;
+          else if (s.lider && s.uyeler.length) { doc.font('b').fontSize(7.5).fillColor('#1a4d8f').text(`${t.arama_return_time}: ${sdk(s.lider.donus)}`, x, y + 4, { width: bw, align: 'center', lineBreak: false }); }
+        });
+        devam = tasan; parca++;
       }
     }
     const nsay = doc.bufferedPageRange().count;
