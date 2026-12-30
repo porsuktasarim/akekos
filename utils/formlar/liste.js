@@ -77,11 +77,12 @@ function tablo(o) {
 const SONUC_AD = { geliyor: 'Ulaşıldı - geliyor', ulasilamadi: 'Ulaşılamadı', gelemez: 'Gelemeyecek' };
 
 /** Arama (çağrı) listesi. satirlar: [{ad, telefon, aramaZamani, sonuc, not}] ; bos=true → kayıtlı arama bilgileri yazılmaz */
-function aramaListesi({ t, ekipAdi, opAd, satirlar, bos, logo, antet }) {
+function aramaListesi({ t, ekipAdi, opAd, satirlar, bos, logo, antet, ilk, son }) {
+  const zaman = (d) => (!bos && d ? `${Y.gunAyYilMetin(d)} ${saat(d)}` : '…… / …… / ………. ……:……');
   return tablo({ antet,
-    baslik: t.op_pdf_call_title, ustMetin: t.op_pdf_call_intro(ekipAdi, opAd), logo,
-    sutunlar: [{ ad: t.arama_col_group, g: 9 }, { ad: '#', g: 4, hiza: 'center' }, { ad: t.op_pdf_col_name, g: 21 }, { ad: t.op_pdf_col_caller, g: 15 }, { ad: t.op_pdf_col_phone, g: 12 }, { ad: t.op_pdf_col_called, g: 9, hiza: 'center' }, { ad: t.op_pdf_col_result, g: 13 }, { ad: t.op_pdf_col_note, g: 17 }],
-    satirlar: satirlar.map((s, i) => [s.grup || '', String(i + 1), (s.baslatan ? '★ ' : '') + s.ad, s.baslatan ? t.arama_starter_pdf : (s.arayan || ''), s.telefon, bos ? '' : saat(s.aramaZamani), bos ? '' : (t.op_call_result[s.sonuc] || ''), bos ? '' : s.not]),
+    baslik: t.op_pdf_call_title, ustMetin: `${t.op_pdf_call_intro(ekipAdi, opAd)}\n${t.op_pdf_call_first}: ${zaman(ilk)}     ${t.op_pdf_call_last}: ${zaman(son)}`, logo,
+    sutunlar: [{ ad: t.arama_col_group, g: 9 }, { ad: '#', g: 4, hiza: 'center' }, { ad: t.op_pdf_col_name, g: 21 }, { ad: t.op_pdf_col_caller, g: 15 }, { ad: t.op_pdf_col_phone, g: 12 }, { ad: t.op_pdf_col_result, g: 17 }, { ad: t.op_pdf_col_note, g: 22 }],
+    satirlar: satirlar.map((s, i) => [s.grup || '', String(i + 1), (s.baslatan ? '★ ' : '') + s.ad, s.baslatan ? t.arama_starter_pdf : (s.arayan || ''), s.telefon, bos ? '' : (t.op_call_result[s.sonuc] || ''), bos ? '' : s.not]),
     bosSatir: 3,
   });
 }

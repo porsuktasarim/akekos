@@ -38,6 +38,14 @@
         <a class="btn btn-sm btn-outline-dark pdf-link" target="_blank" href="/operations/<%= op._id %>/cagri/pdf?tur=<%= oge %>&bos=1"><i class="fas fa-file-pdf me-1"></i><%= t.op_print_list_blank %></a>
         <a class="btn btn-sm btn-outline-dark pdf-link" target="_blank" href="/operations/<%= op._id %>/cagri/pdf?tur=<%= oge %>"><i class="fas fa-file-pdf me-1"></i><%= t.op_print_list_filled %></a>
       </div>
+      <% if (!katilim) { %>
+      <form action="/operations/<%= op._id %>/cagri/zaman" method="POST" class="row g-2 align-items-end mb-3">
+        <% [['aramaIlk', t.op_call_time_first], ['aramaSon', t.op_call_time_last]].forEach(([n, e]) => { %>
+        <div class="col-md-4"><label class="form-label small mb-1"><%= e %></label><div class="input-group input-group-sm"><input type="datetime-local" name="<%= n %>" id="z_<%= n %>" class="form-control" value="<%= yerelDeger(op[n]) %>" <%= duzenle ? '' : 'disabled' %>><% if (duzenle) { %><button type="button" class="btn btn-outline-secondary simdi" data-hedef="z_<%= n %>"><%= t.op_call_now %></button><% } %></div></div>
+        <% }) %>
+        <% if (duzenle) { %><div class="col-auto"><button class="btn btn-sm btn-primary"><i class="fas fa-save me-1"></i><%= t.op_save %></button></div><% } %>
+      </form>
+      <% } %>
       <% if (!op.cagri.length) { %><div class="text-muted"><%= t.op_call_empty %></div><% } else { %>
       <form action="/operations/<%= op._id %>/cagri/kaydet" method="POST">
         <input type="hidden" name="alan" value="<%= oge %>">
@@ -45,7 +53,7 @@
           <thead class="table-light"><tr><th style="width:34px">#</th><th><%= t.op_crew_person %></th>
             <% if (!katilim) { %><th style="width:120px"><%= t.arama_col_group %></th><th style="width:180px"><%= t.arama_col_caller %></th><% } %>
             <% if (katilim) { %><th style="width:240px"><%= t.op_att_arrived %></th>
-            <% } else { %><th><%= t.op_pdf_col_phone %></th><th style="width:190px"><%= t.op_pdf_col_called %></th><th style="width:170px"><%= t.op_pdf_col_result %></th><th><%= t.op_pdf_col_note %></th><% } %>
+            <% } else { %><th><%= t.op_pdf_col_phone %></th><th style="width:170px"><%= t.op_pdf_col_result %></th><th><%= t.op_pdf_col_note %></th><% } %>
             <th style="width:40px"></th></tr></thead>
           <tbody>
           <% op.cagri.forEach((c, i) => { const id = String(c._id); %>
@@ -56,7 +64,6 @@
                 <td><div class="input-group input-group-sm"><input type="datetime-local" name="gel_<%= id %>" class="form-control" value="<%= yerelDeger(c.geldiZamani) %>" <%= duzenle ? '' : 'disabled' %>><% if (duzenle) { %><button type="button" class="btn btn-outline-secondary simdi" data-hedef="gel_<%= id %>"><%= t.op_call_now %></button><% } %></div></td>
               <% } else { %>
                 <td class="small"><%= kisiTel.get(String(c.personel)) || '—' %></td>
-                <td><div class="input-group input-group-sm"><input type="datetime-local" name="ara_<%= id %>" class="form-control" value="<%= yerelDeger(c.aramaZamani) %>" <%= duzenle ? '' : 'disabled' %>><% if (duzenle) { %><button type="button" class="btn btn-outline-secondary simdi" data-hedef="ara_<%= id %>"><%= t.op_call_now %></button><% } %></div></td>
                 <td><select name="sonuc_<%= id %>" class="form-select form-select-sm" <%= duzenle ? '' : 'disabled' %>><option value="">—</option><% SONUCLAR.forEach(r => { %><option value="<%= r %>" <%= c.sonuc === r ? 'selected' : '' %>><%= t.op_call_result[r] %></option><% }) %></select></td>
                 <td><input type="text" name="not_<%= id %>" class="form-control form-control-sm" maxlength="200" value="<%= c.not || '' %>" <%= duzenle ? '' : 'disabled' %>></td>
               <% } %>

@@ -177,13 +177,21 @@ router.post('/:id/cagri/yukle', opGerek('duzenle'), async (req, res) => {
   } catch (e) { req.flash('hata', e.message); git(res, req.op._id, 'cagri'); }
 });
 
+router.post('/:id/cagri/zaman', opGerek('duzenle'), async (req, res) => {
+  try {
+    req.op.aramaIlk = tarihGir(req.body.aramaIlk); req.op.aramaSon = tarihGir(req.body.aramaSon);
+    await req.op.save(); req.flash('basari', res.locals.t.op_call_saved);
+  } catch (e) { req.flash('hata', e.message); }
+  git(res, req.op._id, 'cagri');
+});
+
 router.post('/:id/cagri/kaydet', opGerek('duzenle'), async (req, res) => {
   const alan = req.body.alan === 'katilim' ? 'katilim' : 'cagri';
   try {
     for (const c of req.op.cagri) {
       const id = String(c._id), b = req.body;
       if (alan === 'cagri') {
-        c.aramaZamani = tarihGir(b[`ara_${id}`]);
+        if (`ara_${id}` in b) c.aramaZamani = tarihGir(b[`ara_${id}`]);
         c.sonuc = O.SONUCLAR.includes(b[`sonuc_${id}`]) ? b[`sonuc_${id}`] : '';
         c.not = tr(b[`not_${id}`]).trim().slice(0, 200);
         c.grup = tr(b[`grup_${id}`]).trim().slice(0, 40);
@@ -214,7 +222,7 @@ router.get('/:id/cagri/pdf', opGerek('oku'), async (req, res) => {
     const ilkGelis = req.op.cagri.map(c => c.geldiZamani).filter(Boolean).sort((a, b) => a - b)[0];
     const buf = katilim
       ? await Liste.katilimListesi({ t, ekipAdi, tarih: req.op.baslamaZamani || req.op.createdAt || ilkGelis, satirlar, bos, logo, antet })
-      : await Liste.aramaListesi({ t, ekipAdi, opAd: req.op.ad, satirlar, bos, logo, antet });
+      : await Liste.aramaListesi({ t, ekipAdi, opAd: req.op.ad, ilk: req.op.aramaIlk, son: req.op.aramaSon, satirlar, bos, logo, antet });
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${katilim ? 'katilim' : 'arama'}-listesi.pdf"`, 'Cache-Control': 'no-store' });
     res.send(buf);
   } catch (e) { req.flash('hata', `${t.op_pdf_err} ${e.message}`); git(res, req.op._id, katilimDon(req)); }

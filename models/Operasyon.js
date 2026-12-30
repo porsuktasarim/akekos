@@ -35,6 +35,8 @@ const OperasyonSchema = new mongoose.Schema({
   afetTuru:  { type: String, default: '', trim: true },
   bolge:     { type: String, default: '', trim: true },
   olayZamani:{ type: Date, default: null },
+  aramaIlk:     { type: Date, default: null },   // ilk aranan kişinin aranma saati
+  aramaSon:     { type: Date, default: null },   // son aranan kişinin aranma saati
   baslamaZamani:{ type: Date, default: null },   // operasyonun başlatıldığı gün-saat (varsayılan: kayıt anı)
   ekip:      { type: mongoose.Schema.Types.ObjectId, ref: 'Organization', required: true },   // alt birim
   ekipAdi:   { type: String, default: '', trim: true },                                        // formlarda yazılacak ad
