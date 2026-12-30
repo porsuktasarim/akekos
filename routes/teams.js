@@ -224,7 +224,7 @@ router.get('/:id/talimat', Y.ekipGerek('oku'), async (req, res) => {
     const org = await ekipBul(req, res); if (!org) return;
     const liste = [];
     for (const f of TalimatTanimlari) { const c = await Tal.cozumle(f, org._id); liste.push({ kod: f.kod, baslik: res.locals.t.opf[f.kod].ad, maddeler: c.maddeler, kaynak: c.kaynak }); }
-    res.render('teams/talimat', { baslik: res.locals.t.tal_title, tabanUrl: `/teams/${org._id}/talimat`, geriUrl: `/teams/${org._id}`, kapsamAd: org.ad, ekipMi: true, liste, duzenle: Y.yeter(req.duzey, 'duzenle') });
+    res.render('teams/talimat', { baslik: res.locals.t.tal_title, tabanUrl: `/teams/${org._id}/talimat`, geriUrl: `/teams/${org._id}`, kapsamAd: org.ad, ekipMi: true, liste, duzenle: Y.yeter(Y.ekipDuzeyi(req, org._id), 'duzenle') });
   } catch (e) { req.flash('hata', e.message); res.redirect('/teams'); }
 });
 router.post('/:id/talimat/:kod', Y.ekipGerek('duzenle'), async (req, res) => {
@@ -241,7 +241,7 @@ router.get('/:id/arama', Y.ekipGerek('oku'), async (req, res) => {
     const org = await ekipBul(req, res); if (!org) return;
     const uyeler = await EkipUyelik.find({ org: org._id, aktif: true }).populate('personel', 'ad soyad telefon aktif').lean();
     const liste = E.aramaSirala(uyeler.filter(u => u.personel && u.personel.aktif !== false));
-    res.render('teams/arama', { baslik: res.locals.t.arama_title, org, liste, duzenle: Y.yeter(req.duzey, 'duzenle') });
+    res.render('teams/arama', { baslik: res.locals.t.arama_title, org, liste, duzenle: Y.yeter(Y.ekipDuzeyi(req, org._id), 'duzenle') });
   } catch (e) { req.flash('hata', e.message); res.redirect('/teams'); }
 });
 router.post('/:id/arama', Y.ekipGerek('duzenle'), async (req, res) => {
