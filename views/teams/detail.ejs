@@ -75,6 +75,11 @@
                 <input type="text" name="aciklama" class="form-control form-control-sm" style="width:170px" required minlength="5" maxlength="1000" placeholder="<%= t.ekip_reason_ph %>">
                 <button class="btn btn-sm btn-outline-secondary py-0"><i class="fas fa-save"></i></button>
               </form><% } %>
+              <% if (typeof yeter === 'undefined' || yeter(duzey, 'duzenle')) { %><form action="/teams/<%= org._id %>/members/<%= u._id %>/yetkinlik" method="POST" class="d-flex flex-wrap gap-2 align-items-center mt-2 pt-2 border-top">
+                <span class="small text-muted"><%= t.ekip_skills %>:</span>
+                <% ROLLER.forEach(r => { %><label class="form-check form-check-inline m-0"><input type="checkbox" class="form-check-input" name="yetkinlikler" value="<%= r %>" <%= (u.yetkinlikler || []).includes(r) ? 'checked' : '' %>> <span class="small"><%= t.op_roles[r] %></span></label><% }) %>
+                <button class="btn btn-sm btn-outline-secondary py-0" title="<%= t.op_save %>"><i class="fas fa-save"></i></button>
+              </form><% } else if ((u.yetkinlikler || []).length) { %><div class="small text-muted mt-1"><%= t.ekip_skills %>: <%= u.yetkinlikler.map(r => t.op_roles[r]).join(', ') %></div><% } %>
             </td>
             <td><% if (!yerliAkr) { %><span class="text-muted small">—</span>
               <% } else if (u.uygun.ok) { %><span class="badge bg-success-subtle text-success"><%= t.ekip_fit_ok %></span>

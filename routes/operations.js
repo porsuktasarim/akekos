@@ -132,7 +132,7 @@ router.get('/:id/b/:kod', opGerek('oku'), async (req, res) => {
     const sv = await surecVer(op);
     const logoVar = !!(await birimLogosu(op.ekip));
     res.render('operations/show', {
-      baslik: op.ad, op: op.toObject(), oge: 'b:' + tanim.kod, tanim, ekip: null, formlar: sv.formlar, surec: sv.surec, adaylar: [], kisiAd: new Map(), ustAd: new Map(), kisiTel: new Map(), cerideMap: new Map(), cerideOzel: [], yerelDeger,
+      baslik: op.ad, op: op.toObject(), oge: 'b:' + tanim.kod, tanim, ekip: null, formlar: sv.formlar, surec: sv.surec, adaylar: [], yetkMap: new Map(), kisiAd: new Map(), ustAd: new Map(), kisiTel: new Map(), cerideMap: new Map(), cerideOzel: [], yerelDeger,
       CERIDE: O.CERIDE, ROLLER: O.ROLLER, DURUMLAR: O.DURUMLAR, SONUCLAR: O.SONUCLAR, katalog: F.LISTE, duzenle: Y.yeter(req.duzey, 'duzenle'), logoVar,
     });
   } catch (e) { req.flash('hata', e.message); res.redirect('/operations'); }
@@ -150,11 +150,12 @@ router.get('/:id/s/:oge', opGerek('oku'), async (req, res) => {
     ]);
     const kisiAd = new Map(kisiler.map(k => [String(k._id), `${k.ad} ${k.soyad}`]));
     const kisiTel = new Map(kisiler.map(k => [String(k._id), k.telefon || '']));
+    const yetkMap = new Map(uyeler.filter(u => u.personel).map(u => [String(u.personel._id), (u.yetkinlikler || []).filter(r => O.ROLLER.includes(r))]));
     const adaylar = uyeler.filter(u => u.personel).map(u => ({ id: String(u.personel._id), ad: `${u.personel.ad} ${u.personel.soyad}` })).sort((a, b) => a.ad.localeCompare(b.ad, 'tr'));
     const cerideMap = new Map(op.ceride.filter(c => c.kod).map(c => [c.kod, c])); const cerideOzel = op.ceride.filter(c => !c.kod);
     const logoVar = !!(await birimLogosu(op.ekip));
     res.render('operations/show', {
-      baslik: op.ad, op: op.toObject(), oge, ekip, formlar: sv.formlar, surec: sv.surec, adaylar, kisiAd, ustAd: await ustAdHaritasi(op, kisiAd), kisiTel, cerideMap, cerideOzel, yerelDeger,
+      baslik: op.ad, op: op.toObject(), oge, ekip, formlar: sv.formlar, surec: sv.surec, O, adaylar, yetkMap, kisiAd, ustAd: await ustAdHaritasi(op, kisiAd), kisiTel, cerideMap, cerideOzel, yerelDeger,
       CERIDE: O.CERIDE, ROLLER: O.ROLLER, DURUMLAR: O.DURUMLAR, SONUCLAR: O.SONUCLAR, katalog: F.LISTE, duzenle: Y.yeter(req.duzey, 'duzenle'), logoVar,
     });
   } catch (e) { req.flash('hata', e.message); res.redirect('/operations'); }
@@ -312,7 +313,7 @@ router.get('/:id/manifesto/pdf', opGerek('oku'), async (req, res) => {
   try {
     const kisiler = await Personel.find({ _id: { $in: req.op.kadro.map(k => k.personel) } }).select('ad soyad telefon kanGrubu telsizCagriKodu').lean();
     const m = new Map(kisiler.map(k => [String(k._id), k]));
-    const satirlar = req.op.kadro.map(k => { const p = m.get(String(k.personel)) || {}; return { ad: `${p.ad || ''} ${p.soyad || ''}`.trim(), rol: t.op_roles[k.rol] || '', kan: p.kanGrubu || '', telefon: p.telefon || '', telsiz: k.telsizKodu || p.telsizCagriKodu || '' }; });
+    const satirlar = req.op.kadro.map(k => { const p = m.get(String(k.personel)) || {}; return { ad: `${p.ad || ''} ${p.soyad || ''}`.trim(), rol: O.kadroRolleri(k).map(r => t.op_roles[r]).filter(Boolean).join(', '), kan: p.kanGrubu || '', telefon: p.telefon || '', telsiz: k.telsizKodu || p.telsizCagriKodu || '' }; });
     const logo = req.query.logo !== '0' ? await birimLogosu(req.op.ekip) : null;
     const buf = await Liste.manifestoPdf({ t, tur: req.query.tur === 'telsiz' ? 'telsiz' : 'personel', ekipAdi: req.op.ekipAdi || '', opAd: req.op.ad, satirlar, logo, antet: await antetVer(req.op) });
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="manifesto.pdf"', 'Cache-Control': 'no-store' });
@@ -342,10 +343,21 @@ router.post('/:id/kadro', opGerek('duzenle'), async (req, res) => {
     if (!uye) { req.flash('hata', t.yetki_err); return git(res, req.op._id, 'kadro'); }
     if (req.op.kadro.some(k => String(k.personel) === String(req.body.personel))) { req.flash('hata', t.op_crew_dup); return git(res, req.op._id, 'kadro'); }
     const kisi = await Personel.findById(req.body.personel).select('telsizCagriKodu').lean();
-    req.op.kadro.push({ personel: req.body.personel, rol: O.ROLLER.includes(req.body.rol) ? req.body.rol : '', telsizKodu: (tr(req.body.telsizKodu).trim() || (kisi && kisi.telsizCagriKodu) || '').slice(0, 30) });
+    const secili = [].concat(req.body.roller || []).filter(r => O.ROLLER.includes(r));
+    req.op.kadro.push({ personel: req.body.personel, roller: secili.length ? secili : (uye.yetkinlikler || []).filter(r => O.ROLLER.includes(r)), telsizKodu: (tr(req.body.telsizKodu).trim() || (kisi && kisi.telsizCagriKodu) || '').slice(0, 30) });
     await req.op.save();
     req.flash('basari', t.op_crew_added); git(res, req.op._id, 'kadro');
   } catch (e) { req.flash('hata', e.message); git(res, req.op._id, 'kadro'); }
+});
+
+router.post('/:id/kadro/:kid/roller', opGerek('duzenle'), async (req, res) => {
+  const k = gecerliId(req.params.kid) ? req.op.kadro.id(req.params.kid) : null;
+  if (k) {
+    const yeni = [].concat(req.body.roller || [], req.body.diger || []).filter(r => O.ROLLER.includes(r));
+    k.roller = [...new Set(yeni)]; k.rol = '';
+    await req.op.save(); req.flash('basari', res.locals.t.op_crew_roles_saved);
+  }
+  git(res, req.op._id, 'kadro');
 });
 
 router.post('/:id/kadro/:kid/remove', opGerek('duzenle'), async (req, res) => {

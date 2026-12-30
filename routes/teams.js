@@ -95,7 +95,7 @@ router.get('/:id', Y.ekipGerek('oku'), async (req, res) => {
       mentorAdaylar = [...goster.values()].filter(x => !mentorIds.has(String(x.p._id))).sort((a, b) => `${a.p.ad} ${a.p.soyad}`.localeCompare(`${b.p.ad} ${b.p.soyad}`, 'tr'));
     }
     const degisiklikler = await DegisiklikKaydi.find({ org: org._id }).sort({ tarih: -1 }).limit(30).lean();
-    res.render('teams/detail', { baslik: org.ad, org, yerliAkr, gecmis, gorunen, asgari, uyeler, mentorlar, gorevler, adaylar, mentorAdaylar, A, degisiklikler, bildirimGun: await bildirimGun(), akr: await akrAyar(), duzey: Y.ekipDuzeyi(req, org._id) });
+    res.render('teams/detail', { ROLLER: require('../utils/operasyon').ROLLER, baslik: org.ad, org, yerliAkr, gecmis, gorunen, asgari, uyeler, mentorlar, gorevler, adaylar, mentorAdaylar, A, degisiklikler, bildirimGun: await bildirimGun(), akr: await akrAyar(), duzey: Y.ekipDuzeyi(req, org._id) });
   } catch (e) { req.flash('hata', e.message); res.redirect('/teams'); }
 });
 
@@ -151,6 +151,18 @@ router.post('/:id/members', Y.ekipGerek('yonet'), async (req, res) => {
   res.redirect(geri(req, org));
 });
 
+router.post('/:id/members/:mid/yetkinlik', Y.ekipGerek('duzenle'), async (req, res) => {
+  const t = res.locals.t;
+  try {
+    const org = await ekipBul(req, res); if (!org) return;
+    const u = gecerliId(req.params.mid) ? await EkipUyelik.findOne({ _id: req.params.mid, org: org._id, aktif: true }) : null;
+    if (!u) throw new Error(t.ekip_err_member);
+    u.yetkinlikler = liste(req.body.yetkinlikler).filter(r => require('../utils/operasyon').ROLLER.includes(r));
+    await u.save();
+    req.flash('basarili', t.ekip_skills_saved);
+  } catch (e) { req.flash('hata', e.message); }
+  res.redirect(`/teams/${req.params.id}#uyeler`);
+});
 router.post('/:id/members/:mid', Y.ekipGerek('yonet'), async (req, res) => {
   const t = res.locals.t;
   const org = await ekipBul(req, res); if (!org) return;

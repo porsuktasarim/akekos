@@ -122,7 +122,14 @@
         <thead class="table-light"><tr><th><%= t.op_crew_person %></th><th><%= t.op_crew_role %></th><th><%= t.op_crew_radio %></th><th></th></tr></thead>
         <tbody>
         <% op.kadro.forEach(k => { %>
-          <tr><td><%= kisiAd.get(String(k.personel)) || '—' %></td><td><%= t.op_roles[k.rol] || '—' %></td><td><%= k.telsizKodu || '—' %></td>
+          <tr><td><%= kisiAd.get(String(k.personel)) || '—' %></td><td>
+            <% const pid = String(k.personel), aktif = O.kadroRolleri(k), aday = yetkMap.get(pid) || [], gor = ROLLER.filter(r => aday.includes(r) || aktif.includes(r)), diger = ROLLER.filter(r => !gor.includes(r)); %>
+            <% if (duzenle) { %><form action="/operations/<%= op._id %>/kadro/<%= k._id %>/roller" method="POST" class="d-flex flex-wrap gap-2 align-items-center">
+              <% gor.forEach(r => { %><label class="form-check form-check-inline m-0"><input type="checkbox" class="form-check-input" name="roller" value="<%= r %>" <%= aktif.includes(r) ? 'checked' : '' %>> <span class="small <%= aday.includes(r) ? '' : 'text-muted' %>"><%= t.op_roles[r] %></span></label><% }) %>
+              <select name="diger" class="form-select form-select-sm" style="width:auto"><option value=""><%= t.op_crew_other_role %></option><% diger.forEach(r => { %><option value="<%= r %>"><%= t.op_roles[r] %></option><% }) %></select>
+              <button class="btn btn-sm btn-outline-secondary py-0" title="<%= t.op_save %>"><i class="fas fa-save"></i></button>
+            </form>
+            <% } else { %><%= aktif.map(r => t.op_roles[r]).join(', ') || '—' %><% } %></td><td><%= k.telsizKodu || '—' %></td>
             <td class="text-end"><% if (duzenle) { %><form action="/operations/<%= op._id %>/kadro/<%= k._id %>/remove" method="POST" class="d-inline"><button class="btn btn-sm btn-outline-danger" title="<%= t.remove %>"><i class="fas fa-user-minus"></i></button></form><% } %></td></tr>
         <% }) %>
         <% if (!op.kadro.length) { %><tr><td colspan="4" class="text-center text-muted py-3"><%= t.op_crew_none %></td></tr><% } %>
@@ -131,7 +138,7 @@
         <% if (!adaylar.length) { %><div class="text-muted"><%= t.op_crew_no_members %></div><% } else { %>
         <form action="/operations/<%= op._id %>/kadro" method="POST" class="row g-2 align-items-end">
           <div class="col-md-4"><label class="form-label small"><%= t.op_crew_person %></label><select name="personel" class="form-select" required><option value=""><%= t.op_choose %></option><% adaylar.forEach(a => { %><option value="<%= a.id %>"><%= a.ad %></option><% }) %></select></div>
-          <div class="col-md-3"><label class="form-label small"><%= t.op_crew_role %></label><select name="rol" class="form-select"><option value="">—</option><% ROLLER.forEach(r => { %><option value="<%= r %>"><%= t.op_roles[r] %></option><% }) %></select></div>
+          <div class="col-md-3"><label class="form-label small"><%= t.op_crew_role %></label><div class="small text-muted"><%= t.op_crew_role_default %></div></div>
           <div class="col-md-3"><label class="form-label small"><%= t.op_crew_radio %></label><input type="text" name="telsizKodu" class="form-control" maxlength="30"></div>
           <div class="col-md-2"><button class="btn btn-primary w-100"><i class="fas fa-user-plus me-1"></i><%= t.op_crew_add %></button></div>
         </form><% } %>

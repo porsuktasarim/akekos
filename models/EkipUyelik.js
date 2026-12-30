@@ -8,6 +8,7 @@ const EkipUyelikSchema = new mongoose.Schema({
   giris:    { type: Date, default: Date.now },
   cikis:    { type: Date, default: null },
   aktif:    { type: Boolean, default: true },
+  yetkinlikler: [{ type: String }],               // operasyonda üstlenebileceği roller (utils/operasyon.js ROLLER anahtarları: hazmat, ulaştırma…); birden fazla olabilir
   aramaDahil: { type: Boolean, default: true },   // ekibin arama (çağrı) listesinde yer alır
   aramaUst: { type: mongoose.Schema.Types.ObjectId, ref: 'EkipUyelik', default: null },
   aramaBaslatan: { type: Boolean, default: false },

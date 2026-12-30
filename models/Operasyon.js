@@ -28,6 +28,7 @@ const CagriSchema = new mongoose.Schema({
 
 const KadroSchema = new mongoose.Schema({
   personel:   { type: mongoose.Schema.Types.ObjectId, ref: 'Personel', required: true },
+  roller:     [{ type: String }],                 // bu operasyonda fiilen üstlendiği roller (ROLLER anahtarları); biri yeterliyse diğeri işaretlenmez
   rol:        { type: String, default: '' },        // utils/operasyon.js ROLLER anahtarı
   telsizKodu: { type: String, default: '', trim: true },
 }, { _id: true });

@@ -14,6 +14,9 @@ const CERIDE = ['afet_zamani', 'ihbar', 'haberlesme_zinciri', 'il_afad_iletisim'
 const ROLLER = ['ekip_lideri', 'lider_yardimcisi', 'hazmat', 'lojistik', 'planlama', 'guvenlik', 'ulastirma', 'medikal', 'tatkon',
   'arama_kurtarma', 'kamp_guvenligi', 'jenerator', 'yedek'];
 
+/** Kadro satırının rolleri (eski tek rol alanı da okunur) */
+const kadroRolleri = k => ((k.roller && k.roller.length) ? k.roller : (k.rol ? [k.rol] : []));
+
 const SONUCLAR = ['geliyor', 'ulasilamadi', 'gelemez'];
 
 /**
@@ -138,4 +141,4 @@ function ortakYay(kod, degerler, mevcut, tum) {
   return [...degisen.values()];
 }
 
-module.exports = { ortakDoldur, ortakYay, SONUCLAR, ASAMALAR, surec, ekipKimligi, DURUMLAR, CERIDE, ROLLER, formKaynagi, degerleriAyikla };
+module.exports = { kadroRolleri, ortakDoldur, ortakYay, SONUCLAR, ASAMALAR, surec, ekipKimligi, DURUMLAR, CERIDE, ROLLER, formKaynagi, degerleriAyikla };
