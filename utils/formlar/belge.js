@@ -91,7 +91,7 @@ function olustur({ tanim, degerler = {}, logo = null, antet = null, t = require(
         for (const o of pos) {
           const bx = x + o.x, by = y + (ty - y) + o.y;
           doc.rect(bx, by + 1, 8, 8).lineWidth(0.6).strokeColor(LINE).stroke();
-          if (secili.map(String).includes(String(o.k))) { doc.save().lineWidth(1.3).strokeColor(INK).moveTo(bx + 1, by + 2).lineTo(bx + 7, by + 8).moveTo(bx + 7, by + 2).lineTo(bx + 1, by + 8).stroke().restore(); }
+          if (secili.map(String).includes(String(o.k))) { doc.save().lineWidth(1.4).lineJoin('round').lineCap('round').strokeColor(INK).moveTo(bx + 1.5, by + 5.5).lineTo(bx + 3.6, by + 8).lineTo(bx + 8.5, by + 0.5).stroke().restore(); }
           doc.font('r').fontSize(9).fillColor('#000').text(o.ad, bx + 11, by, { lineBreak: false });
         }
       } else {
