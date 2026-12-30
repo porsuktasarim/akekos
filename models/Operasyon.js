@@ -17,6 +17,8 @@ const CagriSchema = new mongoose.Schema({
   personel:    { type: mongoose.Schema.Types.ObjectId, ref: 'Personel', required: true },
   aramaZamani: { type: Date, default: null },
   grup:        { type: String, default: '', trim: true },
+  arayan:      { type: mongoose.Schema.Types.ObjectId, ref: 'Personel', default: null },   // bu kişiyi arayacak kişi (boş: aramayı başlatan)
+  baslatan:    { type: Boolean, default: false },  // aramayı başlatan
   sonuc:       { type: String, default: '' },      // geliyor | ulasilamadi | gelemez
   not:         { type: String, default: '', trim: true },
   geldiZamani: { type: Date, default: null },      // toplanma noktasına geliş (imza saati)

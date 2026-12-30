@@ -175,7 +175,27 @@ async function ozetler(orgIdleri, uyariGun, bugun = new Date()) {
 /** Ekip arama listesi sırası: sıra numarası verilenler önce (küçükten büyüğe), sonra ada göre. Üyelik kayıtları personel populate edilmiş gelir. */
 function aramaSirala(uyeler) {
   const ad = u => `${u.personel.ad} ${u.personel.soyad}`;
-  return [...uyeler].sort((a, b) => (!a.aramaGrup - !b.aramaGrup || (a.aramaGrup || '').localeCompare(b.aramaGrup || '', 'tr')) || ((a.aramaSira || 9999) - (b.aramaSira || 9999)) || ad(a).localeCompare(ad(b), 'tr'));
+  const kars = (a, b) => (!a.aramaGrup - !b.aramaGrup) || (a.aramaGrup || '').localeCompare(b.aramaGrup || '', 'tr') || ((a.aramaSira == null ? 9999 : a.aramaSira) - (b.aramaSira == null ? 9999 : b.aramaSira)) || ad(a).localeCompare(ad(b), 'tr');
+  const idler = new Set(uyeler.map(u => String(u._id)));
+  const cocuk = new Map();
+  const baslatan = uyeler.find(u => u.aramaBaslatan);
+  for (const u of uyeler) {
+    let ust = u.aramaUst && idler.has(String(u.aramaUst)) ? String(u.aramaUst) : '';
+    if (!ust && baslatan && String(baslatan._id) !== String(u._id)) ust = String(baslatan._id);
+    if (String(u._id) === ust) ust = '';
+    if (!cocuk.has(ust)) cocuk.set(ust, []);
+    cocuk.get(ust).push(u);
+  }
+  const gorulen = new Set(), out = [];
+  const gez = (u, derinlik, arayan) => {
+    if (gorulen.has(String(u._id))) return; gorulen.add(String(u._id));
+    out.push(Object.assign({}, u, { _derinlik: derinlik, _arayan: arayan }));
+    (cocuk.get(String(u._id)) || []).sort(kars).forEach(c => gez(c, derinlik + 1, u));
+  };
+  if (baslatan) gez(baslatan, 0, null);
+  (cocuk.get('') || []).sort(kars).forEach(u => gez(u, 0, null));
+  uyeler.filter(u => !gorulen.has(String(u._id))).sort(kars).forEach(u => gez(u, 0, null)); // döngüde kalanlar
+  return out;
 }
 
 module.exports = { aramaSirala, akeBul, akeBirimleri, ekipAkr, kisiAkrler, uyeKontrol, ayniAlanKontrol, gorevKontrol, mentorKontrol, ekipAkrUyeKontrol, akrAlanKontrol, akrKaydet, uyeDurumu, ozetler, adSoyad };
