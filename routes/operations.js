@@ -107,7 +107,7 @@ router.post('/', async (req, res) => {
     if (!org || !(d && Y.yeter(d, 'duzenle'))) { req.flash('hata', t.yetki_err); return res.redirect('/operations'); }
     const kim_ = (await kimlikHaritasi([org]))[String(org._id)];
     const op = await Operasyon.create({ ...a, baslamaZamani: a.baslamaZamani || new Date(), ekip: org._id, ekipAdi: a.ekipAdi || org.ad, ekipNo: a.ekipNo || kim_.ekipNo, olusturan: kim(req) });
-    for (const u of await aramaYeni(op)) op.cagri.push({ personel: u.personel._id, grup: u.aramaGrup || '', baslatan: !!u.aramaBaslatan, arayan: u._arayan ? u._arayan.personel._id : null });
+    for (const u of await aramaYeni(op)) op.cagri.push({ personel: u.personel._id, grup: u.aramaGrup || '', baslatan: !!u.aramaBaslatan, sira: u.aramaSira == null ? null : u.aramaSira });
     if (op.cagri.length) await op.save();
     req.flash('basari', t.op_created(op.ad));
     git(res, op._id);
@@ -132,7 +132,7 @@ router.get('/:id/b/:kod', opGerek('oku'), async (req, res) => {
     const sv = await surecVer(op);
     const logoVar = !!(await birimLogosu(op.ekip));
     res.render('operations/show', {
-      baslik: op.ad, op: op.toObject(), oge: 'b:' + tanim.kod, tanim, ekip: null, formlar: sv.formlar, surec: sv.surec, adaylar: [], kisiAd: new Map(), kisiTel: new Map(), cerideMap: new Map(), cerideOzel: [], yerelDeger,
+      baslik: op.ad, op: op.toObject(), oge: 'b:' + tanim.kod, tanim, ekip: null, formlar: sv.formlar, surec: sv.surec, adaylar: [], kisiAd: new Map(), ustAd: new Map(), kisiTel: new Map(), cerideMap: new Map(), cerideOzel: [], yerelDeger,
       CERIDE: O.CERIDE, ROLLER: O.ROLLER, DURUMLAR: O.DURUMLAR, SONUCLAR: O.SONUCLAR, katalog: F.LISTE, duzenle: Y.yeter(req.duzey, 'duzenle'), logoVar,
     });
   } catch (e) { req.flash('hata', e.message); res.redirect('/operations'); }
@@ -154,7 +154,7 @@ router.get('/:id/s/:oge', opGerek('oku'), async (req, res) => {
     const cerideMap = new Map(op.ceride.filter(c => c.kod).map(c => [c.kod, c])); const cerideOzel = op.ceride.filter(c => !c.kod);
     const logoVar = !!(await birimLogosu(op.ekip));
     res.render('operations/show', {
-      baslik: op.ad, op: op.toObject(), oge, ekip, formlar: sv.formlar, surec: sv.surec, adaylar, kisiAd, kisiTel, cerideMap, cerideOzel, yerelDeger,
+      baslik: op.ad, op: op.toObject(), oge, ekip, formlar: sv.formlar, surec: sv.surec, adaylar, kisiAd, ustAd: await ustAdHaritasi(op, kisiAd), kisiTel, cerideMap, cerideOzel, yerelDeger,
       CERIDE: O.CERIDE, ROLLER: O.ROLLER, DURUMLAR: O.DURUMLAR, SONUCLAR: O.SONUCLAR, katalog: F.LISTE, duzenle: Y.yeter(req.duzey, 'duzenle'), logoVar,
     });
   } catch (e) { req.flash('hata', e.message); res.redirect('/operations'); }
@@ -168,10 +168,29 @@ async function aramaYeni(op) {
   return Ekip.aramaSirala(uyeler.filter(u => u.personel && u.personel.aktif !== false)).filter(u => !var_.has(String(u.personel._id)));
 }
 
+/** Arama listesini grup ve ağırlığa göre (başlatan, grup liderleri, grup üyeleri) yeniden dizer; her satıra arayanı (ust) yazar */
+async function cagriAgaci(op) {
+  const kisiler = await Personel.find({ _id: { $in: op.cagri.map(c => c.personel) } }).select('ad soyad').lean();
+  const ad = new Map(kisiler.map(k => [String(k._id), `${k.ad} ${k.soyad}`.trim()]));
+  const dizi = Ekip.aramaAgacKur(op.cagri.map(c => ({ id: String(c._id), ad: ad.get(String(c.personel)) || '', grup: c.grup, sira: c.sira, baslatan: !!c.baslatan })));
+  return { dizi, ad };
+}
+/** satır id → arayanın adı */
+async function ustAdHaritasi(op, kisiAd) {
+  const { dizi } = await cagriAgaci(op);
+  const h = new Map(op.cagri.map(c => [String(c._id), c]));
+  return new Map(dizi.filter(x => x.ust).map(x => [x.id, kisiAd.get(String(h.get(x.ust).personel)) || '']));
+}
+async function cagriSirala(op) {
+  const { dizi } = await cagriAgaci(op);
+  const h = new Map(op.cagri.map(c => [String(c._id), c]));
+  op.cagri = dizi.map(x => h.get(x.id));
+}
+
 router.post('/:id/cagri/yukle', opGerek('duzenle'), async (req, res) => {
   try {
     const yeni = await aramaYeni(req.op);
-    yeni.forEach(u => req.op.cagri.push({ personel: u.personel._id, grup: u.aramaGrup || '', baslatan: !!u.aramaBaslatan, arayan: u._arayan ? u._arayan.personel._id : null }));
+    yeni.forEach(u => req.op.cagri.push({ personel: u.personel._id, grup: u.aramaGrup || '', baslatan: !!u.aramaBaslatan, sira: u.aramaSira == null ? null : u.aramaSira }));
     await req.op.save();
     req.flash('basari', res.locals.t.op_call_loaded(yeni.length)); git(res, req.op._id, req.body.donus === 'katilim' ? 'katilim' : 'cagri');
   } catch (e) { req.flash('hata', e.message); git(res, req.op._id, 'cagri'); }
@@ -196,9 +215,11 @@ router.post('/:id/cagri/kaydet', opGerek('duzenle'), async (req, res) => {
         c.not = tr(b[`not_${id}`]).trim().slice(0, 200);
         if (`donus_${id}` in b) c.donus = tarihGir(b[`donus_${id}`]);
         c.grup = tr(b[`grup_${id}`]).trim().slice(0, 40);
-        c.arayan = req.op.cagri.some(x => String(x.personel) === String(b[`arayan_${id}`]) && String(x._id) !== id) ? b[`arayan_${id}`] : null;
+        c.sira = b[`sira_${id}`] === '' || b[`sira_${id}`] == null ? null : Math.max(0, Math.min(9999, parseInt(b[`sira_${id}`], 10) || 0));
+        c.baslatan = String(b.baslatan) === id;
       } else c.geldiZamani = tarihGir(b[`gel_${id}`]);
     }
+    if (alan === 'cagri') await cagriSirala(req.op);
     await req.op.save();
     req.flash('basari', res.locals.t.op_call_saved); git(res, req.op._id, alan);
   } catch (e) { req.flash('hata', e.message); git(res, req.op._id, alan); }
@@ -213,9 +234,10 @@ router.post('/:id/cagri/:rid/remove', opGerek('duzenle'), async (req, res) => {
 router.get('/:id/cagri/pdf', opGerek('oku'), async (req, res) => {
   const t = res.locals.t;
   try {
-    const kisiler = await Personel.find({ _id: { $in: req.op.cagri.flatMap(c => [c.personel, c.arayan].filter(Boolean)) } }).select('ad soyad telefon').lean();
+    const kisiler = await Personel.find({ _id: { $in: req.op.cagri.flatMap(c => [c.personel]) } }).select('ad soyad telefon').lean();
     const m = new Map(kisiler.map(k => [String(k._id), k]));
-    const satirlar = req.op.cagri.map(c => { const k = m.get(String(c.personel)) || {}; return { ad: `${k.ad || ''} ${k.soyad || ''}`.trim(), telefon: k.telefon || '', aramaZamani: c.aramaZamani, sonuc: c.sonuc, grup: c.grup || '', arayan: c.baslatan ? '' : (c.arayan ? (m.get(String(c.arayan)) ? `${m.get(String(c.arayan)).ad} ${m.get(String(c.arayan)).soyad}` : '') : ''), baslatan: !!c.baslatan, not: c.not, geldiZamani: c.geldiZamani }; })
+    const ustH0 = new Map((await cagriAgaci(req.op)).dizi.map(x => [x.id, x.ust]));
+    const satirlar = req.op.cagri.map(c => { const k = m.get(String(c.personel)) || {}; return { ad: `${k.ad || ''} ${k.soyad || ''}`.trim(), telefon: k.telefon || '', aramaZamani: c.aramaZamani, sonuc: c.sonuc, grup: c.grup || '', arayan: (() => { const u = ustH0.get(String(c._id)); const uc = u && req.op.cagri.id(u); const uk = uc && m.get(String(uc.personel)); return uk ? `${uk.ad} ${uk.soyad}` : ''; })(), baslatan: !!c.baslatan, not: c.not, geldiZamani: c.geldiZamani }; })
     ;
     const logo = req.query.logo !== '0' ? await birimLogosu(req.op.ekip) : null;
     const bos = req.query.bos === '1', ekipAdi = req.op.ekipAdi || '', antet = await antetVer(req.op);
@@ -223,7 +245,8 @@ router.get('/:id/cagri/pdf', opGerek('oku'), async (req, res) => {
     if (!katilim && req.query.duz !== 'tablo') {
       const bos0 = req.query.bos === '1';
       const kimlik = new Map(req.op.cagri.map(c => [String(c.personel), String(c._id)]));
-      const dugumler = req.op.cagri.map(c => { const k = m.get(String(c.personel)) || {}; return { id: String(c._id), ust: c.arayan ? (kimlik.get(String(c.arayan)) || '') : '', ad: `${k.ad || ''} ${k.soyad || ''}`.trim(), grup: c.grup || '', baslatan: !!c.baslatan, sonuc: c.sonuc, not: c.not, donus: c.donus }; });
+      const { dizi } = await cagriAgaci(req.op); const ustH = new Map(dizi.map(x => [x.id, x.ust]));
+      const dugumler = dizi.map(x => req.op.cagri.id(x.id)).map(c => { const k = m.get(String(c.personel)) || {}; return { id: String(c._id), ust: ustH.get(String(c._id)) || '', ad: `${k.ad || ''} ${k.soyad || ''}`.trim(), grup: c.grup || '', baslatan: !!c.baslatan, sonuc: c.sonuc, not: c.not, donus: c.donus }; });
       const buf0 = await Liste.aramaAgaci({ t, ekipAdi: req.op.ekipAdi || '', opAd: req.op.ad, dugumler, ilk: req.op.aramaIlk, son: req.op.aramaSon, bos: bos0, logo, antet: await antetVer(req.op) });
       res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="arama-agaci.pdf"', 'Cache-Control': 'no-store' });
       return res.send(buf0);

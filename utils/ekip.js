@@ -173,29 +173,39 @@ async function ozetler(orgIdleri, uyariGun, bugun = new Date()) {
 }
 
 /** Ekip arama listesi sırası: sıra numarası verilenler önce (küçükten büyüğe), sonra ada göre. Üyelik kayıtları personel populate edilmiş gelir. */
-function aramaSirala(uyeler) {
-  const ad = u => `${u.personel.ad} ${u.personel.soyad}`;
-  const kars = (a, b) => (!a.aramaGrup - !b.aramaGrup) || (a.aramaGrup || '').localeCompare(b.aramaGrup || '', 'tr') || ((a.aramaSira == null ? 9999 : a.aramaSira) - (b.aramaSira == null ? 9999 : b.aramaSira)) || ad(a).localeCompare(ad(b), 'tr');
-  const idler = new Set(uyeler.map(u => String(u._id)));
-  const cocuk = new Map();
-  const baslatan = uyeler.find(u => u.aramaBaslatan);
-  for (const u of uyeler) {
-    let ust = u.aramaUst && idler.has(String(u.aramaUst)) ? String(u.aramaUst) : '';
-    if (!ust && baslatan && String(baslatan._id) !== String(u._id)) ust = String(baslatan._id);
-    if (String(u._id) === ust) ust = '';
-    if (!cocuk.has(ust)) cocuk.set(ust, []);
-    cocuk.get(ust).push(u);
+/**
+ * Arama ağacı kuralı (elle "kim kimi arar" seçimi yok):
+ *  - Aramayı başlatan kökte; gruba girmeyen herkesi ve her grubun lideri (en düşük ağırlık, genelde 0) onu arar... yani onun tarafından aranır.
+ *  - Grup lideri kendi grubundakileri ağırlık sırasıyla arar; aynı ağırlıkta olanlar ad sırasıyla gelir.
+ * items: [{id, ad, grup, sira, baslatan}] → arama sırasına dizilmiş [{...item, ust (id|''), derinlik}]
+ */
+function aramaAgacKur(items) {
+  const trk = (a, b) => (a || '').localeCompare(b || '', 'tr');
+  const w = x => (x.sira == null || x.sira === '' || isNaN(x.sira) ? 9999 : Number(x.sira));
+  const kars = (a, b) => (w(a) - w(b)) || trk(a.ad, b.ad);
+  const baslatan = items.find(x => x.baslatan) || null;
+  const out = [];
+  const koy = (x, ust, derinlik) => { out.push({ ...x, ust: ust ? ust.id : '', derinlik }); return x; };
+  const gruplar = new Map(), gruptasiz = [];
+  for (const x of items) {
+    if (baslatan && x.id === baslatan.id) continue;
+    if (x.grup) { if (!gruplar.has(x.grup)) gruplar.set(x.grup, []); gruplar.get(x.grup).push(x); } else gruptasiz.push(x);
   }
-  const gorulen = new Set(), out = [];
-  const gez = (u, derinlik, arayan) => {
-    if (gorulen.has(String(u._id))) return; gorulen.add(String(u._id));
-    out.push(Object.assign({}, u, { _derinlik: derinlik, _arayan: arayan }));
-    (cocuk.get(String(u._id)) || []).sort(kars).forEach(c => gez(c, derinlik + 1, u));
-  };
-  if (baslatan) gez(baslatan, 0, null);
-  (cocuk.get('') || []).sort(kars).forEach(u => gez(u, 0, null));
-  uyeler.filter(u => !gorulen.has(String(u._id))).sort(kars).forEach(u => gez(u, 0, null)); // döngüde kalanlar
+  if (baslatan) koy(baslatan, null, 0);
+  const d1 = baslatan ? 1 : 0;
+  // başlatanın doğrudan aradıkları: grup liderleri (grup adı sırasıyla) ve grupsuzlar
+  const ilkler = [];
+  for (const g of [...gruplar.keys()].sort(trk)) { const u = gruplar.get(g).sort(kars); ilkler.push({ lider: u[0], uyeler: u.slice(1) }); }
+  for (const x of gruptasiz.sort(kars)) ilkler.push({ lider: x, uyeler: [] });
+  for (const k of ilkler) { koy(k.lider, baslatan, d1); k.uyeler.forEach(u => koy(u, k.lider, d1 + 1)); }
   return out;
 }
 
-module.exports = { aramaSirala, akeBul, akeBirimleri, ekipAkr, kisiAkrler, uyeKontrol, ayniAlanKontrol, gorevKontrol, mentorKontrol, ekipAkrUyeKontrol, akrAlanKontrol, akrKaydet, uyeDurumu, ozetler, adSoyad };
+function aramaSirala(uyeler) {
+  const ad = u => `${u.personel.ad} ${u.personel.soyad}`;
+  const dizi = aramaAgacKur(uyeler.map(u => ({ id: String(u._id), ad: ad(u), grup: u.aramaGrup || '', sira: u.aramaSira, baslatan: !!u.aramaBaslatan })));
+  const harita = new Map(uyeler.map(u => [String(u._id), u]));
+  return dizi.map(x => Object.assign({}, harita.get(x.id), { _derinlik: x.derinlik, _arayan: x.ust ? harita.get(x.ust) : null }));
+}
+
+module.exports = { aramaAgacKur, aramaSirala, akeBul, akeBirimleri, ekipAkr, kisiAkrler, uyeKontrol, ayniAlanKontrol, gorevKontrol, mentorKontrol, ekipAkrUyeKontrol, akrAlanKontrol, akrKaydet, uyeDurumu, ozetler, adSoyad };

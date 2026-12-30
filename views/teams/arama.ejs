@@ -8,7 +8,7 @@
 <datalist id="gruplar"><% [...new Set(liste.map(u => u.aramaGrup).filter(Boolean))].forEach(g => { %><option value="<%= g %>"><% }) %></datalist>
 <form action="/teams/<%= org._id %>/arama" method="POST">
   <div class="card p-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
-    <thead class="table-light"><tr><th style="width:60px"><%= t.arama_col_start %></th><th style="width:160px"><%= t.arama_col_group %></th><th style="width:80px"><%= t.arama_col_order %></th><th><%= t.arama_col_name %></th><th style="width:220px"><%= t.arama_col_caller %></th><th><%= t.arama_col_phone %></th><th style="width:70px"><%= t.arama_col_in %></th></tr></thead>
+    <thead class="table-light"><tr><th style="width:60px"><%= t.arama_col_start %></th><th style="width:160px"><%= t.arama_col_group %></th><th style="width:80px"><%= t.arama_col_order %></th><th><%= t.arama_col_name %></th><th style="width:200px"><%= t.arama_col_caller %></th><th><%= t.arama_col_phone %></th><th style="width:70px"><%= t.arama_col_in %></th></tr></thead>
     <tbody>
     <% const ad = u => u.personel.ad + ' ' + u.personel.soyad; %>
     <% liste.forEach((u, i) => { const id = String(u._id); %>
@@ -16,8 +16,7 @@
         <td><input type="text" list="gruplar" maxlength="40" name="grup_<%= id %>" class="form-control form-control-sm" value="<%= u.aramaGrup || '' %>" <%= duzenle ? '' : 'disabled' %>></td>
         <td><input type="number" min="0" max="9999" name="sira_<%= id %>" class="form-control form-control-sm" value="<%= u.aramaSira != null ? u.aramaSira : i %>" <%= duzenle ? '' : 'disabled' %>></td>
         <td><span style="padding-left:<%= u._derinlik * 18 %>px"><%= u._derinlik ? '↳ ' : '' %><%= ad(u) %></span></td>
-        <td><select name="ust_<%= id %>" class="form-select form-select-sm" <%= duzenle ? '' : 'disabled' %>><option value=""><%= t.arama_caller_starter %></option>
-          <% liste.forEach(x => { if (String(x._id) !== id) { %><option value="<%= x._id %>" <%= String(u.aramaUst || '') === String(x._id) ? 'selected' : '' %>><%= ad(x) %></option><% } }) %></select></td>
+        <td class="small text-muted"><%= u._arayan ? ad(u._arayan) : (u.aramaBaslatan ? t.arama_starter_pdf : '—') %></td>
         <td><%= u.personel.telefon || '—' %></td>
         <td><input type="checkbox" class="form-check-input" name="dahil_<%= id %>" value="1" <%= u.aramaDahil !== false ? 'checked' : '' %> <%= duzenle ? '' : 'disabled' %>></td></tr>
     <% }) %>

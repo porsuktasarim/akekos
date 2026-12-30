@@ -252,8 +252,7 @@ router.post('/:id/arama', Y.ekipGerek('duzenle'), async (req, res) => {
     const bas = idler.has(String(req.body.baslatan)) ? String(req.body.baslatan) : '';
     for (const u of uyeler) {
       const id = String(u._id);
-      const ust = idler.has(String(req.body[`ust_${id}`])) && String(req.body[`ust_${id}`]) !== id ? req.body[`ust_${id}`] : null;
-      await EkipUyelik.updateOne({ _id: u._id }, { $set: { aramaUst: ust, aramaBaslatan: bas === id, aramaDahil: req.body[`dahil_${id}`] === '1', aramaGrup: String(req.body[`grup_${id}`] || '').trim().slice(0, 40), aramaSira: Math.max(0, Math.min(9999, parseInt(req.body[`sira_${id}`], 10) || 0)) } });
+      await EkipUyelik.updateOne({ _id: u._id }, { $set: { aramaBaslatan: bas === id, aramaDahil: req.body[`dahil_${id}`] === '1', aramaGrup: String(req.body[`grup_${id}`] || '').trim().slice(0, 40), aramaSira: Math.max(0, Math.min(9999, parseInt(req.body[`sira_${id}`], 10) || 0)) } });
     }
     req.flash('basari', res.locals.t.arama_saved); res.redirect(`/teams/${org._id}/arama`);
   } catch (e) { req.flash('hata', e.message); res.redirect(`/teams/${req.params.id}/arama`); }
