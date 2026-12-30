@@ -159,7 +159,7 @@ router.get('/:id/b/:kod', opGerek('oku'), async (req, res) => {
     const sv = await surecVer(op);
     const logoVar = !!(await birimLogosu(op.ekip));
     res.render('operations/show', {
-      baslik: op.ad, op: op.toObject(), oge: 'b:' + tanim.kod, tanim, ekip: null, formlar: sv.formlar, surec: sv.surec, adaylar: [], yetkMap: new Map(), kisiAd: new Map(), ustAd: new Map(), kisiTel: new Map(), cerideMap: new Map(), cerideOzel: [], yerelDeger,
+      baslik: op.ad, op: op.toObject(), oge: 'b:' + tanim.kod, tanim, ekip: null, formlar: sv.formlar, surec: sv.surec, adaylar: [], yetkMap: new Map(), kisiAd: new Map(), ustAd: new Map(), donusAktif: new Set(), kisiTel: new Map(), cerideMap: new Map(), cerideOzel: [], yerelDeger,
       CERIDE: O.CERIDE, ROLLER: O.ROLLER, DURUMLAR: O.DURUMLAR, SONUCLAR: O.SONUCLAR, katalog: F.LISTE, duzenle: Y.yeter(req.duzey, 'duzenle'), logoVar,
     });
   } catch (e) { req.flash('hata', e.message); res.redirect('/operations'); }
@@ -182,7 +182,7 @@ router.get('/:id/s/:oge', opGerek('oku'), async (req, res) => {
     const cerideMap = new Map(op.ceride.filter(c => c.kod).map(c => [c.kod, c])); const cerideOzel = op.ceride.filter(c => !c.kod);
     const logoVar = !!(await birimLogosu(op.ekip));
     res.render('operations/show', {
-      baslik: op.ad, op: op.toObject(), oge, ekip, formlar: sv.formlar, surec: sv.surec, O, adaylar, yetkMap, kisiAd, ustAd: await ustAdHaritasi(op, kisiAd), kisiTel, cerideMap, cerideOzel, yerelDeger,
+      baslik: op.ad, op: op.toObject(), oge, ekip, formlar: sv.formlar, surec: sv.surec, O, adaylar, yetkMap, kisiAd, ustAd: await ustAdHaritasi(op, kisiAd), donusAktif: await donusAktifler(op), kisiTel, cerideMap, cerideOzel, yerelDeger,
       CERIDE: O.CERIDE, ROLLER: O.ROLLER, DURUMLAR: O.DURUMLAR, SONUCLAR: O.SONUCLAR, katalog: F.LISTE, duzenle: Y.yeter(req.duzey, 'duzenle'), logoVar,
     });
   } catch (e) { req.flash('hata', e.message); res.redirect('/operations'); }
@@ -208,6 +208,23 @@ async function ustAdHaritasi(op, kisiAd) {
   const { dizi } = await cagriAgaci(op);
   const h = new Map(op.cagri.map(c => [String(c._id), c]));
   return new Map(dizi.filter(x => x.ust).map(x => [x.id, kisiAd.get(String(h.get(x.ust).personel)) || '']));
+}
+/** Lidere dönüş saati yalnız her grubun arama sırasına göre SON ulaşılanında (geliyor / gelemeyecek) etkindir; liderin altında üye yoksa lider, grubu olmayanlarda kişinin kendisi sayılır. Dönen: etkin satır id kümesi */
+async function donusAktifler(op) {
+  const { dizi } = await cagriAgaci(op);
+  const cocuk = new Map(); dizi.forEach(x => { const k = x.ust || ''; if (!cocuk.has(k)) cocuk.set(k, []); cocuk.get(k).push(x); });
+  const baslatan = dizi.find(x => x.baslatan);
+  const kokId = baslatan ? baslatan.id : '';
+  const sonuc = id => { const c = op.cagri.id(id); return c && ['geliyor', 'gelemez'].includes(c.sonuc); };
+  const aktif = new Set();
+  for (const c of cocuk.get(kokId) || []) {
+    if (!baslatan && c.ust) continue;
+    const uyeler = cocuk.get(c.id) || [];
+    const grup = uyeler.length ? uyeler : [c];
+    const son = [...grup].reverse().find(x => sonuc(x.id));
+    if (son) aktif.add(son.id);
+  }
+  return aktif;
 }
 async function cagriSirala(op) {
   const { dizi } = await cagriAgaci(op);
@@ -302,8 +319,8 @@ router.get('/:id/cagri/pdf', opGerek('oku'), async (req, res) => {
     if (!katilim && req.query.duz !== 'tablo') {
       const bos0 = req.query.bos === '1';
       const kimlik = new Map(req.op.cagri.map(c => [String(c.personel), String(c._id)]));
-      const { dizi } = await cagriAgaci(req.op); const ustH = new Map(dizi.map(x => [x.id, x.ust]));
-      const dugumler = dizi.map(x => req.op.cagri.id(x.id)).map(c => { const k = m.get(String(c.personel)) || {}; return { id: String(c._id), ust: ustH.get(String(c._id)) || '', ad: `${k.ad || ''} ${k.soyad || ''}`.trim(), grup: c.grup || '', gorev: c.gorev || '', baslatan: !!c.baslatan, sonuc: c.sonuc, not: c.not, donus: c.donus }; });
+      const { dizi } = await cagriAgaci(req.op); const aktifler = await donusAktifler(req.op); const ustH = new Map(dizi.map(x => [x.id, x.ust]));
+      const dugumler = dizi.map(x => req.op.cagri.id(x.id)).map(c => { const k = m.get(String(c.personel)) || {}; return { id: String(c._id), ust: ustH.get(String(c._id)) || '', ad: `${k.ad || ''} ${k.soyad || ''}`.trim(), grup: c.grup || '', gorev: c.gorev || '', baslatan: !!c.baslatan, sonuc: c.sonuc, not: c.not, donus: aktifler.has(String(c._id)) ? c.donus : null }; });
       const buf0 = await Liste.aramaAgaci({ t, ekipAdi: req.op.ekipAdi || '', opAd: req.op.ad, dugumler, ilk: req.op.aramaIlk, son: req.op.aramaSon, bos: bos0, logo, antet: await antetVer(req.op) });
       res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="arama-agaci.pdf"', 'Cache-Control': 'no-store' });
       return res.send(buf0);

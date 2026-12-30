@@ -117,7 +117,7 @@ function aramaAgaci({ t, ekipAdi, opAd, dugumler, ilk, son, bos, logo, antet }) 
       for (const c of sutunlar) { if (c.lider) no.set(String(c.lider.id), t0); c.uyeler.forEach((m, k) => no.set(String(m.id), c.lider ? t0 + 1 + k : t0)); } }
 
     const filigran = () => { if (!logo) return; doc.save(); doc.opacity(0.07); try { doc.image(logo, (PW - 330) / 2, (PH - 330) / 2, { fit: [330, 330] }); } catch (e) { /* bozuk görsel */ } doc.restore(); };
-    const stil = n => (bos ? ['#ffffff', '#555'] : n.sonuc === 'geliyor' ? ['#c8e6c9', '#2e7d32'] : n.sonuc === 'ulasilamadi' ? ['#ffcdd2', '#c62828'] : n.sonuc === 'gelemez' ? ['#ffe9b3', '#b26a00'] : ['#ffffff', '#555']);
+    const stil = n => (bos ? ['#ffffff', '#555'] : (n.sonuc === 'geliyor' || n.sonuc === 'gelemez') ? ['#c8e6c9', '#2e7d32'] : n.sonuc === 'ulasilamadi' ? ['#ffcdd2', '#c62828'] : ['#ffffff', '#555']);
     const kutu = (n, x, y, w, h) => {
       const [f, s] = stil(n);
       doc.roundedRect(x, y, w, h, 4).lineWidth(1).fillAndStroke(f, s);
@@ -127,7 +127,10 @@ function aramaAgaci({ t, ekipAdi, opAd, dugumler, ilk, son, bos, logo, antet }) 
       if (n.gorev && adG < w - 40) doc.font('r').fontSize(7).fillColor('#555').text(`(${n.gorev})`, x + 19 + adG + 3, y + 5.5, { width: w - 22 - adG - 3, lineBreak: false, ellipsis: true });
       let ty = y + 15; const alt = n.grup || '';
       if (alt) { doc.font('r').fontSize(7).fillColor('#444').text(alt, x + 19, ty, { width: w - 22, lineBreak: false, ellipsis: true }); ty += 8.5; }
-      if (!bos && n.not) doc.font('r').fontSize(7.5).fillColor(n.sonuc === 'ulasilamadi' ? '#b71c1c' : '#222').text(n.not, x + 4, ty, { width: w - 8, height: Math.max(8, y + h - ty - 1), ellipsis: true });
+      if (!bos && n.sonuc === 'gelemez') { doc.font('b').fontSize(6.5).fillColor('#2e7d32').text(t.arama_not_coming, x + 19, y + 4 + 9, { width: w - 22, align: 'right', lineBreak: false }); }
+      if (!bos && n.not) doc.font('r').fontSize(7.5).fillColor(n.sonuc === 'ulasilamadi' ? '#b71c1c' : '#222').text(n.not, x + 4, ty, { width: w - 8, height: Math.max(8, y + h - 11 - ty), ellipsis: true });
+      // lidere dönüş saati: herkeste görünür, boş bırakılır; yalnız grubun son ulaşılanında dolu gelir
+      if (!n.sanal && !n.baslatan) doc.font('r').fontSize(6.8).fillColor('#1a4d8f').text(`${t.arama_return_time}: ${sdk(n.donus)}`, x + 4, y + h - 10, { width: w - 8, lineBreak: false });
     };
     const baslikCiz = () => {
       filigran();
@@ -136,13 +139,13 @@ function aramaAgaci({ t, ekipAdi, opAd, dugumler, ilk, son, bos, logo, antet }) 
       doc.font('b').fontSize(14).fillColor('#000').text(t.op_pdf_call_title, MG + 46, MG + 12, { width: PW - 2 * MG - 92, align: 'center', lineBreak: false });
       doc.font('r').fontSize(8.5).fillColor('#333').text(`${ekipAdi} — ${opAd}`, MG + 46, MG + 30, { width: PW - 2 * MG - 92, align: 'center', lineBreak: false });
       let x = MG; const y = MG + 46;
-      [['#c8e6c9', '#2e7d32', t.arama_legend_ok], ['#ffcdd2', '#c62828', t.arama_legend_no], ['#ffe9b3', '#b26a00', t.arama_legend_cant]].forEach(([f, s, e]) => { doc.rect(x, y, 9, 9).fillAndStroke(f, s); doc.font('r').fontSize(7.5).fillColor('#000').text(e, x + 12, y + 1, { lineBreak: false }); x += 84; });
+      [['#c8e6c9', '#2e7d32', t.arama_legend_ok], ['#ffcdd2', '#c62828', t.arama_legend_no]].forEach(([f, s, e]) => { doc.rect(x, y, 9, 9).fillAndStroke(f, s); doc.font('r').fontSize(7.5).fillColor('#000').text(e, x + 12, y + 1, { lineBreak: false }); x += 84; });
     };
 
     const KOK_Y = MG + 66, KOK_W = 210, KOK_H = 40, BUS = 30;
     const BASLIK_Y = KOK_Y + KOK_H + 24 + BUS;           // sütun başlarının y'si
     const ALT = PH - MG - 22;
-    const boxH = 38, adim = boxH + 7;
+    const boxH = 46, adim = boxH + 7;
     const sayfaSutun = 3;
     let ofsetler = sutunlar.map(() => 0);   // her sütunda şimdiye dek çizilen üye sayısı
     let ilkSayfa = true;
@@ -183,7 +186,6 @@ function aramaAgaci({ t, ekipAdi, opAd, dugumler, ilk, son, bos, logo, antet }) 
           }
           ofsetler[si] += n;
           if (ofsetler[si] < s.uyeler.length) tasan = true;
-          else if (s.lider && s.uyeler.length) { doc.font('b').fontSize(7.5).fillColor('#1a4d8f').text(`${t.arama_return_time}: ${sdk(s.lider.donus)}`, x, y + 4, { width: bw, align: 'center', lineBreak: false }); }
         });
         devam = tasan; parca++;
       }
