@@ -102,7 +102,7 @@ function aramaAgaci({ t, ekipAdi, opAd, dugumler, ilk, son, bos, logo, antet }) 
     const zaman = d => (!bos && d ? `${Y.gunAyYilMetin(d)} ${saat(d)}` : '……:……');
     const sdk = d => (!bos && d ? saat(d) : '……:……');
 
-    const no = new Map(dugumler.map((d, i) => [String(d.id), i + 1]));
+    const no = new Map();
     const cocuk = new Map(); dugumler.forEach(d => { const u = String(d.ust || ''); if (!cocuk.has(u)) cocuk.set(u, []); cocuk.get(u).push(d); });
     const kok = dugumler.find(d => d.baslatan) || { id: '', ad: t.arama_starter_pdf, sanal: true };
     const kokCocuk = cocuk.get(String(kok.sanal ? '' : kok.id)) || [];
@@ -111,6 +111,10 @@ function aramaAgaci({ t, ekipAdi, opAd, dugumler, ilk, son, bos, logo, antet }) 
     for (const c of kokCocuk) { const uy = cocuk.get(String(c.id)) || []; if (uy.length || c.grup) sutunlar.push({ lider: c, uyeler: uy }); else grupsuz.push(c); }
     if (grupsuz.length) sutunlar.push({ lider: null, uyeler: grupsuz });
     if (!sutunlar.length) sutunlar.push({ lider: null, uyeler: [] });
+    // numara = arama sırası. Başlatan 1; grup liderleri ve grupsuzlar başlatandan paralel aranır (hepsi 2);
+    // her grupta lider 2, üyeler 3, 4, 5… (gruplar birbirini beklemez, bu yüzden numaralar grup içinde sayılır)
+    { const t0 = kok.sanal ? 1 : 2; if (!kok.sanal) no.set(String(kok.id), 1);
+      for (const c of sutunlar) { if (c.lider) no.set(String(c.lider.id), t0); c.uyeler.forEach((m, k) => no.set(String(m.id), c.lider ? t0 + 1 + k : t0)); } }
 
     const filigran = () => { if (!logo) return; doc.save(); doc.opacity(0.07); try { doc.image(logo, (PW - 330) / 2, (PH - 330) / 2, { fit: [330, 330] }); } catch (e) { /* bozuk görsel */ } doc.restore(); };
     const stil = n => (bos ? ['#ffffff', '#555'] : n.sonuc === 'geliyor' ? ['#c8e6c9', '#2e7d32'] : n.sonuc === 'ulasilamadi' ? ['#ffcdd2', '#c62828'] : n.sonuc === 'gelemez' ? ['#ffe9b3', '#b26a00'] : ['#ffffff', '#555']);
