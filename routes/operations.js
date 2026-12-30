@@ -194,6 +194,7 @@ router.post('/:id/cagri/kaydet', opGerek('duzenle'), async (req, res) => {
         if (`ara_${id}` in b) c.aramaZamani = tarihGir(b[`ara_${id}`]);
         c.sonuc = O.SONUCLAR.includes(b[`sonuc_${id}`]) ? b[`sonuc_${id}`] : '';
         c.not = tr(b[`not_${id}`]).trim().slice(0, 200);
+        if (`donus_${id}` in b) c.donus = tarihGir(b[`donus_${id}`]);
         c.grup = tr(b[`grup_${id}`]).trim().slice(0, 40);
         c.arayan = req.op.cagri.some(x => String(x.personel) === String(b[`arayan_${id}`]) && String(x._id) !== id) ? b[`arayan_${id}`] : null;
       } else c.geldiZamani = tarihGir(b[`gel_${id}`]);
@@ -219,6 +220,14 @@ router.get('/:id/cagri/pdf', opGerek('oku'), async (req, res) => {
     const logo = req.query.logo !== '0' ? await birimLogosu(req.op.ekip) : null;
     const bos = req.query.bos === '1', ekipAdi = req.op.ekipAdi || '', antet = await antetVer(req.op);
     const katilim = req.query.tur === 'katilim';
+    if (!katilim && req.query.duz !== 'tablo') {
+      const bos0 = req.query.bos === '1';
+      const kimlik = new Map(req.op.cagri.map(c => [String(c.personel), String(c._id)]));
+      const dugumler = req.op.cagri.map(c => { const k = m.get(String(c.personel)) || {}; return { id: String(c._id), ust: c.arayan ? (kimlik.get(String(c.arayan)) || '') : '', ad: `${k.ad || ''} ${k.soyad || ''}`.trim(), grup: c.grup || '', baslatan: !!c.baslatan, sonuc: c.sonuc, not: c.not, donus: c.donus }; });
+      const buf0 = await Liste.aramaAgaci({ t, ekipAdi: req.op.ekipAdi || '', opAd: req.op.ad, dugumler, ilk: req.op.aramaIlk, son: req.op.aramaSon, bos: bos0, logo, antet: await antetVer(req.op) });
+      res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="arama-agaci.pdf"', 'Cache-Control': 'no-store' });
+      return res.send(buf0);
+    }
     const ilkGelis = req.op.cagri.map(c => c.geldiZamani).filter(Boolean).sort((a, b) => a - b)[0];
     const buf = katilim
       ? await Liste.katilimListesi({ t, ekipAdi, tarih: req.op.baslamaZamani || req.op.createdAt || ilkGelis, satirlar, bos, logo, antet })
