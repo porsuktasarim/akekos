@@ -22,6 +22,8 @@ const KonumSchema = new mongoose.Schema({
   depo:  { type: mongoose.Schema.Types.ObjectId, ref: 'Konum', default: null },          // kök depo
   tasinabilir: { type: Boolean, default: false },
   adres:    { type: String, default: '', trim: true },       // yalnız depoda
+  enlem:    { type: String, default: '', trim: true },       // yalnız depoda; GPS (WGS84, ondalık) — Ek-3 harekât üssü bilgisi buradan gelir
+  boylam:   { type: String, default: '', trim: true },
   sorumlu:  { type: String, default: '', trim: true },       // Personel modülü gelene kadar serbest metin
   aciklama: { type: String, default: '', trim: true },
   plaka:    { type: String, default: '', trim: true },       // yalnız araçta

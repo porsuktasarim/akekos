@@ -59,7 +59,7 @@ router.post('/', async (req, res) => {
     const org = req.body.orgId ? await Organization.findById(req.body.orgId).select('slug kademe').lean() : null;
     if (!org || !['ake', 'alt_birim'].includes(org.kademe)) { req.flash('hata', t.depot_flash_org_required); return res.redirect('/depot/new'); }
     const k = new Konum({
-      ad, tip: 'depo', orgId: org._id, adres: metin(req.body.adres), sorumlu: metin(req.body.sorumlu, 150), aciklama: metin(req.body.aciklama, 1000),
+      ad, tip: 'depo', orgId: org._id, adres: metin(req.body.adres), enlem: metin(req.body.enlem, 30), boylam: metin(req.body.boylam, 30), sorumlu: metin(req.body.sorumlu, 150), aciklama: metin(req.body.aciklama, 1000),
       nfcId: metin(req.body.nfcId, 100), rfidEpc: metin(req.body.rfidEpc, 100),
       barkod: await K.benzersizBarkod(org.slug),
     });
@@ -181,7 +181,7 @@ router.put('/:id', async (req, res) => {
     k.ad = ad; k.aciklama = metin(req.body.aciklama, 1000);
     k.nfcId = metin(req.body.nfcId, 100); k.rfidEpc = metin(req.body.rfidEpc, 100);
     if (k.tip === 'depo') {
-      k.adres = metin(req.body.adres); k.sorumlu = metin(req.body.sorumlu, 150);
+      k.adres = metin(req.body.adres); k.enlem = metin(req.body.enlem, 30); k.boylam = metin(req.body.boylam, 30); k.sorumlu = metin(req.body.sorumlu, 150);
       if (req.body.orgId && String(req.body.orgId) !== String(k.orgId)) {
         const org = await Organization.findById(req.body.orgId).select('kademe').lean();
         if (org && ['ake', 'alt_birim'].includes(org.kademe)) k.orgId = org._id;   // barkod değişmez

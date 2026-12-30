@@ -35,8 +35,35 @@ const Ekip = require('../utils/ekip');
 const antetVer = async op => ({ logo: await birimLogosu(op.ekip), ad: op.ekipAdi || '' });
 const Liste = require('../utils/formlar/liste');
 const Personel = require('../models/Personel');
+const Konum = require('../models/Konum');
+const Akreditasyon = require('../models/Akreditasyon');
+const HizmetAlani = require('../models/HizmetAlani');
 
 const router = express.Router();
+
+/** Form önceden doldurma kaynağı: operasyon bilgisi + kadro sayısı, ekibin deposu (adres/GPS), akreditasyon düzeyine göre ekip türü, irtibat kişileri (kadrodaki lider / yardımcısı) */
+async function ekKaynak(op) {
+  const k = O.formKaynagi(op);
+  try {
+    k.kisiSayisi = (op.kadro || []).length;
+    const ekip = await Organization.findById(op.ekip).select('ust').lean();
+    const orglar = [op.ekip, ekip && ekip.ust].filter(Boolean);
+    const depolar = await Konum.find({ tip: 'depo', aktif: true, orgId: { $in: orglar } }).sort({ createdAt: 1 }).lean();
+    // önce ekibin kendi deposu, yoksa bağlı AKE'nin deposu; GPS'i olan tercih edilir
+    const sirali = depolar.sort((a, b) => (String(a.orgId) === String(op.ekip) ? 0 : 1) - (String(b.orgId) === String(op.ekip) ? 0 : 1) || (!!b.enlem - !!a.enlem));
+    if (sirali[0]) k.depo = { adres: sirali[0].adres || '', enlem: sirali[0].enlem || '', boylam: sirali[0].boylam || '' };
+    // ekip türü: ekibin yürürlükteki akreditasyon düzeyi hafif/orta/ağır ise o; yoksa temel
+    const akr = await Akreditasyon.findOne({ hedef: 'ekip', org: op.ekip, aktif: { $ne: false }, durum: 'aktif' }).sort({ bitis: -1 }).lean();
+    const d = ((akr && akr.duzey) || '').toLocaleLowerCase('tr-TR');
+    k.ekipTuru = d.startsWith('hafif') ? 'hafif' : d.startsWith('orta') ? 'orta' : d.startsWith('ağır') || d.startsWith('agir') ? 'agir' : 'temel';
+    // irtibat: kadroda Ekip Lideri rolü olan, sonra Lider Yardımcısı
+    const kisiler = await Personel.find({ _id: { $in: op.kadro.map(x => x.personel) } }).select('ad soyad telefon telsizCagriKodu').lean();
+    const h = new Map(kisiler.map(x => [String(x._id), x]));
+    const bul = rol => { const s = op.kadro.find(x => O.kadroRolleri(x).includes(rol)); const p = s && h.get(String(s.personel)); return p ? { ad: `${p.ad} ${p.soyad}`.trim(), tel: p.telefon || '', cagri: s.telsizKodu || p.telsizCagriKodu || '' } : null; };
+    k.irt1 = bul('ekip_lideri'); k.irt2 = bul('lider_yardimcisi');
+  } catch (e) { /* kaynak bilgileri yoksa form boş açılır */ }
+  return k;
+}
 const gecerliId = id => mongoose.isValidObjectId(id);
 const tr = v => String(v == null ? '' : v);
 const tarihGir = v => { const d = v ? new Date(v) : null; return d && !isNaN(d) ? d : null; };
@@ -215,6 +242,23 @@ router.post('/:id/cagri/zaman', opGerek('duzenle'), async (req, res) => {
   git(res, req.op._id, 'cagri');
 });
 
+/** İmza (katılım) listesinde geliş saati girilenleri göreve kadrosuna ekler (roller ekip üyeliğinden, telsiz kodu personel kartından); kadroda olanlara dokunmaz */
+async function gelenleriKadroya(op) {
+  const var_ = new Set(op.kadro.map(k => String(k.personel)));
+  const gelen = op.cagri.filter(c => c.geldiZamani && !var_.has(String(c.personel)));
+  if (!gelen.length) return 0;
+  const uyeler = await EkipUyelik.find({ org: op.ekip, aktif: true, personel: { $in: gelen.map(c => c.personel) } }).select('personel yetkinlikler').lean();
+  const kisiler = await Personel.find({ _id: { $in: gelen.map(c => c.personel) } }).select('telsizCagriKodu').lean();
+  const uh = new Map(uyeler.map(u => [String(u.personel), u])), ph = new Map(kisiler.map(p => [String(p._id), p]));
+  let n = 0;
+  for (const c of gelen) {
+    const u = uh.get(String(c.personel)); if (!u) continue;   // ekip üyesi olmayan kadroya otomatik girmez
+    op.kadro.push({ personel: c.personel, roller: (u.yetkinlikler || []).filter(r => O.ROLLER.includes(r)), telsizKodu: ((ph.get(String(c.personel)) || {}).telsizCagriKodu || '').slice(0, 30) });
+    n++;
+  }
+  return n;
+}
+
 router.post('/:id/cagri/kaydet', opGerek('duzenle'), async (req, res) => {
   const alan = req.body.alan === 'katilim' ? 'katilim' : 'cagri';
   try {
@@ -231,8 +275,10 @@ router.post('/:id/cagri/kaydet', opGerek('duzenle'), async (req, res) => {
       } else c.geldiZamani = tarihGir(b[`gel_${id}`]);
     }
     if (alan === 'cagri') await cagriSirala(req.op);
+    let kadroya = 0;
+    if (alan !== 'cagri') kadroya = await gelenleriKadroya(req.op);
     await req.op.save();
-    req.flash('basari', res.locals.t.op_call_saved); git(res, req.op._id, alan);
+    req.flash('basari', res.locals.t.op_call_saved + (kadroya ? ' ' + res.locals.t.op_att_to_crew(kadroya) : '')); git(res, req.op._id, alan);
   } catch (e) { req.flash('hata', e.message); git(res, req.op._id, alan); }
 });
 
@@ -380,7 +426,7 @@ router.post('/:id/forms', opGerek('duzenle'), async (req, res) => {
     }
     const baslik = tr(req.body.baslik).trim().slice(0, 80);
     const mevcut = await OperasyonForm.find({ operasyon: req.op._id, aktif: true }).select('kod degerler').lean();
-    const degerler = O.degerleriAyikla(tanim, O.ortakDoldur(tanim, tanim.onDoldur ? tanim.onDoldur(O.formKaynagi(req.op)) : {}, mevcut, F.LISTE));
+    const degerler = O.degerleriAyikla(tanim, O.ortakDoldur(tanim, tanim.onDoldur ? tanim.onDoldur(await ekKaynak(req.op)) : {}, mevcut, F.LISTE));
     const f = await OperasyonForm.create({ operasyon: req.op._id, kod: tanim.kod, baslik, degerler, olusturan: kim(req) });
     req.flash('basari', t.op_form_created(baslik || t.opf[tanim.kod].ad));
     res.redirect(`/operations/${req.op._id}/forms/${f._id}`);

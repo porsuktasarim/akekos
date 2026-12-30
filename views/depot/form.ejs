@@ -31,6 +31,14 @@
       <label class="form-label"><%= t.depot_field_address %></label>
       <input type="text" name="adres" class="form-control" maxlength="300" value="<%= duzenle ? konum.adres : '' %>">
     </div>
+    <div class="col-md-3">
+      <label class="form-label"><%= t.depot_field_lat %></label>
+      <input type="text" name="enlem" class="form-control" maxlength="30" placeholder="41.1234" value="<%= duzenle ? konum.enlem : '' %>">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label"><%= t.depot_field_lon %></label>
+      <input type="text" name="boylam" class="form-control" maxlength="30" placeholder="29.1234" value="<%= duzenle ? konum.boylam : '' %>">
+    </div>
     <div class="col-md-6">
       <label class="form-label"><%= t.depot_field_manager %></label>
       <input type="text" name="sorumlu" class="form-control" maxlength="150" value="<%= duzenle ? konum.sorumlu : '' %>">

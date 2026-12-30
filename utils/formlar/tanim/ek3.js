@@ -22,11 +22,17 @@ module.exports = bitir({
     satir(m('tibbi_oksijen', 'B.8 Tıbbi oksijen (sayı / ebat)', 1), m('ussu_m2', 'B.9 Harekât üssü yer gereksinimi (m²)', 1)),
     satir(m('lojistik_diger', 'B.10 Diğer tüm lojistik ihtiyaçlar', 1, { giris: 'cok', h: 34 })),
     h('İrtibat kişileri'),
-    satir(m('i1_ad', 'C.1 1. irtibat kişisinin adı', 1), m('i1_cep', 'C.2 Cep telefonu', 1), m('i1_uydu', 'C.3 Uydu telefonu', 1), m('i1_eposta', 'C.4 E-posta', 1.4)),
-    satir(m('i2_ad', 'C.5 2. irtibat kişisinin adı', 1), m('i2_cep', 'C.6 Cep telefonu', 1), m('i2_uydu', 'C.7 Uydu telefonu', 1), m('i2_eposta', 'C.8 E-posta', 1.4)),
+    satir(m('i1_ad', 'C.1 1. irtibat kişisinin adı', 1), m('i1_cep', 'C.2 Cep telefonu', 1), m('i1_uydu', 'C.3 Uydu telefonu', 1), m('i1_eposta', 'C.4 E-posta', 1.4), m('i1_cagri', 'Telsiz çağrı kodu', 0.9)),
+    satir(m('i2_ad', 'C.5 2. irtibat kişisinin adı', 1), m('i2_cep', 'C.6 Cep telefonu', 1), m('i2_uydu', 'C.7 Uydu telefonu', 1), m('i2_eposta', 'C.8 E-posta', 1.4), m('i2_cagri', 'Telsiz çağrı kodu', 0.9)),
     satir(m('ussu_adres', 'C.9 Harekât üssü adresi', 1, { giris: 'cok', h: 34 })),
     satir(m('frekans', 'C.10 Telsiz frekansı (MHz)', 1), m('ussu_enlem', 'C.11 Harekât üssü GPS — enlem (WGS84, ondalık)', 1), m('ussu_boylam', 'Boylam', 1)),
     satir(m('dolduran_isim', 'Formu dolduran — isim', 2), m('dolduran_unvan', 'Unvan / pozisyon', 1), m('dolduran_tarih', 'Tarih', 1, { giris: 'tarih' })),
   ],
-  onDoldur: (op) => ({ ekip_adi: op.ekipAdi || '' }),
+  // kaynak: formKaynagi + operasyon kaydından (routes/operations.js ekKaynak) gelen kadro, depo ve akreditasyon bilgileri
+  onDoldur: (k) => ({
+    ekip_adi: k.ekipAdi || '', kisi: k.kisiSayisi ? String(k.kisiSayisi) : '', ekip_turu: k.ekipTuru || 'temel',
+    ussu_adres: (k.depo && k.depo.adres) || '', ussu_enlem: (k.depo && k.depo.enlem) || '', ussu_boylam: (k.depo && k.depo.boylam) || '',
+    i1_ad: (k.irt1 && k.irt1.ad) || '', i1_cep: (k.irt1 && k.irt1.tel) || '', i1_cagri: (k.irt1 && k.irt1.cagri) || '',
+    i2_ad: (k.irt2 && k.irt2.ad) || '', i2_cep: (k.irt2 && k.irt2.tel) || '', i2_cagri: (k.irt2 && k.irt2.cagri) || '',
+  }),
 });

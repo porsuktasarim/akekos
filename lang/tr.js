@@ -401,6 +401,9 @@ module.exports = {
   depot_col_manager:       'Sorumlu',
   depot_field_name:        'Ad',
   depot_field_org:         'Bağlı birim (AKE / alt birim)',
+  depot_field_lat:        'GPS — enlem (ondalık)',
+  depot_field_lon:        'GPS — boylam (ondalık)',
+  depot_field_gps:        'GPS (enlem, boylam)',
   depot_field_address:     'Adres',
   depot_field_manager:     'Sorumlu',
   depot_field_manager_hint:'Şimdilik serbest metin; Personel modülü gelince kişi seçimi olacak.',
@@ -1105,6 +1108,7 @@ module.exports = {
   op_call_hint:          'Liste, ekibin aktif üyelerinden yüklenir. Her kişi için arama saatini ve sonucunu giriniz; telefon numaraları personel kaydından gelir.',
   op_att_hint:           'Ekip üyeleri toplanma noktasına geldikçe geliş saatini giriniz (“Şimdi” düğmesi anlık saati yazar). Çıktıdaki imza sütunu ıslak imza içindir.',
   op_call_load:          'Ekibin arama listesini yükle / güncelle',
+  op_att_to_crew:        (n) => `Geldi olarak işaretlenen ${n} kişi görev kadrosuna eklendi.`,
   op_call_loaded:        (n, g) => (n || g ? `${n} kişi eklendi, ${g} kişinin grup/ağırlık/başlatan bilgisi ekip listesine göre güncellendi.` : 'Ekibin arama listesinde kimse yok; önce Ekip > Arama listesi sayfasında hazırla.'),
   op_call_empty:         'Liste boş. “Listeyi ekip üyelerinden yükle” düğmesiyle ekibin aktif üyelerini ekleyiniz.',
   op_call_saved:         'Kaydedildi.',
@@ -1325,7 +1329,7 @@ module.exports = {
     },
     ek3: {
       ad: 'Ekip Bilgi Formu',
-      alan: { ekip_adi: 'A.1 Ekibin adı', kisi: 'A.2 Kişi sayısı', kopek: 'A.3 Köpek sayısı', ekip_turu: 'A.4 Ekip türü (müdahale etme)', teknik_arama: 'A.5 Teknik arama', kopekle_arama: 'A.6 Köpekle arama', kurtarma: 'A.7 Kurtarma', tibbi: 'A.8 Tıbbi', thm: 'A.9 Tehlikeli madde tespit', muhendis: 'A.10 Yapı mühendisleri', diger_kabiliyet: 'A.11 Diğer kabiliyetler', su_gun: 'A.12 Kendine yeterlilik — su (gün)', gida_gun: 'A.13 Gıda (gün)', varis_tarihi: 'A.14 Beklenen varış tarihi', varis_saati: 'A.15 Beklenen varış saati', varis_noktasi: 'A.16 Varış noktası', arac_turu: 'A.17 Hava aracı türü', b_kisi: 'B.1 Kişi (sayı)', b_kopek: 'B.2 Köpek (sayı)', b_ton: 'B.3 Donanım (ton)', b_m3: 'B.4 Donanım (m³)', benzin: 'B.5 Benzin (günlük litre)', dizel: 'B.6 Dizel (günlük litre)', oksijen: 'B.7 Kesme gazı — oksijen (sayı / ebat)', propan: 'Propan (sayı / ebat)', asetilen: 'Asetilen (sayı / ebat)', tibbi_oksijen: 'B.8 Tıbbi oksijen (sayı / ebat)', ussu_m2: 'B.9 Harekât üssü yer gereksinimi (m²)', lojistik_diger: 'B.10 Diğer tüm lojistik ihtiyaçlar', i1_ad: 'C.1 1. irtibat kişisinin adı', i1_cep: 'C.2 Cep telefonu', i1_uydu: 'C.3 Uydu telefonu', i1_eposta: 'C.4 E-posta', i2_ad: 'C.5 2. irtibat kişisinin adı', i2_cep: 'C.6 Cep telefonu', i2_uydu: 'C.7 Uydu telefonu', i2_eposta: 'C.8 E-posta', ussu_adres: 'C.9 Harekât üssü adresi', frekans: 'C.10 Telsiz frekansı (MHz)', ussu_enlem: 'C.11 Harekât üssü GPS — enlem (WGS84, ondalık)', ussu_boylam: 'Boylam', dolduran_isim: 'Formu dolduran — isim', dolduran_unvan: 'Unvan / pozisyon', dolduran_tarih: 'Tarih' },
+      alan: { ekip_adi: 'A.1 Ekibin adı', kisi: 'A.2 Kişi sayısı', kopek: 'A.3 Köpek sayısı', ekip_turu: 'A.4 Ekip türü (müdahale etme)', teknik_arama: 'A.5 Teknik arama', kopekle_arama: 'A.6 Köpekle arama', kurtarma: 'A.7 Kurtarma', tibbi: 'A.8 Tıbbi', thm: 'A.9 Tehlikeli madde tespit', muhendis: 'A.10 Yapı mühendisleri', diger_kabiliyet: 'A.11 Diğer kabiliyetler', su_gun: 'A.12 Kendine yeterlilik — su (gün)', gida_gun: 'A.13 Gıda (gün)', varis_tarihi: 'A.14 Beklenen varış tarihi', varis_saati: 'A.15 Beklenen varış saati', varis_noktasi: 'A.16 Varış noktası', arac_turu: 'A.17 Hava aracı türü', b_kisi: 'B.1 Kişi (sayı)', b_kopek: 'B.2 Köpek (sayı)', b_ton: 'B.3 Donanım (ton)', b_m3: 'B.4 Donanım (m³)', benzin: 'B.5 Benzin (günlük litre)', dizel: 'B.6 Dizel (günlük litre)', oksijen: 'B.7 Kesme gazı — oksijen (sayı / ebat)', propan: 'Propan (sayı / ebat)', asetilen: 'Asetilen (sayı / ebat)', tibbi_oksijen: 'B.8 Tıbbi oksijen (sayı / ebat)', ussu_m2: 'B.9 Harekât üssü yer gereksinimi (m²)', lojistik_diger: 'B.10 Diğer tüm lojistik ihtiyaçlar', i1_ad: 'C.1 1. irtibat kişisinin adı', i1_cep: 'C.2 Cep telefonu', i1_uydu: 'C.3 Uydu telefonu', i1_eposta: 'C.4 E-posta', i1_cagri: 'Telsiz çağrı kodu', i2_ad: 'C.5 2. irtibat kişisinin adı', i2_cep: 'C.6 Cep telefonu', i2_uydu: 'C.7 Uydu telefonu', i2_eposta: 'C.8 E-posta', i2_cagri: 'Telsiz çağrı kodu', ussu_adres: 'C.9 Harekât üssü adresi', frekans: 'C.10 Telsiz frekansı (MHz)', ussu_enlem: 'C.11 Harekât üssü GPS — enlem (WGS84, ondalık)', ussu_boylam: 'Boylam', dolduran_isim: 'Formu dolduran — isim', dolduran_unvan: 'Unvan / pozisyon', dolduran_tarih: 'Tarih' },
       sec: { ekip_turu: { temel: 'Temel', hafif: 'Hafif', orta: 'Orta', agir: 'Ağır' } },
     },
     ek4: {

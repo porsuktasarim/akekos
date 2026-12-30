@@ -150,6 +150,7 @@
         <dl class="row mb-0 small">
           <% if (depoMu) { %>
           <dt class="col-5 text-muted"><%= t.depot_col_org %></dt><dd class="col-7"><%= konum.orgId ? konum.orgId.ad : '—' %></dd>
+          <% if (konum.enlem || konum.boylam) { %><dt class="col-5 text-muted"><%= t.depot_field_gps %></dt><dd class="col-7"><%= konum.enlem %>, <%= konum.boylam %></dd><% } %>
           <% if (konum.adres) { %><dt class="col-5 text-muted"><%= t.depot_field_address %></dt><dd class="col-7"><%= konum.adres %></dd><% } %>
           <% if (konum.sorumlu) { %><dt class="col-5 text-muted"><%= t.depot_field_manager %></dt><dd class="col-7"><%= konum.sorumlu %></dd><% } %>
           <% } else { %>

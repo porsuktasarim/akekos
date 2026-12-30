@@ -19,5 +19,5 @@ module.exports = bitir({
     satir(m('not', 'Notlar', 1, { giris: 'cok', h: 60 })),
     satir(m('dolduran_isim', 'Formu dolduran — isim', 2), m('dolduran_unvan', 'Unvan / pozisyon', 1)),
   ],
-  onDoldur: (op) => ({ ekip_adi: op.ekipAdi || '' }),
+  onDoldur: (k) => ({ ekip_adi: k.ekipAdi || '', yer: (k.depo && k.depo.adres) || '', gps_enlem: (k.depo && k.depo.enlem) || '', gps_boylam: (k.depo && k.depo.boylam) || '' }),
 });
