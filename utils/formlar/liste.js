@@ -82,7 +82,7 @@ function aramaListesi({ t, ekipAdi, opAd, satirlar, bos, logo, antet, ilk, son }
   return tablo({ antet,
     baslik: t.op_pdf_call_title, ustMetin: `${t.op_pdf_call_intro(ekipAdi, opAd)}\n${t.op_pdf_call_first}: ${zaman(ilk)}     ${t.op_pdf_call_last}: ${zaman(son)}`, logo,
     sutunlar: [{ ad: t.arama_col_group, g: 9 }, { ad: '#', g: 4, hiza: 'center' }, { ad: t.op_pdf_col_name, g: 21 }, { ad: t.op_pdf_col_caller, g: 15 }, { ad: t.op_pdf_col_phone, g: 12 }, { ad: t.op_pdf_col_result, g: 17 }, { ad: t.op_pdf_col_note, g: 22 }],
-    satirlar: satirlar.map((s, i) => [s.grup || '', String(i + 1), s.ad, s.baslatan ? t.arama_starter_pdf : (s.arayan || ''), s.telefon, bos ? '' : (t.op_call_result[s.sonuc] || ''), bos ? '' : s.not]),
+    satirlar: satirlar.map((s, i) => [s.grup || '', String(i + 1), s.ad + (s.gorev ? ' (' + s.gorev + ')' : ''), s.baslatan ? t.arama_starter_pdf : (s.arayan || ''), s.telefon, bos ? '' : (t.op_call_result[s.sonuc] || ''), bos ? '' : s.not]),
     bosSatir: 3,
   });
 }
@@ -122,7 +122,9 @@ function aramaAgaci({ t, ekipAdi, opAd, dugumler, ilk, son, bos, logo, antet }) 
       const [f, s] = stil(n);
       doc.roundedRect(x, y, w, h, 4).lineWidth(1).fillAndStroke(f, s);
       doc.circle(x + 9, y + 9, 6.5).fill(s); doc.font('b').fontSize(7).fillColor('#fff').text(String(no.get(String(n.id))), x + 2.5, y + 6.2, { width: 13, align: 'center', lineBreak: false });
-      doc.font('b').fontSize(9).fillColor('#000').text(n.ad, x + 19, y + 4, { width: w - 22, lineBreak: false, ellipsis: true });
+      doc.font('b').fontSize(9).fillColor('#000'); const adG = doc.widthOfString(n.ad);
+      doc.text(n.ad, x + 19, y + 4, { width: w - 22, lineBreak: false, ellipsis: true });
+      if (n.gorev && adG < w - 40) doc.font('r').fontSize(7).fillColor('#555').text(`(${n.gorev})`, x + 19 + adG + 3, y + 5.5, { width: w - 22 - adG - 3, lineBreak: false, ellipsis: true });
       let ty = y + 15; const alt = n.grup || '';
       if (alt) { doc.font('r').fontSize(7).fillColor('#444').text(alt, x + 19, ty, { width: w - 22, lineBreak: false, ellipsis: true }); ty += 8.5; }
       if (!bos && n.not) doc.font('r').fontSize(7.5).fillColor(n.sonuc === 'ulasilamadi' ? '#b71c1c' : '#222').text(n.not, x + 4, ty, { width: w - 8, height: Math.max(8, y + h - ty - 1), ellipsis: true });

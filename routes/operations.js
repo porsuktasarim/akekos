@@ -107,7 +107,7 @@ router.post('/', async (req, res) => {
     if (!org || !(d && Y.yeter(d, 'duzenle'))) { req.flash('hata', t.yetki_err); return res.redirect('/operations'); }
     const kim_ = (await kimlikHaritasi([org]))[String(org._id)];
     const op = await Operasyon.create({ ...a, baslamaZamani: a.baslamaZamani || new Date(), ekip: org._id, ekipAdi: a.ekipAdi || org.ad, ekipNo: a.ekipNo || kim_.ekipNo, olusturan: kim(req) });
-    for (const u of await aramaYeni(op)) op.cagri.push({ personel: u.personel._id, grup: u.aramaGrup || '', baslatan: !!u.aramaBaslatan, sira: u.aramaSira == null ? null : u.aramaSira });
+    for (const u of await aramaYeni(op)) op.cagri.push({ personel: u.personel._id, grup: u.aramaGrup || '', gorev: (u.gorevler || []).map(g => g.ad).join(', '), baslatan: !!u.aramaBaslatan, sira: u.aramaSira == null ? null : u.aramaSira });
     if (op.cagri.length) { await cagriSirala(op); await op.save(); }
     req.flash('basari', t.op_created(op.ad));
     git(res, op._id);
@@ -164,7 +164,7 @@ router.get('/:id/s/:oge', opGerek('oku'), async (req, res) => {
 // ── Arama listesi ve toplanma katılım (imza) listesi ──────────────────────
 /** Ekibin arama listesinden (sıralı, listede olanlar) operasyonda henüz olmayanlar */
 async function aramaYeni(op, hepsi) {
-  const uyeler = await EkipUyelik.find({ org: op.ekip, aktif: true, aramaDahil: { $ne: false } }).populate('personel', 'ad soyad aktif').lean();
+  const uyeler = await EkipUyelik.find({ org: op.ekip, aktif: true, aramaDahil: { $ne: false } }).populate('personel', 'ad soyad aktif').populate('gorevler', 'ad').lean();
   const var_ = new Set((op.cagri || []).map(c => String(c.personel)));
   return Ekip.aramaSirala(uyeler.filter(u => u.personel && u.personel.aktif !== false)).filter(u => hepsi || !var_.has(String(u.personel._id)));
 }
@@ -196,7 +196,7 @@ router.post('/:id/cagri/yukle', opGerek('duzenle'), async (req, res) => {
     let eklenen = 0, guncel = 0;
     const baslatanVar = liste.some(u => u.aramaBaslatan);
     for (const u of liste) {
-      const ort = { grup: u.aramaGrup || '', baslatan: !!u.aramaBaslatan, sira: u.aramaSira == null ? null : u.aramaSira };
+      const ort = { grup: u.aramaGrup || '', gorev: (u.gorevler || []).map(g => g.ad).join(', '), baslatan: !!u.aramaBaslatan, sira: u.aramaSira == null ? null : u.aramaSira };
       const c = var_.get(String(u.personel._id));
       if (c) { Object.assign(c, ort); guncel++; } else { req.op.cagri.push({ personel: u.personel._id, ...ort }); eklenen++; }
     }
@@ -248,7 +248,7 @@ router.get('/:id/cagri/pdf', opGerek('oku'), async (req, res) => {
     const kisiler = await Personel.find({ _id: { $in: req.op.cagri.flatMap(c => [c.personel]) } }).select('ad soyad telefon').lean();
     const m = new Map(kisiler.map(k => [String(k._id), k]));
     const ustH0 = new Map((await cagriAgaci(req.op)).dizi.map(x => [x.id, x.ust]));
-    const satirlar = req.op.cagri.map(c => { const k = m.get(String(c.personel)) || {}; return { ad: `${k.ad || ''} ${k.soyad || ''}`.trim(), telefon: k.telefon || '', aramaZamani: c.aramaZamani, sonuc: c.sonuc, grup: c.grup || '', arayan: (() => { const u = ustH0.get(String(c._id)); const uc = u && req.op.cagri.id(u); const uk = uc && m.get(String(uc.personel)); return uk ? `${uk.ad} ${uk.soyad}` : ''; })(), baslatan: !!c.baslatan, not: c.not, geldiZamani: c.geldiZamani }; })
+    const satirlar = req.op.cagri.map(c => { const k = m.get(String(c.personel)) || {}; return { ad: `${k.ad || ''} ${k.soyad || ''}`.trim(), telefon: k.telefon || '', aramaZamani: c.aramaZamani, sonuc: c.sonuc, grup: c.grup || '', gorev: c.gorev || '', arayan: (() => { const u = ustH0.get(String(c._id)); const uc = u && req.op.cagri.id(u); const uk = uc && m.get(String(uc.personel)); return uk ? `${uk.ad} ${uk.soyad}` : ''; })(), baslatan: !!c.baslatan, not: c.not, geldiZamani: c.geldiZamani }; })
     ;
     const logo = req.query.logo !== '0' ? await birimLogosu(req.op.ekip) : null;
     const bos = req.query.bos === '1', ekipAdi = req.op.ekipAdi || '', antet = await antetVer(req.op);
@@ -257,7 +257,7 @@ router.get('/:id/cagri/pdf', opGerek('oku'), async (req, res) => {
       const bos0 = req.query.bos === '1';
       const kimlik = new Map(req.op.cagri.map(c => [String(c.personel), String(c._id)]));
       const { dizi } = await cagriAgaci(req.op); const ustH = new Map(dizi.map(x => [x.id, x.ust]));
-      const dugumler = dizi.map(x => req.op.cagri.id(x.id)).map(c => { const k = m.get(String(c.personel)) || {}; return { id: String(c._id), ust: ustH.get(String(c._id)) || '', ad: `${k.ad || ''} ${k.soyad || ''}`.trim(), grup: c.grup || '', baslatan: !!c.baslatan, sonuc: c.sonuc, not: c.not, donus: c.donus }; });
+      const dugumler = dizi.map(x => req.op.cagri.id(x.id)).map(c => { const k = m.get(String(c.personel)) || {}; return { id: String(c._id), ust: ustH.get(String(c._id)) || '', ad: `${k.ad || ''} ${k.soyad || ''}`.trim(), grup: c.grup || '', gorev: c.gorev || '', baslatan: !!c.baslatan, sonuc: c.sonuc, not: c.not, donus: c.donus }; });
       const buf0 = await Liste.aramaAgaci({ t, ekipAdi: req.op.ekipAdi || '', opAd: req.op.ad, dugumler, ilk: req.op.aramaIlk, son: req.op.aramaSon, bos: bos0, logo, antet: await antetVer(req.op) });
       res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="arama-agaci.pdf"', 'Cache-Control': 'no-store' });
       return res.send(buf0);

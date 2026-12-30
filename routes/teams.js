@@ -95,7 +95,7 @@ router.get('/:id', Y.ekipGerek('oku'), async (req, res) => {
       mentorAdaylar = [...goster.values()].filter(x => !mentorIds.has(String(x.p._id))).sort((a, b) => `${a.p.ad} ${a.p.soyad}`.localeCompare(`${b.p.ad} ${b.p.soyad}`, 'tr'));
     }
     const degisiklikler = await DegisiklikKaydi.find({ org: org._id }).sort({ tarih: -1 }).limit(30).lean();
-    res.render('teams/detail', { ROLLER: require('../utils/operasyon').ROLLER, baslik: org.ad, org, yerliAkr, gecmis, gorunen, asgari, uyeler, mentorlar, gorevler, adaylar, mentorAdaylar, A, degisiklikler, bildirimGun: await bildirimGun(), akr: await akrAyar(), duzey: Y.ekipDuzeyi(req, org._id) });
+    res.render('teams/detail', { ROLLER: require('../utils/operasyon').ROLLER, ROLLER_GOREV: ['ekip_lideri', 'lider_yardimcisi'], baslik: org.ad, org, yerliAkr, gecmis, gorunen, asgari, uyeler, mentorlar, gorevler, adaylar, mentorAdaylar, A, degisiklikler, bildirimGun: await bildirimGun(), akr: await akrAyar(), duzey: Y.ekipDuzeyi(req, org._id) });
   } catch (e) { req.flash('hata', e.message); res.redirect('/teams'); }
 });
 
@@ -251,7 +251,7 @@ router.post('/:id/talimat/:kod', Y.ekipGerek('duzenle'), async (req, res) => {
 router.get('/:id/arama', Y.ekipGerek('oku'), async (req, res) => {
   try {
     const org = await ekipBul(req, res); if (!org) return;
-    const uyeler = await EkipUyelik.find({ org: org._id, aktif: true }).populate('personel', 'ad soyad telefon aktif').lean();
+    const uyeler = await EkipUyelik.find({ org: org._id, aktif: true }).populate('personel', 'ad soyad telefon aktif').populate('gorevler', 'ad').lean();
     const liste = E.aramaSirala(uyeler.filter(u => u.personel && u.personel.aktif !== false));
     res.render('teams/arama', { baslik: res.locals.t.arama_title, org, liste, duzenle: Y.yeter(Y.ekipDuzeyi(req, org._id), 'duzenle') });
   } catch (e) { req.flash('hata', e.message); res.redirect('/teams'); }

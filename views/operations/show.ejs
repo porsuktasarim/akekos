@@ -57,7 +57,7 @@
             <th style="width:40px"></th></tr></thead>
           <tbody>
           <% op.cagri.forEach((c, i) => { const id = String(c._id); %>
-            <tr><td class="text-muted"><%= i + 1 %></td><td><%= kisiAd.get(String(c.personel)) || '—' %></td>
+            <tr><td class="text-muted"><%= i + 1 %></td><td><%= kisiAd.get(String(c.personel)) || '—' %><% if (c.gorev) { %> <span class="small text-muted">(<%= c.gorev %>)</span><% } %></td>
               <% if (!katilim) { %><td class="text-center"><input type="radio" class="form-check-input" name="baslatan" value="<%= id %>" <%= c.baslatan ? 'checked' : '' %> <%= duzenle ? '' : 'disabled' %>></td><td><input type="text" name="grup_<%= id %>" class="form-control form-control-sm" maxlength="40" value="<%= c.grup || '' %>" <%= duzenle ? '' : 'disabled' %>></td>
                 <td><input type="number" min="0" max="9999" name="sira_<%= id %>" class="form-control form-control-sm" value="<%= c.sira == null ? '' : c.sira %>" <%= duzenle ? '' : 'disabled' %>></td>
                 <td class="small text-muted"><%= c.baslatan ? t.arama_starter_pdf : (ustAd.get(id) || '—') %></td>

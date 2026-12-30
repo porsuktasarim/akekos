@@ -17,6 +17,7 @@ const CagriSchema = new mongoose.Schema({
   personel:    { type: mongoose.Schema.Types.ObjectId, ref: 'Personel', required: true },
   aramaZamani: { type: Date, default: null },
   sira:        { type: Number, default: null },    // grup içi ağırlık (0 = grubun ilk arananı/lideri)
+  gorev:       { type: String, default: '' },     // ekip içi tanımlı görev(ler) (yükleme anındaki kopya)
   donus:       { type: Date, default: null },     // bu kişinin ekibini aramayı bitirip kendi arayanına (grup liderine) döndüğü saat
   grup:        { type: String, default: '', trim: true },
   arayan:      { type: mongoose.Schema.Types.ObjectId, ref: 'Personel', default: null },   // bu kişiyi arayacak kişi (boş: aramayı başlatan)
